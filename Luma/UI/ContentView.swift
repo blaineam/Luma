@@ -1,0 +1,317 @@
+//
+//  ContentView.swift
+//  Luma
+//
+//  Created by Blaine Miller on 1/24/25.
+//
+
+import UIKit
+import SwiftUI
+import Photos
+
+struct ContentView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isConfigurationPresented = false
+    @AppStorage("defaultIntesnity") private var defaultIntensity: Double = 50.0
+    @AppStorage("updateOriginals") private var updateOriginals: Bool = true
+    @State private var isRefsPickerPresented = false
+    @State private var isEditsPickerPresented = false
+    @State private var intensityAdjustmentIsPresented = false
+    @State private var refImages: [String:UIImage] = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: 512)
+    @State private var selectedAssets: [PHAsset] = []
+    @ObservedObject var resultsModel = PhotoStyleModel()
+    @ObservedObject var previousEditsModel = PhotoStyleModel.previousEdits()
+    @State private var isRefsLoading = false
+    @State private var isEditsLoading = false
+    @State private var isRefPickerPresented = false
+    @State private var isEditingDone = false
+    @State private var isDevelopedPickerPresented = false
+    @State private var savingToLibrary = false
+    @State private var intensitySlider: Float = 50.0
+    @State var showAlert: Bool = false
+    @State var alertMessage: String?
+    
+    var header: some View {
+        GeometryReader { geometry in
+            HStack {
+                HStack {
+                    if refImages.isEmpty {
+                        Button(action: {
+                            PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
+                                if authorized{
+                                    isRefsPickerPresented = true
+                                } else {
+                                    alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                                    showAlert = true
+                                }
+                            }
+                        }) {
+                            Text("Styles")
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 8)
+                                .background(Color.blue)
+                                .foregroundColor(colorScheme == .dark ? .black : .white)
+                                .cornerRadius(8)
+                        }
+                    } else {
+                        Button(action: {
+                            isConfigurationPresented = true
+                        }) {
+                            Image(systemName: "gear.badge.questionmark")
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 4)
+                                .background(Color.blue)
+                                .foregroundColor(colorScheme == .dark ? .black : .white)
+                                .cornerRadius(8)
+                        }
+                    }
+                    Spacer()
+                }.padding(.horizontal, 8).frame(width:  geometry.size.width / 2 - 25 - 8)
+                Image(colorScheme == .dark ? "Dark": "Default")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 50, height: 50)
+                    .cornerRadius(8)
+                Spacer()
+                HStack {
+                    if refImages.count > 0 {
+                        Spacer()
+                        Button(action: {
+                            PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
+                                if authorized{
+                                    isEditsPickerPresented = true
+                                } else {
+                                    alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                                    showAlert = true
+                                }
+                            }
+                        }) {
+                            Text("Edits")
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 8)
+                                .background(Color.green)
+                                .foregroundColor(colorScheme == .dark ? .black : .white)
+                                .cornerRadius(8)
+                        }
+                    }
+                    
+                    if isDone() {
+                        Spacer()
+                        Button(action: {
+                            savingToLibrary = true
+                            DispatchQueue.global(qos: .utility).async {
+                                PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
+                                    if authorized{
+                                        let group = DispatchGroup()
+                                        var failures: Int = 0
+                                        for result in resultsModel.results {
+                                            group.enter()
+                                            let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [result.id.uuidString])
+                                            if develops.count > 0, let developed = develops.first, let asset = PhotoLibraryManager.shared.asset(id: result.assetId ?? "")  {
+                                                
+                                                if updateOriginals {
+                                                    PhotoLibraryManager.shared.saveEdit(asset: asset, with: developed.value) {success, failure in
+                                                        if !success {
+                                                            failures += 1
+                                                        }
+                                                        let saveRefId = PhotoLibraryManager.shared.localId2CloudId([result.refId ?? ""]).first ?? ""
+                                                        let originalAssetId = (result.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId([result.assetId ?? ""]).first ?? ""
+                                                        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: ["LumaStyleAssetId":  saveRefId, "LumaIntensity": String(result.intensity), "LumaOriginalAssetId": originalAssetId])
+                                                        group.leave()
+                                                    }
+                                                } else {
+                                                    PhotoLibraryManager.shared.saveImageToAlbum(image: developed.value) {success, failure, identifier in
+                                                        if !success {
+                                                            failures += 1
+                                                        }
+                                                        let saveRefId = PhotoLibraryManager.shared.localId2CloudId([result.refId ?? ""]).first ?? ""
+                                                        let originalAssetId = (result.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId([result.assetId ?? ""]).first ?? ""
+                                                        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: ["LumaStyleAssetId":  saveRefId, "LumaIntensity": String(result.intensity), "LumaOriginalAssetId": originalAssetId])
+                                                        group.leave()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        
+                                        group.notify(queue: .main) {
+                                            savingToLibrary = false
+                                            if failures > 0 {
+                                                alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library."
+                                                showAlert = true
+                                                resultsModel.results.removeAll()
+                                            } else {
+                                                alertMessage = "Your style edits have been saved to your Photos Library in the Luma Edits Album."
+                                                showAlert = true
+                                                resultsModel.results.removeAll()
+                                            }
+                                        }
+                                    } else {
+                                        alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                                        showAlert = true
+                                    }
+                                }
+                            }
+                        }) {
+                            Text("Save")
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 8)
+                                .background(Color("AccentColor"))
+                                .foregroundColor(colorScheme == .dark ? .black : .white)
+                                .cornerRadius(8)
+                        }.disabled(savingToLibrary)
+                    }
+                }.padding(.horizontal,8).frame(width: geometry.size.width / 2 - 25 - 8, height: 66)
+            }
+        }.frame(height: 66)
+    }
+    
+    var body: some View {
+        VStack {
+            header
+            if resultsModel.results.count == 0 {
+                WelcomeView(previousEditsModel: previousEditsModel).onTapGesture {
+                    self.isDevelopedPickerPresented.toggle()
+                }
+            } else {
+                List(resultsModel.results, id: \.id) { result in
+                    EditCard(editCardId: result.id, resultsModel: resultsModel, isRefPickerPresented: $isRefPickerPresented,updateOriginals: $updateOriginals,  intensityAdjustmentIsPresented: $intensityAdjustmentIsPresented, isDone: $isEditingDone)
+                }
+                .listStyle(PlainListStyle())
+            }
+        }.alert(isPresented: $showAlert) {
+            Alert(title: Text(
+                alertMessage ?? "Could not determine Photo Library Access"
+            ), dismissButton: .default(Text("OK"))
+            )
+        }
+        .sheet(isPresented: $isRefPickerPresented) {
+            ImagePicker(isPresented: $isRefPickerPresented, isRefsPickerPresented: $isRefsPickerPresented,
+                        images: prepareRefs(), onImageSelected: { key, refImage in
+                print("Selected new style image:\(key) \(refImage)")
+                if let photoStyle = resultsModel.getSelected() {
+                    DispatchQueue.main.async {
+                        isRefPickerPresented = false
+                        resultsModel.updateRef(id: photoStyle.id, newRef: refImage.scaleImage(toWidth: 256), cantRef: false, refId: key)
+                        let edits = ImageManager.loadImagesFromDisk(folderName: "edits", ids: [photoStyle.id.uuidString])
+                        if edits.count > 0, let edit = edits.first, let matched = ColorMatchFilter()?.matchColor(style: refImage, edit: edit.value),
+                           let developed = ColorMatchFilter()?.blendImages(base: edit.value, overlay: matched, intensity: photoStyle.intensity)
+                        {
+                            
+                            ImageManager.saveImagesToDisk([photoStyle.id.uuidString:matched], folderName: "matched")
+                            ImageManager.saveImagesToDisk([photoStyle.id.uuidString:developed], folderName: "developed")
+                            
+                            DispatchQueue.main.async {
+                                resultsModel.updateDeveloped(id:  photoStyle.id, newDeveloped: developed.scaleImage(toWidth: 640), newMatched: matched.scaleImage(toWidth: 640))
+                            }
+                        } else {
+                            DispatchQueue.main.async {
+                                resultsModel.updateDeveloped(id:  photoStyle.id, newDeveloped: nil, newMatched: nil, cantDevelop: true)
+                            }
+                        }
+                    }
+                }
+            })
+        }.onChange(of: resultsModel.results) { _, _ in
+            self.isEditingDone = self.isDone()
+        }.onChange(of: resultsModel.selectedId) { _, newValue in
+            print("selection changed: \(String(describing: newValue))")
+            self.intensitySlider = self.resultsModel.getSelected()?.intensity ?? 50.0
+        }
+        .sheet(isPresented: $isConfigurationPresented)
+        {
+            ConfigurationView(updateOriginals: $updateOriginals,defaultIntensity: $defaultIntensity, isConfigurationPresented: $isConfigurationPresented, isRefsPickerPresented: $isRefsPickerPresented)
+        }
+        .sheet(isPresented: $isRefsPickerPresented) {
+            PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isRefsLoading) { assets in
+                print("Assets picked: \(assets.count)")
+                let images = assets.map { asset in
+                    return (asset.localIdentifier, PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 512, height: 512)))
+                }
+                
+                DispatchQueue.main.async {
+                    refImages.removeAll()
+                    for (identifier, image) in images {
+                        guard let img = image else { continue }
+                        refImages.updateValue(img, forKey: identifier)
+                    }
+                    if refImages.count == 0 {
+                        refImages = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: CGFloat(512))
+                    } else {
+                        ImageManager.clearImagesOnDisk(folderName: "refs")
+                        for (identifier, image) in refImages {
+                            ImageManager.saveImagesToDisk([identifier:image.scaleImage(toWidth: 512)!], folderName: "refs")
+                        }
+                        isRefsLoading = false
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $isDevelopedPickerPresented) {
+            DevelopedPicker(resultsModel: resultsModel, selectedAssets: $selectedAssets, isPresented: $isDevelopedPickerPresented)
+        }
+        .sheet(isPresented: $isEditsPickerPresented) {
+            PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isEditsLoading) { assets in
+                print("Assets picked: \(assets.count)")
+                let images = assets.map { asset in
+                    return (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset))
+                }
+                
+                DispatchQueue.global(qos: .utility).async {
+                    if resultsModel.results.count == 0 {
+                        ImageManager.clearImagesOnDisk(folderName: "edits")
+                        ImageManager.clearImagesOnDisk(folderName: "matched")
+                        ImageManager.clearImagesOnDisk(folderName: "developed")
+                    }
+                    for (idendifier, image) in images {
+                        isEditsLoading = false
+                        if let image = image {
+                            let result = PhotoStyle(assetId: idendifier, edit: image.scaleImage(toWidth: 256), intensity: Float(defaultIntensity))
+                            DispatchQueue.main.async {
+                                resultsModel.append(result)
+                            }
+                            ImageManager.saveImagesToDisk([result.id.uuidString:image], folderName: "edits")
+                        }
+                    }
+                }
+            }
+        }
+        .task {
+            do {
+                for try await _ in Every(.seconds(1)) {
+                    resultsModel.processItems()
+                }
+            } catch {
+                print(error)
+            }
+        }
+    }
+    
+    func prepareRefs() -> [(String, UIImage, Float)] {
+        var refs = refImages.map { ($0.key, $0.value, Float(-1.0))}
+        if let photoStyle = resultsModel.getSelected(), let edit = photoStyle.edit {
+            refs = ImageMatcher().findMatches(editImage: edit, styleImages: refImages).map { ($0.0, $0.1, $0.2) }
+        }
+        return refs;
+    }
+    
+    func isDone() -> Bool {
+        let doneCount = resultsModel.results.filter({(($0.developed != nil && $0.matched != nil && $0.cantDevelop == false && $0.cantRef == false) || ($0.cantRef == true || $0.cantDevelop == true))}).count
+        return ((doneCount == resultsModel.results.count && resultsModel.results.count < selectedAssets.count) || (doneCount >= selectedAssets.count && selectedAssets.count <= resultsModel.results.count)) && resultsModel.results.count > 0
+    }
+}
+
+extension String {
+
+    func base64Encoded() -> String? {
+        data(using: .utf8)?.base64EncodedString()
+    }
+
+    func base64Decoded() -> String? {
+        guard let data = Data(base64Encoded: self) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}
+
+#Preview {
+    ContentView()
+}
