@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Photos
+import UIKit
 
 struct EditCard: View {
     var editCardId: UUID
@@ -155,6 +156,22 @@ struct EditCard: View {
                                     }
                                     Spacer()
                                     Button(action: {
+                                        showTools.toggle()
+                                        exportColorGradingParameters(for: selectedPhotoStyle)
+                                    }) {
+                                        VStack {
+                                            Image(systemName: "square.and.arrow.up.on.square").imageScale(.large)
+                                            Text("Export").font(.caption)
+                                        }
+                                        .frame(width: 42, height: 42)
+                                        .padding(.vertical, 4)
+                                        .padding(.horizontal, 8)
+                                        .background(Color.orange)
+                                        .foregroundColor(Color(.systemBackground))
+                                        .cornerRadius(8)
+                                    }
+                                    Spacer()
+                                    Button(action: {
                                         resultsModel.remove(id: selectedPhotoStyle.id)
                                     }) {
                                         VStack {
@@ -210,6 +227,66 @@ struct EditCard: View {
             }
         }else {
             Spacer()
+        }
+    }
+    
+    private func exportColorGradingParameters(for photoStyle: PhotoStyle) {
+        guard let editImage = photoStyle.edit,
+              let refImage = photoStyle.ref else { return }
+        
+        // Analyze the color grading parameters
+        let parameters = ColorGradingAnalyzer.analyzeColorGrading(referenceImage: refImage, targetImage: editImage)
+        
+        // Create the export options
+        let alert = UIAlertController(title: "Export Color Grading", message: "Choose export format:", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Adobe Lightroom (XMP)", style: .default) { _ in
+            let xmpData = parameters.toLightroomXMP()
+            shareText(xmpData, filename: "luma-adjustments.xmp")
+        })
+        
+        alert.addAction(UIAlertAction(title: "Final Cut Pro (XML)", style: .default) { _ in
+            let xmlData = parameters.toFinalCutProXML()
+            shareText(xmlData, filename: "luma-adjustments.fcpxml")
+        })
+        
+        alert.addAction(UIAlertAction(title: "JSON Parameters", style: .default) { _ in
+            if let jsonData = parameters.toJSON(),
+               let jsonString = String(data: jsonData, encoding: .utf8) {
+                shareText(jsonString, filename: "luma-parameters.json")
+            }
+        })
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        
+        // Present the alert
+        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let window = windowScene.windows.first {
+            window.rootViewController?.present(alert, animated: true)
+        }
+    }
+    
+    private func shareText(_ text: String, filename: String) {
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        
+        do {
+            try text.write(to: tempURL, atomically: true, encoding: .utf8)
+            
+            let activityVC = UIActivityViewController(activityItems: [tempURL], applicationActivities: nil)
+            
+            if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+               let window = windowScene.windows.first {
+                
+                // For iPad compatibility
+                if let popover = activityVC.popoverPresentationController {
+                    popover.sourceView = window.rootViewController?.view
+                    popover.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.midY, width: 0, height: 0)
+                }
+                
+                window.rootViewController?.present(activityVC, animated: true)
+            }
+        } catch {
+            print("Failed to create export file: \(error)")
         }
     }
 }
