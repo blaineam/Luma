@@ -88,9 +88,13 @@ struct EditCard: View {
                                 HStack(spacing: 0) {
                                     Button(action: {
                                         showTools.toggle()
-                                        let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [selectedPhotoStyle.id.uuidString])
-                                        if develops.count > 0, let developed = develops.first{
-                                            UIPasteboard.general.image = developed.value
+                                        DispatchQueue.global(qos: .userInitiated).async {
+                                            let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [selectedPhotoStyle.id.uuidString])
+                                            if develops.count > 0, let developed = develops.first{
+                                                DispatchQueue.main.async {
+                                                    UIPasteboard.general.image = developed.value
+                                                }
+                                            }
                                         }
                                     }) {
                                         VStack {
@@ -107,20 +111,27 @@ struct EditCard: View {
                                     Spacer()
                                     Button(action: {
                                         showTools.toggle()
-                                        PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { allowed in
-                                            let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [selectedPhotoStyle.id.uuidString])
-                                            if develops.count > 0, let developed = develops.first, let asset = PhotoLibraryManager.shared.asset(id: selectedPhotoStyle.assetId ?? "") {
-                                                if updateOriginals {
-                                                    PhotoLibraryManager.shared.saveEdit(asset: asset, with: developed.value) {_,_ in
+                                        DispatchQueue.global(qos: .userInitiated).async {
+                                            PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { allowed in
+                                                guard allowed else { return }
+                                                autoreleasepool {
+                                                    let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [selectedPhotoStyle.id.uuidString])
+                                                    if develops.count > 0, let developed = develops.first, let asset = PhotoLibraryManager.shared.asset(id: selectedPhotoStyle.assetId ?? "") {
+                                                        
+                                                        // Pre-compute ID conversions to avoid repeated calls
                                                         let saveRefId = PhotoLibraryManager.shared.localId2CloudId([selectedPhotoStyle.refId ?? ""]).first ?? ""
-                                                        let originalAssetId = (selectedPhotoStyle.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId( [selectedPhotoStyle.assetId ?? ""]).first ?? ""
-                                                        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: ["LumaStyleAssetId":  saveRefId, "LumaIntensity": String(selectedPhotoStyle.intensity), "LumaOriginalAssetId": originalAssetId])
-                                                    }
-                                                } else {
-                                                    PhotoLibraryManager.shared.saveImageToAlbum(image: developed.value) {_,_, identifier in
-                                                        let saveRefId = PhotoLibraryManager.shared.localId2CloudId( [selectedPhotoStyle.refId ?? ""]).first ?? ""
-                                                        let originalAssetId = (selectedPhotoStyle.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId( [selectedPhotoStyle.assetId ?? ""]).first ?? ""
-                                                        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: ["LumaStyleAssetId":  saveRefId, "LumaIntensity": String(selectedPhotoStyle.intensity), "LumaOriginalAssetId": originalAssetId])
+                                                        let originalAssetId = (selectedPhotoStyle.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId([selectedPhotoStyle.assetId ?? ""]).first ?? ""
+                                                        let metadata = ["LumaStyleAssetId": saveRefId, "LumaIntensity": String(selectedPhotoStyle.intensity), "LumaOriginalAssetId": originalAssetId]
+                                                        
+                                                        if updateOriginals {
+                                                            PhotoLibraryManager.shared.saveEdit(asset: asset, with: developed.value) {_,_ in
+                                                                PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
+                                                            }
+                                                        } else {
+                                                            PhotoLibraryManager.shared.saveImageToAlbum(image: developed.value) {_,_, identifier in
+                                                                PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -157,7 +168,9 @@ struct EditCard: View {
                                     Spacer()
                                     Button(action: {
                                         showTools.toggle()
-                                        exportColorGradingParameters(for: selectedPhotoStyle)
+                                        DispatchQueue.main.async {
+                                            exportColorGradingParameters(for: selectedPhotoStyle)
+                                        }
                                     }) {
                                         VStack {
                                             Image(systemName: "square.and.arrow.up.on.square").imageScale(.large)
@@ -195,14 +208,20 @@ struct EditCard: View {
                                         DispatchQueue.main.async {
                                             resultsModel.updateDeveloped(id: result.id, newDeveloped: nil, newMatched: result.matched?.scaleImage(toWidth: 640), cantDevelop: false)
                                         }
-                                        guard let edit = PhotoLibraryManager.shared.fetchOriginal(for: PhotoLibraryManager.shared.asset(id: result.assetId ?? "") ?? PHAsset()) else { return }
-                                        let matches = ImageManager.loadImagesFromDisk(folderName: "matched", ids: [result.id.uuidString])
-                                        print("Matches: \(matches.count)")
-                                        if matches.count > 0, let matched = matches.first, let developed = ColorMatchFilter()?.blendImages(base: edit, overlay: matched.value, intensity: result.intensity) {
-                                            ImageManager.saveImagesToDisk([result.id.uuidString:developed], folderName: "developed")
-                                            DispatchQueue.main.async {
-                                                resultsModel.updateDeveloped(id: result.id, newDeveloped: developed.scaleImage(toWidth: 640), newMatched: result.matched?.scaleImage(toWidth: 640))
-                                                print("Intensity Updated: \(result.intensity)%")
+                                        
+                                        // Move all heavy operations to background queue to prevent UI blocking
+                                        DispatchQueue.global(qos: .userInitiated).async {
+                                            autoreleasepool {
+                                                guard let edit = PhotoLibraryManager.shared.fetchOriginal(for: PhotoLibraryManager.shared.asset(id: result.assetId ?? "") ?? PHAsset()) else { return }
+                                                let matches = ImageManager.loadImagesFromDisk(folderName: "matched", ids: [result.id.uuidString])
+                                                print("Matches: \(matches.count)")
+                                                if matches.count > 0, let matched = matches.first, let developed = ColorMatchFilter()?.blendImages(base: edit, overlay: matched.value, intensity: result.intensity) {
+                                                    ImageManager.saveImagesToDisk([result.id.uuidString:developed], folderName: "developed")
+                                                    DispatchQueue.main.async {
+                                                        resultsModel.updateDeveloped(id: result.id, newDeveloped: developed.scaleImage(toWidth: 640), newMatched: result.matched?.scaleImage(toWidth: 640))
+                                                        print("Intensity Updated: \(result.intensity)%")
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -234,35 +253,39 @@ struct EditCard: View {
         guard let editImage = photoStyle.edit,
               let refImage = photoStyle.ref else { return }
         
-        // Analyze the color grading parameters
-        let parameters = ColorGradingAnalyzer.analyzeColorGrading(referenceImage: refImage, targetImage: editImage)
-        
-        // Create the export options
-        let alert = UIAlertController(title: "Export Color Grading", message: "Choose export format:", preferredStyle: .actionSheet)
-        
-        alert.addAction(UIAlertAction(title: "Adobe Lightroom (XMP)", style: .default) { _ in
-            let xmpData = parameters.toLightroomXMP()
-            shareText(xmpData, filename: "luma-adjustments.xmp")
-        })
-        
-        alert.addAction(UIAlertAction(title: "Final Cut Pro (XML)", style: .default) { _ in
-            let xmlData = parameters.toFinalCutProXML()
-            shareText(xmlData, filename: "luma-adjustments.fcpxml")
-        })
-        
-        alert.addAction(UIAlertAction(title: "JSON Parameters", style: .default) { _ in
-            if let jsonData = parameters.toJSON(),
-               let jsonString = String(data: jsonData, encoding: .utf8) {
-                shareText(jsonString, filename: "luma-parameters.json")
+        // Pre-analyze parameters in background to avoid blocking UI when export is selected
+        DispatchQueue.global(qos: .userInitiated).async {
+            let parameters = ColorGradingAnalyzer.analyzeColorGrading(referenceImage: refImage, targetImage: editImage)
+            
+            DispatchQueue.main.async {
+                // Create the export options
+                let alert = UIAlertController(title: "Export Color Grading", message: "Choose export format:", preferredStyle: .actionSheet)
+                
+                alert.addAction(UIAlertAction(title: "Adobe Lightroom (XMP)", style: .default) { _ in
+                    let xmpData = parameters.toLightroomXMP()
+                    self.shareText(xmpData, filename: "luma-adjustments.xmp")
+                })
+                
+                alert.addAction(UIAlertAction(title: "Final Cut Pro (XML)", style: .default) { _ in
+                    let xmlData = parameters.toFinalCutProXML()
+                    self.shareText(xmlData, filename: "luma-adjustments.fcpxml")
+                })
+                
+                alert.addAction(UIAlertAction(title: "JSON Parameters", style: .default) { _ in
+                    if let jsonData = parameters.toJSON(),
+                       let jsonString = String(data: jsonData, encoding: .utf8) {
+                        self.shareText(jsonString, filename: "luma-parameters.json")
+                    }
+                })
+                
+                alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+                
+                // Present the alert
+                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+                   let window = windowScene.windows.first {
+                    window.rootViewController?.present(alert, animated: true)
+                }
             }
-        })
-        
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        
-        // Present the alert
-        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-           let window = windowScene.windows.first {
-            window.rootViewController?.present(alert, animated: true)
         }
     }
     
