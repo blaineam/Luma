@@ -107,61 +107,66 @@ class PhotoStyleModel: ObservableObject {
         }
         return model
     }
-    
-    private static func addEdits(_ model: inout PhotoStyleModel, _ limited: Bool = true) {
-        let assets = PhotoLibraryManager.shared.fetchEdits()
-        for asset in assets {
-            if limited && model.results.count == 6 { break }
-            let developed = PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 640, height: 640))
-            var edit: (String?, UIImage?)? = (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 256, height: 256)))
-            var ref : (String?, UIImage?)?
-            var intensity: Float = 50.0
-            guard let metadata = PhotoLibraryManager.shared.getImageMetadata(for: asset) else {
-                continue
-            }
-            for key in metadata.keys{
-                if key == "LumaStyleAssetId" {
-                    let refId: String = PhotoLibraryManager.shared.cloudId2LocalId([metadata[key] as? String ?? ""]).first ?? (metadata[key] as? String) ?? ""
-                    guard !refId.isEmpty, let refAsset = PhotoLibraryManager.shared.asset(id: refId) else { continue }
-                    ref = (refId, PhotoLibraryManager.shared.fetchCurrent(for:  refAsset, targetSize: CGSize(width: 256, height: 256)))
-                    
-                }
-                if key == "LumaIntensity" {
-                    intensity = Float(metadata[key] as? String ?? "50.0") ?? 50.0
-                }
-                if key == "LumaOriginalAssetId" {
-                    let originalId: String = PhotoLibraryManager.shared.cloudId2LocalId([metadata[key] as? String ?? ""]).first ?? (metadata[key] as? String) ?? ""
-                    guard !originalId.isEmpty else { continue }
-                    let originalAsset = PhotoLibraryManager.shared.asset(id: originalId) ?? asset
-                    edit = (originalId, PhotoLibraryManager.shared.fetchOriginal(for: originalAsset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: originalAsset, targetSize: CGSize(width: 256, height: 256)))
-                }
-                
-            }
-            model.results.append(PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1?.scaleImage(toWidth: 256),edit: edit?.1?.scaleImage(toWidth: 256), developed: developed, intensity: intensity))
-        }
-        if !limited { return }
-        while model.results.count < 6 {
-            if model.results.isEmpty {
-                model.results.append(contentsOf: PhotoStyleModel.placeholder().results)
-                break
-            }
-            PhotoStyleModel.placeholder().results[0..<(6-model.results.count)].forEach { style in
-                model.results.append(style)
-            }
-        }
-        let seq = model.results
-        model.results.append(contentsOf: clone(seq))
-        model.results.append(contentsOf: clone(seq))
-    }
-    
     public static func previousEdits(_ limited: Bool = true) ->  PhotoStyleModel {
-        var model = PhotoStyleModel()
-        if (!limited) {
-            DispatchQueue.main.async {
-                addEdits(&model, limited)
+        let model = PhotoStyleModel()
+        DispatchQueue.global(qos: .userInitiated).async {
+            var tempResults: [PhotoStyle] = []
+            let assets = PhotoLibraryManager.shared.fetchEdits()
+            for (index, asset) in assets.enumerated() {
+                if limited && index >= 6 { break }
+                autoreleasepool {
+                    let developed = PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 640, height: 640))
+                    var edit: (String?, UIImage?)? = (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 256, height: 256)))
+                    var ref : (String?, UIImage?)?
+                    var intensity: Float = 50.0
+                    guard let metadata = PhotoLibraryManager.shared.getImageMetadata(for: asset) else {
+                        return
+                    }
+                    for key in metadata.keys{
+                        if key == "LumaStyleAssetId" {
+                            let refId: String = PhotoLibraryManager.shared.cloudId2LocalId([metadata[key] as? String ?? ""]).first ?? (metadata[key] as? String) ?? ""
+                            guard !refId.isEmpty, let refAsset = PhotoLibraryManager.shared.asset(id: refId) else { continue }
+                            ref = (refId, PhotoLibraryManager.shared.fetchCurrent(for:  refAsset, targetSize: CGSize(width: 256, height: 256)))
+                        }
+                        if key == "LumaIntensity" {
+                            intensity = Float(metadata[key] as? String ?? "50.0") ?? 50.0
+                        }
+                        if key == "LumaOriginalAssetId" {
+                            let originalId: String = PhotoLibraryManager.shared.cloudId2LocalId([metadata[key] as? String ?? ""]).first ?? (metadata[key] as? String) ?? ""
+                            guard !originalId.isEmpty else { continue }
+                            let originalAsset = PhotoLibraryManager.shared.asset(id: originalId) ?? asset
+                            edit = (originalId, PhotoLibraryManager.shared.fetchOriginal(for: originalAsset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: originalAsset, targetSize: CGSize(width: 256, height: 256)))
+                        }
+                    }
+                    let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1?.scaleImage(toWidth: 256),edit: edit?.1?.scaleImage(toWidth: 256), developed: developed, intensity: intensity)
+                    tempResults.append(photoStyle)
+                    
+                    if index % 10 == 0 || index == assets.count - 1 {
+                        let batch = tempResults
+                        tempResults = []
+                        DispatchQueue.main.async {
+                            model.results.append(contentsOf: batch)
+                        }
+                    }
+                }
             }
-        } else {
-            addEdits(&model, limited)
+            
+            if limited {
+                DispatchQueue.main.async {
+                    while model.results.count < 6 {
+                        if model.results.isEmpty {
+                            model.results.append(contentsOf: PhotoStyleModel.placeholder().results)
+                            break
+                        }
+                        PhotoStyleModel.placeholder().results[0..<(6-model.results.count)].forEach { style in
+                            model.results.append(style)
+                        }
+                    }
+                    let seq = model.results
+                    model.results.append(contentsOf: clone(seq))
+                    model.results.append(contentsOf: clone(seq))
+                }
+            }
         }
         return model
     }
