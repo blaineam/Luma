@@ -11,10 +11,28 @@ import Metal
 import MetalPerformanceShaders
 import CoreGraphics
 
+/// Metal-compatible structure that mirrors the Metal shader ColorGradingParams
+private struct MetalColorGradingParams {
+    let exposure: Float
+    let highlights: Float
+    let shadows: Float
+    let temperature: Float
+    let tint: Float
+    let blacks: Float
+    let whites: Float
+    let contrast: Float
+    let saturation: Float
+    let vibrance: Float
+    let shadowTint: SIMD3<Float>
+    let midtoneTint: SIMD3<Float>
+    let highlightTint: SIMD3<Float>
+}
+
 class ColorMatchFilter {
     private let device: MTLDevice
     private let commandQueue: MTLCommandQueue
     private let pipelineState: MTLComputePipelineState
+    private let advancedPipelineState: MTLComputePipelineState
     
     init?() {
         // 1) Get the default device and command queue
@@ -25,15 +43,20 @@ class ColorMatchFilter {
         self.device = d
         self.commandQueue = cq
         
-        // 2) Load our default library (which should include colorMatchShader)
-        guard let library = device.makeDefaultLibrary(),
-              let function = library.makeFunction(name: "colorMatchShader") else {
+        // 2) Load our default library
+        guard let library = device.makeDefaultLibrary() else {
             return nil
         }
         
-        // 3) Create a compute pipeline
+        // 3) Create pipelines for both basic and advanced color matching
+        guard let basicFunction = library.makeFunction(name: "colorMatchShader"),
+              let advancedFunction = library.makeFunction(name: "advancedColorGradingShader") else {
+            return nil
+        }
+        
         do {
-            self.pipelineState = try device.makeComputePipelineState(function: function)
+            self.pipelineState = try device.makeComputePipelineState(function: basicFunction)
+            self.advancedPipelineState = try device.makeComputePipelineState(function: advancedFunction)
         } catch {
             print("Failed to create pipeline state: \(error)")
             return nil
@@ -58,6 +81,88 @@ class ColorMatchFilter {
        return 8192
     }
     
+    /// Advanced color matching that generates compatible parameters for other photo editing software
+    func advancedColorMatch(style: UIImage, edit: UIImage) -> (image: UIImage?, parameters: ColorGradingParameters?) {
+        // First analyze the images to get color grading parameters
+        let parameters = ColorGradingAnalyzer.analyzeColorGrading(referenceImage: style, targetImage: edit)
+        
+        // Then apply the advanced color grading
+        guard let processedImage = applyColorGrading(to: edit, with: parameters) else {
+            return (nil, nil)
+        }
+        
+        return (processedImage, parameters)
+    }
+    
+    /// Applies color grading parameters using the advanced Metal shader
+    func applyColorGrading(to image: UIImage, with parameters: ColorGradingParameters) -> UIImage? {
+        if let cg = image.cgImage, cg.width > ColorMatchFilter.getMaxImageWidth() || cg.height >= ColorMatchFilter.getMaxImageWidth() {
+            return nil
+        }
+        
+        guard let inputTexture = texture(from: image.fixOrientation(), device: device),
+              let commandBuffer = commandQueue.makeCommandBuffer()
+        else {
+            return nil
+        }
+        
+        // Create output texture
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: inputTexture.pixelFormat,
+            width: inputTexture.width,
+            height: inputTexture.height,
+            mipmapped: false
+        ).configuredForShaderWrite(device: device)
+        descriptor.storageMode = .shared
+        guard let outputTexture = device.makeTexture(descriptor: descriptor) else {
+            return nil
+        }
+        
+        // Encode the advanced color grading shader
+        guard let commandEncoder = commandBuffer.makeComputeCommandEncoder() else {
+            return nil
+        }
+        
+        commandEncoder.setComputePipelineState(advancedPipelineState)
+        commandEncoder.setTexture(inputTexture, index: 0)
+        commandEncoder.setTexture(outputTexture, index: 1)
+        
+        // Convert ColorGradingParameters to Metal-compatible struct
+        var metalParams = MetalColorGradingParams(
+            exposure: parameters.exposure,
+            highlights: parameters.highlights,
+            shadows: parameters.shadows,
+            temperature: parameters.temperature,
+            tint: parameters.tint,
+            blacks: parameters.blacks,
+            whites: parameters.whites,
+            contrast: parameters.contrast,
+            saturation: parameters.saturation,
+            vibrance: parameters.vibrance,
+            shadowTint: parameters.shadowTint,
+            midtoneTint: parameters.midtoneTint,
+            highlightTint: parameters.highlightTint
+        )
+        
+        let paramsSize = MemoryLayout<MetalColorGradingParams>.size
+        let paramsBuffer = device.makeBuffer(bytes: &metalParams, length: paramsSize, options: [])
+        commandEncoder.setBuffer(paramsBuffer, offset: 0, index: 0)
+        
+        // Dispatch threads
+        let width = advancedPipelineState.threadExecutionWidth
+        let height = advancedPipelineState.maxTotalThreadsPerThreadgroup / width
+        let threadsPerGroup = MTLSizeMake(width, height, 1)
+        let threadsPerGrid = MTLSizeMake(inputTexture.width, inputTexture.height, 1)
+        
+        commandEncoder.dispatchThreads(threadsPerGrid, threadsPerThreadgroup: threadsPerGroup)
+        commandEncoder.endEncoding()
+        
+        commandBuffer.commit()
+        commandBuffer.waitUntilCompleted()
+        
+        return uiImage(from: outputTexture)
+    }
+
     /// Matches the color of `edit` image to `style`, returning a new UIImage
     func matchColor(style: UIImage, edit: UIImage) -> UIImage? {
         // 1) Convert both images to MTLTextures
