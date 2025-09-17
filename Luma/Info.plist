@@ -6,9 +6,5 @@
 	<string>Application uses the Photos Libary to develop images based on previously developed style images</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Application adds the developed images back to your Photos Library</string>
-	<key>NSPhotosLibraryUsageDescription</key>
-	<string>Application uses the Photos Libary to develop images based on previously developed style images</string>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 </dict>
 </plist>

@@ -17,7 +17,25 @@ class PhotoLibraryManager {
     private let albumName = "Luma Edits"
     
     func requestPhotoLibraryAuthorization(completion: @escaping (Bool) -> Void) {
+        var state = "Unknown";
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+            
+        case .notDetermined:
+            state = "not determined"
+        case .restricted:
+            state = "restricted"
+        case .denied:
+            state = "denied"
+        case .authorized:
+            state = "authorized"
+        case .limited:
+            state = "limited"
+        @unknown default:
+            state = "truly unknwon"
+        }
+        print("Photos Library Acces: \(state)")
         PHPhotoLibrary.requestAuthorization(for: .readWrite){ status in
+            print("Photos Library Acces: \(status)")
             DispatchQueue.main.async {
                 completion(status == .authorized || status == .limited)
             }

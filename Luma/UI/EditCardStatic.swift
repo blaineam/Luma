@@ -19,6 +19,7 @@ struct EditCardStatic: View {
     var selectedPhotoStyle: PhotoStyle
     var delayMultiplier: CGFloat
     @State private var isVisible = false
+    @State private var animationTask: Task<Void, Never>? = nil
     var body: some View {
         Button {
         } label: {
@@ -32,7 +33,6 @@ struct EditCardStatic: View {
                                 .clipped()
                                 .cornerRadius(8)
                                 .opacity(isVisible ? 1 : 0)
-                                .animation(.easeIn(duration: 0.3).delay(delayMultiplier * 0.3), value: isVisible)
                             if selectedPhotoStyle.cantRef == false && selectedPhotoStyle.ref == nil {
                                 Image(systemName: "magnifyingglass").imageScale(.large).symbolEffect(.breathe, options: .speed(2).repeat(.continuous))
                                     .symbolEffect(.breathe.plain.byLayer, options: .repeat(.continuous))
@@ -53,7 +53,6 @@ struct EditCardStatic: View {
                                     .clipped()
                                     .cornerRadius(8)
                                     .opacity(isVisible ? 1 : 0)
-                                    .animation(.easeInOut(duration: 0.3).delay(delayMultiplier * 0.3 + 0.3), value: isVisible)
                             }
                         }
                         if selectedPhotoStyle.cantDevelop == false && selectedPhotoStyle.developed == nil {
@@ -74,7 +73,6 @@ struct EditCardStatic: View {
                                 .clipped()
                                 .cornerRadius(8)
                                 .opacity(isVisible ? 1 : 0)
-                                .animation(.easeInOut(duration:0.3).delay(delayMultiplier * 0.3 + 0.6), value: isVisible)
                         }
                     }
                     .frame(width: geometry.size.width, height: 300)
@@ -86,7 +84,17 @@ struct EditCardStatic: View {
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets())
         .onAppear {
-            isVisible = true
+            animationTask?.cancel()
+            animationTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(delayMultiplier * 300_000_000))
+                withAnimation(.easeIn(duration: 0.3)) {
+                    isVisible = true
+                }
+            }
+        }
+        .onDisappear {
+            animationTask?.cancel()
+            isVisible = false
         }
     }
 }
