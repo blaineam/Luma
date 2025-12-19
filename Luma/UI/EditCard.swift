@@ -124,11 +124,21 @@ struct EditCard: View {
                                                         let metadata = ["LumaStyleAssetId": saveRefId, "LumaIntensity": String(selectedPhotoStyle.intensity), "LumaOriginalAssetId": originalAssetId]
                                                         
                                                         if updateOriginals {
-                                                            PhotoLibraryManager.shared.saveEdit(asset: asset, with: developed.value) {_,_ in
+                                                            PhotoLibraryManager.shared.saveEdit(asset: asset, with: developed.value) { success, _ in
+                                                                if success {
+                                                                    // Track successful save for app store rating
+                                                                    AppStoreRatingManager.shared.incrementSignificantActionCount()
+                                                                    AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                                                                }
                                                                 PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
                                                             }
                                                         } else {
-                                                            PhotoLibraryManager.shared.saveImageToAlbum(image: developed.value) {_,_, identifier in
+                                                            PhotoLibraryManager.shared.saveImageToAlbum(image: developed.value) { success, _, identifier in
+                                                                if success {
+                                                                    // Track successful save for app store rating
+                                                                    AppStoreRatingManager.shared.incrementSignificantActionCount()
+                                                                    AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                                                                }
                                                                 PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
                                                             }
                                                         }
