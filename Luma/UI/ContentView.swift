@@ -140,6 +140,9 @@ struct ContentView: View {
                                                 showAlert = true
                                                 resultsModel.results.removeAll()
                                             } else {
+                                                // Track successful save for app store rating
+                                                AppStoreRatingManager.shared.incrementSignificantActionCount()
+                                                AppStoreRatingManager.shared.requestReviewIfAppropriate()
                                                 alertMessage = "Your style edits have been saved to your Photos Library in the Luma Edits Album."
                                                 showAlert = true
                                                 resultsModel.results.removeAll()
