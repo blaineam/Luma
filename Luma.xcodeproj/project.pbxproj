@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
+		698C20A322A14FE09361C0CF /* AppStoreRatingManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreRatingManager.swift; sourceTree = "<group>"; };
 		0D087A582D44A4FA007B605A /* Luma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Luma.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -57,6 +58,7 @@
 		0D087A4F2D44A4FA007B605A = {
 			isa = PBXGroup;
 			children = (
+				698C20A322A14FE09361C0CF /* AppStoreRatingManager.swift */,
 				0D087A5A2D44A4FA007B605A /* Luma */,
 				0D087A592D44A4FA007B605A /* Products */,
 			);
@@ -144,6 +146,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A6A75BF8FEB6423DA53D605C /* AppStoreRatingManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
