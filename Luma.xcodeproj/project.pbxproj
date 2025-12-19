@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		698C20A322A14FE09361C0CF /* AppStoreRatingManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreRatingManager.swift; sourceTree = "<group>"; };
 		0D087A582D44A4FA007B605A /* Luma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Luma.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -58,7 +57,6 @@
 		0D087A4F2D44A4FA007B605A = {
 			isa = PBXGroup;
 			children = (
-				698C20A322A14FE09361C0CF /* AppStoreRatingManager.swift */,
 				0D087A5A2D44A4FA007B605A /* Luma */,
 				0D087A592D44A4FA007B605A /* Products */,
 			);
@@ -146,7 +144,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A6A75BF8FEB6423DA53D605C /* AppStoreRatingManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -280,7 +277,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Luma/Luma.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"Luma/Preview Content\"";
 				ENABLE_APP_SANDBOX = YES;
@@ -312,8 +309,6 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
 				MARKETING_VERSION = 1.4.1;
-				"TOOLCHAINS[sdk=macosx*]" = "";
-				"TOOLCHAIN_DIR[sdk=macosx*]" = "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain";
 				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.Luma;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -322,9 +317,11 @@
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				VALIDATE_WORKSPACE = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				"TOOLCHAINS[sdk=macosx*]" = "";
+				"TOOLCHAIN_DIR[sdk=macosx*]" = "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain";
+				VALIDATE_WORKSPACE = NO;
 				XROS_DEPLOYMENT_TARGET = 2.2;
 			};
 			name = Debug;
@@ -336,7 +333,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Luma/Luma.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"Luma/Preview Content\"";
 				ENABLE_APP_SANDBOX = YES;
@@ -368,8 +365,6 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
 				MARKETING_VERSION = 1.4.1;
-				"TOOLCHAINS[sdk=macosx*]" = "";
-				"TOOLCHAIN_DIR[sdk=macosx*]" = "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain";
 				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.Luma;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -378,9 +373,11 @@
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				VALIDATE_WORKSPACE = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				"TOOLCHAINS[sdk=macosx*]" = "";
+				"TOOLCHAIN_DIR[sdk=macosx*]" = "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain";
+				VALIDATE_WORKSPACE = NO;
 				XROS_DEPLOYMENT_TARGET = 2.2;
 			};
 			name = Release;
