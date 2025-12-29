@@ -1,0 +1,398 @@
+Xcode version: 26.2 (17C52)
+01:13:03.553 xcodebuild[29601:1076866] Beginning test session LumaUITests-130C1CED-8E8B-4970-97DE-80E57C18BDA4 at 2025-12-29 01:13:03.553 on target <DVTiPhoneSimulator: 0x7f65e8280> {
+		SimDevice: Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Shutdown)
+} (18.6 (22G86))
+01:13:03.553 xcodebuild[29601:1076866] 	/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild
+test
+-project
+/Users/blainemiller/Documents/mine/Personal/Apps/Luma/Luma/Luma.xcodeproj
+-scheme
+Luma
+-destination
+platform=iOS Simulator,name=iPhone 16,OS=18.6
+-resultBundlePath
+./TestResults/AllTests.xcresult
+-enableCodeCoverage
+YES
+01:13:03.554 xcodebuild[29601:1076866] Test standard output and standard error is at /Users/blainemiller/Documents/mine/Personal/Apps/Luma/Luma/TestResults/AllTests.xcresult/Staging/1_Test/Diagnostics/LumaUITests-945D5CBA-69A5-4FC6-93A4-2494926BD7B1-Configuration-Test Scheme Action-Iteration-1/LumaUITests-3C5D4A3A-7019-4654-9FBB-C3C4058DC870/StandardOutputAndStandardError.txt
+01:13:03.554 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Shutdown)";
+    notification = "device_added";
+}
+01:13:03.759 xcodebuild[29601:1076866] CCC876FA-9464-48C4-B8AF-0097E049727B: Received sim device notification: {
+    notification = "availableDevices_changed";
+}
+01:13:03.759 xcodebuild[29601:1076866] CCC876FA-9464-48C4-B8AF-0097E049727B: Received sim device notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Booting)";
+    "last_booted_at" = "2025-12-29 09:13:03 +0000";
+    "new_state" = 2;
+    notification = "device_state";
+    "prev_state" = 1;
+}
+01:13:03.759 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Booting)";
+    "last_booted_at" = "2025-12-29 09:13:03 +0000";
+    "new_state" = 2;
+    notification = "device_state";
+    "prev_state" = 1;
+}
+01:13:03.760 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Booting)";
+    "last_booted_at" = "2025-12-29 09:13:03 +0000";
+    "new_state" = 2;
+    notification = "device_state";
+    "prev_state" = 1;
+}
+01:13:03.997 xcodebuild[29601:1076866] CCC876FA-9464-48C4-B8AF-0097E049727B: Received sim device notification: {
+    notification = "availableDevices_changed";
+}
+01:13:03.997 xcodebuild[29601:1076866] CCC876FA-9464-48C4-B8AF-0097E049727B: Received sim device notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Booted)";
+    "new_state" = 3;
+    notification = "device_state";
+    "prev_state" = 2;
+}
+01:13:03.997 xcodebuild[29601:1076910] 📱<DVTiPhoneSimulator (0x7f65e8280), Clone 2 of iPhone 16, unknown class, 18.6 (22G86), CCC876FA-9464-48C4-B8AF-0097E049727B> claim LaunchSessionClaim_0x7f318f480 on simulator was issued, 2 claims exist.
+01:13:03.997 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Booted)";
+    "new_state" = 3;
+    notification = "device_state";
+    "prev_state" = 2;
+}
+01:13:03.997 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Booted)";
+    "new_state" = 3;
+    notification = "device_state";
+    "prev_state" = 2;
+}
+01:13:03.998 xcodebuild[29601:1076866] Setting up test runner session
+01:13:03.998 xcodebuild[29601:1077062] Sim Clone 2 of iPhone 16: Unregistering for sim device notification with token 5
+01:13:03.998 xcodebuild[29601:1077062] Calling -[SimDevice getenv:error:] for TESTMANAGERD_SIM_SOCK
+01:13:03.998 xcodebuild[29601:1076866] Registering/updating daemon-based crash report observer for process names (
+    xctest,
+    debugserver,
+    FrontBoard,
+    assertiond,
+    runningboardd,
+    SpringBoard,
+    testmanagerd,
+    backboardd,
+    DTServiceHub,
+    "LumaUITests-Runner",
+    Luma,
+    LumaUITests
+)
+01:13:04.001 xcodebuild[29601:1077062] Sim Clone 2 of iPhone 16 is booted but getenv returned nil for test connection socket path; getenv error: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory".
+ Will retry in 1s (1 attempts so far).
+01:13:05.063 xcodebuild[29601:1076906] Calling -[SimDevice getenv:error:] for TESTMANAGERD_SIM_SOCK
+01:13:05.066 xcodebuild[29601:1076906] Sim Clone 2 of iPhone 16 has testmanagerd socket at /private/tmp/com.apple.launchd.YtkQcIBB7B/com.apple.testmanagerd.unix-domain.socket
+01:13:05.066 xcodebuild[29601:1076906] Validating test connection socket path (/private/tmp/com.apple.launchd.YtkQcIBB7B/com.apple.testmanagerd.unix-domain.socket)
+01:13:05.066 xcodebuild[29601:1076906] Constructing transport for test connection socket
+01:13:05.066 xcodebuild[29601:1076906] Connected socket 50 to testmanagerd for Sim Clone 2 of iPhone 16
+01:13:05.066 xcodebuild[29601:1076906] Received connection for test runner session
+01:13:05.066 xcodebuild[29601:1076906] Listening for proxy connection request from the test bundle
+01:13:05.067 xcodebuild[29601:1076866] Test runner session acquired connection.
+01:13:05.067 xcodebuild[29601:1076906] Initiating session with identifier: 130C1CED-8E8B-4970-97DE-80E57C18BDA4
+01:13:07.337 xcodebuild[29601:1076906] Got reply to session initiation request with identifier 130C1CED-8E8B-4970-97DE-80E57C18BDA4 (error: (null))
+01:13:07.345 xcodebuild[29601:1076866] Finished requesting crash reports. Continuing with testing.
+01:13:07.347 xcodebuild[29601:1076866] Launch session started.
+01:13:07.349 xcodebuild[29601:1077066] 📱<DVTiPhoneSimulator (0x7f65e8280), Clone 2 of iPhone 16, unknown class, 18.6 (22G86), CCC876FA-9464-48C4-B8AF-0097E049727B> claim LaunchSessionClaim_0x7f318f480 on simulator was issued, 2 claims exist.
+01:13:07.352 xcodebuild[29601:1076906] 📱<DVTiPhoneSimulator (0x7f65e8280), Clone 2 of iPhone 16, unknown class, 18.6 (22G86), CCC876FA-9464-48C4-B8AF-0097E049727B> claim LaunchSessionClaim_0x7f318f480 on simulator was issued, 2 claims exist.
+01:13:07.352 xcodebuild[29601:1076906] CCC876FA-9464-48C4-B8AF-0097E049727B: Registered for sim device notification, got token 8
+01:13:07.352 xcodebuild[29601:1076910] CCC876FA-9464-48C4-B8AF-0097E049727B: Unregistering for sim device notification with token 8
+01:13:07.353 xcodebuild[29601:1077059] CCC876FA-9464-48C4-B8AF-0097E049727B: Installing app at path: /Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator/LumaUITests-Runner.app and options: {
+    SkipWatchAppInstall = 1;
+}
+01:13:35.360 xcodebuild[29601:1077059] CCC876FA-9464-48C4-B8AF-0097E049727B: Installed app at path: /Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator/LumaUITests-Runner.app and options: {
+    SkipWatchAppInstall = 1;
+}
+01:13:35.363 xcodebuild[29601:1077059] CCC876FA-9464-48C4-B8AF-0097E049727B: Launching app with identifier: com.blainemiller.LumaUITests.xctrunner and options: {
+    "activate_suspended" = 1;
+    arguments =     (
+    );
+    environment =     {
+        "APP_DISTRIBUTOR_ID_OVERRIDE" = "com.apple.AppStore";
+        "CA_ASSERT_MAIN_THREAD_TRANSACTIONS" = 0;
+        "CA_DEBUG_TRANSACTIONS" = 0;
+        "DYLD_FRAMEWORK_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks";
+        "DYLD_INSERT_LIBRARIES" = "/usr/lib/libRPAC.dylib:/Library/Developer/CoreSimulator/Volumes/iOS_22G86/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.6.simruntime/Contents/Resources/RuntimeRoot/usr/lib/libMainThreadChecker.dylib";
+        "DYLD_LIBRARY_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib";
+        "LLVM_PROFILE_FILE" = "/var/folders/z_/mj3r_mwn0rdcppk76mg6b3mr0000gn/T/com.blainemiller.LumaUITests.xctrunner/F71D7FCD-02E9-4176-B943-AB7ACC4DF3AF-29601-000000ED6AF2B822/E10AD335-64B7-49A3-BDC8-3DC2F24E7A21-%p%c.profraw";
+        NSApplicationQuitWithoutSuddenTermination = YES;
+        NSUnbufferedIO = YES;
+        "OS_ACTIVITY_DT_MODE" = YES;
+        "PERFC_ENABLE_EXTENDED_DIAGNOSTIC_FORMAT" = 1;
+        "PERFC_ENABLE_PROFILE_MODE" = 1;
+        "PERFC_RESET_INSERT_LIBRARIES" = 1;
+        "PERFC_SUPPRESS_SYSTEM_REPORTS" = 1;
+        "RUN_DESTINATION_DEVICE_NAME" = "Clone 2 of iPhone 16";
+        "RUN_DESTINATION_DEVICE_PLATFORM_IDENTIFIER" = "com.apple.platform.iphonesimulator";
+        "RUN_DESTINATION_DEVICE_UDID" = "CCC876FA-9464-48C4-B8AF-0097E049727B";
+        "SQLITE_ENABLE_THREAD_ASSERTIONS" = 1;
+        TERM = dumb;
+        "XCODE_SCHEME_NAME" = Luma;
+        "XCODE_TEST_PLAN_NAME" = Luma;
+        XCTestBundleInjectPath = "/usr/lib/libRPAC.dylib:/Library/Developer/CoreSimulator/Volumes/iOS_22G86/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.6.simruntime/Contents/Resources/RuntimeRoot/usr/lib/libMainThreadChecker.dylib";
+        XCTestBundlePath = "PlugIns/LumaUITests.xctest";
+        XCTestConfigurationFilePath = "";
+        XCTestSessionIdentifier = "130C1CED-8E8B-4970-97DE-80E57C18BDA4";
+        "__XCODE_BUILT_PRODUCTS_DIR_PATHS" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator";
+        "__XPC_DYLD_FRAMEWORK_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator";
+        "__XPC_DYLD_LIBRARY_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator";
+        "__XPC_LLVM_PROFILE_FILE" = "/var/folders/z_/mj3r_mwn0rdcppk76mg6b3mr0000gn/T/com.blainemiller.LumaUITests.xctrunner/F71D7FCD-02E9-4176-B943-AB7ACC4DF3AF-29601-000000ED6AF2B822/E10AD335-64B7-49A3-BDC8-3DC2F24E7A21-%p%c.profraw";
+    };
+    stderr = "/dev/ttys015";
+    stdout = "/dev/ttys015";
+    "terminate_running_process" = 1;
+    "wait_for_debugger" = 1;
+}
+01:14:59.214 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Shutdown)";
+    notification = "device_added";
+}
+01:14:59.214 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Shutdown)";
+    notification = "device_added";
+}
+01:14:59.890 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Booting)";
+    "last_booted_at" = "2025-12-29 09:14:59 +0000";
+    "new_state" = 2;
+    notification = "device_state";
+    "prev_state" = 1;
+}
+01:14:59.891 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Booting)";
+    "last_booted_at" = "2025-12-29 09:14:59 +0000";
+    "new_state" = 2;
+    notification = "device_state";
+    "prev_state" = 1;
+}
+01:15:00.212 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Booted)";
+    "new_state" = 3;
+    notification = "device_state";
+    "prev_state" = 2;
+}
+01:15:00.212 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Booted)";
+    "new_state" = 3;
+    notification = "device_state";
+    "prev_state" = 2;
+}
+01:17:16.346 xcodebuild[29601:1076866] CCC876FA-9464-48C4-B8AF-0097E049727B: Received sim device notification: {
+    notification = "availableDevices_changed";
+}
+01:17:16.346 xcodebuild[29601:1076866] CCC876FA-9464-48C4-B8AF-0097E049727B: Received sim device notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Shutting Down)";
+    "new_state" = 4;
+    notification = "device_state";
+    "prev_state" = 3;
+}
+01:17:16.358 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Shutting Down)";
+    "new_state" = 4;
+    notification = "device_state";
+    "prev_state" = 3;
+}
+01:17:16.358 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 (CCC876FA-9464-48C4-B8AF-0097E049727B, iOS 18.6, Shutting Down)";
+    "new_state" = 4;
+    notification = "device_state";
+    "prev_state" = 3;
+}
+01:17:16.359 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Shutting Down)";
+    "new_state" = 4;
+    notification = "device_state";
+    "prev_state" = 3;
+}
+01:17:16.359 xcodebuild[29601:1076866] /Users/blainemiller/Library/Developer/XCTestDevices: Received sim device set notification: {
+    device = "Clone 2 of iPhone 16 Pro (3AC6449C-8F89-4473-8767-4F42CD93AEA6, iOS 18.6, Shutting Down)";
+    "new_state" = 4;
+    notification = "device_state";
+    "prev_state" = 3;
+}
+01:17:19.239 xcodebuild[29601:1077059] CCC876FA-9464-48C4-B8AF-0097E049727B: Failed to launch app with identifier: com.blainemiller.LumaUITests.xctrunner and options: {
+    "activate_suspended" = 1;
+    arguments =     (
+    );
+    environment =     {
+        "APP_DISTRIBUTOR_ID_OVERRIDE" = "com.apple.AppStore";
+        "CA_ASSERT_MAIN_THREAD_TRANSACTIONS" = 0;
+        "CA_DEBUG_TRANSACTIONS" = 0;
+        "DYLD_FRAMEWORK_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks";
+        "DYLD_INSERT_LIBRARIES" = "/usr/lib/libRPAC.dylib:/Library/Developer/CoreSimulator/Volumes/iOS_22G86/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.6.simruntime/Contents/Resources/RuntimeRoot/usr/lib/libMainThreadChecker.dylib";
+        "DYLD_LIBRARY_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib";
+        "LLVM_PROFILE_FILE" = "/var/folders/z_/mj3r_mwn0rdcppk76mg6b3mr0000gn/T/com.blainemiller.LumaUITests.xctrunner/F71D7FCD-02E9-4176-B943-AB7ACC4DF3AF-29601-000000ED6AF2B822/E10AD335-64B7-49A3-BDC8-3DC2F24E7A21-%p%c.profraw";
+        NSApplicationQuitWithoutSuddenTermination = YES;
+        NSUnbufferedIO = YES;
+        "OS_ACTIVITY_DT_MODE" = YES;
+        "PERFC_ENABLE_EXTENDED_DIAGNOSTIC_FORMAT" = 1;
+        "PERFC_ENABLE_PROFILE_MODE" = 1;
+        "PERFC_RESET_INSERT_LIBRARIES" = 1;
+        "PERFC_SUPPRESS_SYSTEM_REPORTS" = 1;
+        "RUN_DESTINATION_DEVICE_NAME" = "Clone 2 of iPhone 16";
+        "RUN_DESTINATION_DEVICE_PLATFORM_IDENTIFIER" = "com.apple.platform.iphonesimulator";
+        "RUN_DESTINATION_DEVICE_UDID" = "CCC876FA-9464-48C4-B8AF-0097E049727B";
+        "SQLITE_ENABLE_THREAD_ASSERTIONS" = 1;
+        TERM = dumb;
+        "XCODE_SCHEME_NAME" = Luma;
+        "XCODE_TEST_PLAN_NAME" = Luma;
+        XCTestBundleInjectPath = "/usr/lib/libRPAC.dylib:/Library/Developer/CoreSimulator/Volumes/iOS_22G86/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.6.simruntime/Contents/Resources/RuntimeRoot/usr/lib/libMainThreadChecker.dylib";
+        XCTestBundlePath = "PlugIns/LumaUITests.xctest";
+        XCTestConfigurationFilePath = "";
+        XCTestSessionIdentifier = "130C1CED-8E8B-4970-97DE-80E57C18BDA4";
+        "__XCODE_BUILT_PRODUCTS_DIR_PATHS" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator";
+        "__XPC_DYLD_FRAMEWORK_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator";
+        "__XPC_DYLD_LIBRARY_PATH" = "/Users/blainemiller/Library/Developer/Xcode/DerivedData/Luma-aftsurxzedzwftepjdtbfdprnaax/Build/Products/Debug-iphonesimulator";
+        "__XPC_LLVM_PROFILE_FILE" = "/var/folders/z_/mj3r_mwn0rdcppk76mg6b3mr0000gn/T/com.blainemiller.LumaUITests.xctrunner/F71D7FCD-02E9-4176-B943-AB7ACC4DF3AF-29601-000000ED6AF2B822/E10AD335-64B7-49A3-BDC8-3DC2F24E7A21-%p%c.profraw";
+    };
+    stderr = "/dev/ttys015";
+    stdout = "/dev/ttys015";
+    "terminate_running_process" = 1;
+    "wait_for_debugger" = 1;
+} (error = Error Domain=NSMachErrorDomain Code=-308 "(ipc/mig) server died")
+01:17:19.241 xcodebuild[29601:1076866] 📱<DVTiPhoneSimulator (0x7f65e8280), Clone 2 of iPhone 16, unknown class, 18.6 (22G86), CCC876FA-9464-48C4-B8AF-0097E049727B> claim LaunchSessionClaim_0x7f318f480 on simulator was relinquished, 1 claims remain.
+01:17:19.242 xcodebuild[29601:1076866] 📱<DVTiPhoneSimulator (0x7f65e8280), Clone 2 of iPhone 16, unknown class, 18.6 (22G86), CCC876FA-9464-48C4-B8AF-0097E049727B> claim LaunchSessionClaim_0x7f318f480 on simulator was relinquished, 1 claims remain.
+01:17:19.242 xcodebuild[29601:1076866] 📱<DVTiPhoneSimulator (0x7f65e8280), Clone 2 of iPhone 16, unknown class, 18.6 (22G86), CCC876FA-9464-48C4-B8AF-0097E049727B> claim LaunchSessionClaim_0x7f318f480 on simulator was relinquished, 1 claims remain.
+01:17:19.242 xcodebuild[29601:1076866] Launch session expired.
+01:17:19.242 xcodebuild[29601:1108638] XCTHTestOperationStateMachine: Transitioning from state Initial to PendingFinalization
+01:17:19.242 xcodebuild[29601:1076866] Test operation failure: Error Domain=XCTHTestOperationCoordinatorErrorDomain Code=4 "Failed to install or launch the test runner" UserInfo={NSLocalizedDescription=Failed to install or launch the test runner, NSUnderlyingError=0x7f6aa0780 {Error Domain=NSMachErrorDomain Code=-308 "(ipc/mig) server died" UserInfo={DVTAnalyticsEventNameKey=com.apple.dt.IDERunOperationWorkerFinished, DVTAnalyticsEventDictionaryKey={
+    "device_identifier" = "E9D291B4-CE22-46AF-ADFA-8225A231B30C";
+    "device_model" = "iPhone17,3";
+    "device_osBuild" = "18.6 (22G86)";
+    "device_osBuild_monotonic" = 2206008600;
+    "device_os_variant" = 1;
+    "device_platform" = "com.apple.platform.iphonesimulator";
+    "device_platform_family" = 2;
+    "device_reality" = 2;
+    "device_thinningType" = "iPhone17,3";
+    "device_transport" = 4;
+    "launchSession_schemeCommand" = Test;
+    "launchSession_schemeCommand_enum" = 2;
+    "launchSession_targetArch" = arm64;
+    "launchSession_targetArch_enum" = 6;
+    "operation_duration_ms" = 251889;
+    "operation_errorCode" = "-308";
+    "operation_errorDomain" = NSMachErrorDomain;
+    "operation_errorWorker" = IDELaunchiPhoneSimulatorLauncher;
+    "operation_error_reportable" = 1;
+    "operation_name" = IDERunOperationWorkerGroup;
+    "param_consoleMode" = 0;
+    "param_debugger_attachToExtensions" = 0;
+    "param_debugger_attachToXPC" = 0;
+    "param_debugger_type" = 1;
+    "param_destination_isProxy" = 0;
+    "param_destination_platform" = "com.apple.platform.iphonesimulator";
+    "param_diag_MTE_enable" = 0;
+    "param_diag_MainThreadChecker_stopOnIssue" = 0;
+    "param_diag_MallocStackLogging_enableDuringAttach" = 0;
+    "param_diag_MallocStackLogging_enableForXPC" = 0;
+    "param_diag_allowLocationSimulation" = 1;
+    "param_diag_checker_mtc_enable" = 0;
+    "param_diag_checker_tpc_enable" = 1;
+    "param_diag_gpu_frameCapture_enable" = 3;
+    "param_diag_gpu_shaderValidation_enable" = 0;
+    "param_diag_gpu_validation_enable" = 1;
+    "param_diag_guardMalloc_enable" = 0;
+    "param_diag_memoryGraphOnResourceException" = 0;
+    "param_diag_queueDebugging_enable" = 1;
+    "param_diag_runtimeProfile_generate" = 1;
+    "param_diag_sanitizer_asan_enable" = 0;
+    "param_diag_sanitizer_tsan_enable" = 0;
+    "param_diag_sanitizer_tsan_stopOnIssue" = 0;
+    "param_diag_sanitizer_ubsan_enable" = 0;
+    "param_diag_sanitizer_ubsan_stopOnIssue" = 0;
+    "param_diag_showNonLocalizedStrings" = 0;
+    "param_diag_viewDebugging_enabled" = 0;
+    "param_diag_viewDebugging_insertDylibOnLaunch" = 0;
+    "param_install_style" = 2;
+    "param_launcher_UID" = 2;
+    "param_launcher_allowDeviceSensorReplayData" = 0;
+    "param_launcher_kind" = 0;
+    "param_launcher_style" = 0;
+    "param_launcher_substyle" = 64;
+    "param_lldbVersion_component_idx_1" = 0;
+    "param_lldbVersion_monotonic" = 170302360021;
+    "param_runnable_appExtensionHostRunMode" = 0;
+    "param_runnable_productType" = "com.apple.product-type.application";
+    "param_testing_launchedForTesting" = 1;
+    "param_testing_suppressSimulatorApp" = 1;
+    "param_testing_usingCLI" = 0;
+    "sdk_canonicalName" = "iphonesimulator26.2";
+    "sdk_osVersion" = "26.2";
+    "sdk_platformID" = 7;
+    "sdk_variant" = iphonesimulator;
+    "sdk_version_monotonic" = 2302005300;
+}, IDERunOperationFailingWorker=IDELaunchiPhoneSimulatorLauncher, DVTIssueReportingFunctionalityKey=1, DVTErrorCreationDateKey=2025-12-29 09:17:19 +0000}}}
+01:17:19.243 xcodebuild[29601:1076866] _finishWithError:Error Domain=XCTHTestOperationCoordinatorErrorDomain Code=4 "Failed to install or launch the test runner" UserInfo={NSLocalizedDescription=Failed to install or launch the test runner, NSUnderlyingError=0x7f6aa0780 {Error Domain=NSMachErrorDomain Code=-308 "(ipc/mig) server died" UserInfo={DVTAnalyticsEventNameKey=com.apple.dt.IDERunOperationWorkerFinished, DVTAnalyticsEventDictionaryKey={
+    "device_identifier" = "E9D291B4-CE22-46AF-ADFA-8225A231B30C";
+    "device_model" = "iPhone17,3";
+    "device_osBuild" = "18.6 (22G86)";
+    "device_osBuild_monotonic" = 2206008600;
+    "device_os_variant" = 1;
+    "device_platform" = "com.apple.platform.iphonesimulator";
+    "device_platform_family" = 2;
+    "device_reality" = 2;
+    "device_thinningType" = "iPhone17,3";
+    "device_transport" = 4;
+    "launchSession_schemeCommand" = Test;
+    "launchSession_schemeCommand_enum" = 2;
+    "launchSession_targetArch" = arm64;
+    "launchSession_targetArch_enum" = 6;
+    "operation_duration_ms" = 251889;
+    "operation_errorCode" = "-308";
+    "operation_errorDomain" = NSMachErrorDomain;
+    "operation_errorWorker" = IDELaunchiPhoneSimulatorLauncher;
+    "operation_error_reportable" = 1;
+    "operation_name" = IDERunOperationWorkerGroup;
+    "param_consoleMode" = 0;
+    "param_debugger_attachToExtensions" = 0;
+    "param_debugger_attachToXPC" = 0;
+    "param_debugger_type" = 1;
+    "param_destination_isProxy" = 0;
+    "param_destination_platform" = "com.apple.platform.iphonesimulator";
+    "param_diag_MTE_enable" = 0;
+    "param_diag_MainThreadChecker_stopOnIssue" = 0;
+    "param_diag_MallocStackLogging_enableDuringAttach" = 0;
+    "param_diag_MallocStackLogging_enableForXPC" = 0;
+    "param_diag_allowLocationSimulation" = 1;
+    "param_diag_checker_mtc_enable" = 0;
+    "param_diag_checker_tpc_enable" = 1;
+    "param_diag_gpu_frameCapture_enable" = 3;
+    "param_diag_gpu_shaderValidation_enable" = 0;
+    "param_diag_gpu_validation_enable" = 1;
+    "param_diag_guardMalloc_enable" = 0;
+    "param_diag_memoryGraphOnResourceException" = 0;
+    "param_diag_queueDebugging_enable" = 1;
+    "param_diag_runtimeProfile_generate" = 1;
+    "param_diag_sanitizer_asan_enable" = 0;
+    "param_diag_sanitizer_tsan_enable" = 0;
+    "param_diag_sanitizer_tsan_stopOnIssue" = 0;
+    "param_diag_sanitizer_ubsan_enable" = 0;
+    "param_diag_sanitizer_ubsan_stopOnIssue" = 0;
+    "param_diag_showNonLocalizedStrings" = 0;
+    "param_diag_viewDebugging_enabled" = 0;
+    "param_diag_viewDebugging_insertDylibOnLaunch" = 0;
+    "param_install_style" = 2;
+    "param_launcher_UID" = 2;
+    "param_launcher_allowDeviceSensorReplayData" = 0;
+    "param_launcher_kind" = 0;
+    "param_launcher_style" = 0;
+    "param_launcher_substyle" = 64;
+    "param_lldbVersion_component_idx_1" = 0;
+    "param_lldbVersion_monotonic" = 170302360021;
+    "param_runnable_appExtensionHostRunMode" = 0;
+    "param_runnable_productType" = "com.apple.product-type.application";
+    "param_testing_launchedForTesting" = 1;
+    "param_testing_suppressSimulatorApp" = 1;
+    "param_testing_usingCLI" = 0;
+    "sdk_canonicalName" = "iphonesimulator26.2";
+    "sdk_osVersion" = "26.2";
+    "sdk_platformID" = 7;
+    "sdk_variant" = iphonesimulator;
+    "sdk_version_monotonic" = 2302005300;
+}, IDERunOperationFailingWorker=IDELaunchiPhoneSimulatorLauncher, DVTIssueReportingFunctionalityKey=1, DVTErrorCreationDateKey=2025-12-29 09:17:19 +0000}}}
+01:17:19.243 xcodebuild[29601:1076866] Current state: testRunnerLaunchSessionHasFinishedReceivingData: NO, delegateBlockQueue.count: 0
+01:17:19.243 xcodebuild[29601:1076866] <XCTHTestOperationCoordinator: 0x7f318f180>: _considerFlushingDelegateBlockQueue - nothing to flush

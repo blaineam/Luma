@@ -4,7 +4,12 @@
       "Bash(xcodebuild:*)",
       "Bash(xcrun simctl list:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)",
+      "Bash(xargs cat:*)",
+      "Bash(chmod:*)",
+      "Bash(./Scripts/run_tests.sh:*)"
     ],
     "deny": [],
     "ask": []

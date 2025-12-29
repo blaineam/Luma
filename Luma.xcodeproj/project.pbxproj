@@ -6,8 +6,27 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		0D1234562D500001007B605A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0D087A502D44A4FA007B605A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0D087A572D44A4FA007B605A;
+			remoteInfo = Luma;
+		};
+		0D1234602D500002007B605A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0D087A502D44A4FA007B605A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0D087A572D44A4FA007B605A;
+			remoteInfo = Luma;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		0D087A582D44A4FA007B605A /* Luma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Luma.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0D1234522D500001007B605A /* LumaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LumaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0D12345C2D500002007B605A /* LumaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LumaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -41,10 +60,34 @@
 			path = Luma;
 			sourceTree = "<group>";
 		};
+		0D1234532D500001007B605A /* LumaTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LumaTests;
+			sourceTree = "<group>";
+		};
+		0D12345D2D500002007B605A /* LumaUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LumaUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		0D087A552D44A4FA007B605A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0D12344F2D500001007B605A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0D1234592D500002007B605A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -58,6 +101,8 @@
 			isa = PBXGroup;
 			children = (
 				0D087A5A2D44A4FA007B605A /* Luma */,
+				0D1234532D500001007B605A /* LumaTests */,
+				0D12345D2D500002007B605A /* LumaUITests */,
 				0D087A592D44A4FA007B605A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -66,6 +111,8 @@
 			isa = PBXGroup;
 			children = (
 				0D087A582D44A4FA007B605A /* Luma.app */,
+				0D1234522D500001007B605A /* LumaTests.xctest */,
+				0D12345C2D500002007B605A /* LumaUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -95,6 +142,52 @@
 			productReference = 0D087A582D44A4FA007B605A /* Luma.app */;
 			productType = "com.apple.product-type.application";
 		};
+		0D1234512D500001007B605A /* LumaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0D1234582D500001007B605A /* Build configuration list for PBXNativeTarget "LumaTests" */;
+			buildPhases = (
+				0D12344E2D500001007B605A /* Sources */,
+				0D12344F2D500001007B605A /* Frameworks */,
+				0D1234502D500001007B605A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0D1234572D500001007B605A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0D1234532D500001007B605A /* LumaTests */,
+			);
+			name = LumaTests;
+			packageProductDependencies = (
+			);
+			productName = LumaTests;
+			productReference = 0D1234522D500001007B605A /* LumaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		0D12345B2D500002007B605A /* LumaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0D1234622D500002007B605A /* Build configuration list for PBXNativeTarget "LumaUITests" */;
+			buildPhases = (
+				0D1234582D500002007B605A /* Sources */,
+				0D1234592D500002007B605A /* Frameworks */,
+				0D12345A2D500002007B605A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0D1234612D500002007B605A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0D12345D2D500002007B605A /* LumaUITests */,
+			);
+			name = LumaUITests;
+			packageProductDependencies = (
+			);
+			productName = LumaUITests;
+			productReference = 0D12345C2D500002007B605A /* LumaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -107,6 +200,14 @@
 				TargetAttributes = {
 					0D087A572D44A4FA007B605A = {
 						CreatedOnToolsVersion = 16.2;
+					};
+					0D1234512D500001007B605A = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 0D087A572D44A4FA007B605A;
+					};
+					0D12345B2D500002007B605A = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 0D087A572D44A4FA007B605A;
 					};
 				};
 			};
@@ -125,12 +226,28 @@
 			projectRoot = "";
 			targets = (
 				0D087A572D44A4FA007B605A /* Luma */,
+				0D1234512D500001007B605A /* LumaTests */,
+				0D12345B2D500002007B605A /* LumaUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		0D087A562D44A4FA007B605A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0D1234502D500001007B605A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0D12345A2D500002007B605A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -147,7 +264,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0D12344E2D500001007B605A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0D1234582D500002007B605A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0D1234572D500001007B605A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0D087A572D44A4FA007B605A /* Luma */;
+			targetProxy = 0D1234562D500001007B605A /* PBXContainerItemProxy */;
+		};
+		0D1234612D500002007B605A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0D087A572D44A4FA007B605A /* Luma */;
+			targetProxy = 0D1234602D500002007B605A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		0D087A652D44A4FB007B605A /* Debug */ = {
@@ -382,6 +526,96 @@
 			};
 			name = Release;
 		};
+		0D1234542D500001007B605A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.LumaTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Luma.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Luma";
+			};
+			name = Debug;
+		};
+		0D1234552D500001007B605A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.LumaTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Luma.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Luma";
+			};
+			name = Release;
+		};
+		0D12345E2D500002007B605A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.LumaUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Luma;
+			};
+			name = Debug;
+		};
+		0D12345F2D500002007B605A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.LumaUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Luma;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -399,6 +633,24 @@
 			buildConfigurations = (
 				0D087A682D44A4FB007B605A /* Debug */,
 				0D087A692D44A4FB007B605A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0D1234582D500001007B605A /* Build configuration list for PBXNativeTarget "LumaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0D1234542D500001007B605A /* Debug */,
+				0D1234552D500001007B605A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0D1234622D500002007B605A /* Build configuration list for PBXNativeTarget "LumaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0D12345E2D500002007B605A /* Debug */,
+				0D12345F2D500002007B605A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

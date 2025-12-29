@@ -1,0 +1,177 @@
+{"app_name":"TypeToSiriWidgetExtension","timestamp":"2025-12-29 00:51:30.00 -0800","app_version":"1.0","slice_uuid":"e703ac7c-129b-3089-8e6f-fe19271f4728","build_version":"1","platform":7,"bundleID":"com.apple.siri.TypeToSiriWidget","share_with_app_devs":0,"is_first_party":1,"bug_type":"309","os_version":"macOS 26.2 (25C56)","roots_installed":0,"name":"TypeToSiriWidgetExtension","incident_id":"F876E455-399E-410D-BE9E-97A09F7B95CB"}
+{
+  "uptime" : 41000,
+  "procRole" : "Unspecified",
+  "version" : 2,
+  "userID" : 501,
+  "deployVersion" : 210,
+  "modelCode" : "Mac16,8",
+  "coalitionID" : 6412,
+  "osVersion" : {
+    "train" : "macOS 26.2",
+    "build" : "25C56",
+    "releaseType" : "User"
+  },
+  "captureTime" : "2025-12-29 00:51:10.6857 -0800",
+  "codeSigningMonitor" : 2,
+  "incident" : "F876E455-399E-410D-BE9E-97A09F7B95CB",
+  "pid" : 426,
+  "translated" : false,
+  "cpuType" : "ARM-64",
+  "procLaunch" : "2025-12-29 00:51:08.3924 -0800",
+  "procStartAbsTime" : 988046728450,
+  "procExitAbsTime" : 988101674042,
+  "procName" : "TypeToSiriWidgetExtension",
+  "procPath" : "\/Volumes\/VOLUME\/*\/Siri.app\/PlugIns\/TypeToSiriWidgetExtension.appex\/TypeToSiriWidgetExtension",
+  "bundleInfo" : {"CFBundleShortVersionString":"1.0","CFBundleVersion":"1","CFBundleIdentifier":"com.apple.siri.TypeToSiriWidget"},
+  "parentProc" : "launchd_sim",
+  "parentPid" : 96462,
+  "coalitionName" : "com.apple.CoreSimulator.SimDevice.D9CE9D68-DCAD-4C06-99A4-4E1B322A2250",
+  "crashReporterKey" : "F8D7C5A6-1AEA-0178-9F6B-C4082B71CA68",
+  "appleIntelligenceStatus" : {"state":"available"},
+  "developerMode" : 1,
+  "responsiblePid" : 1511,
+  "responsibleProc" : "SimulatorTrampoline",
+  "codeSigningID" : "com.apple.siri.TypeToSiriWidget",
+  "codeSigningTeamID" : "",
+  "codeSigningFlags" : 570442241,
+  "codeSigningValidationCategory" : 1,
+  "codeSigningTrustLevel" : 4294967295,
+  "codeSigningAuxiliaryInfo" : 0,
+  "instructionByteStream" : {"beforePC":"Jk4BlF\/d\/5cLTwGU8wMAqiECgFLjTwGUYAAANOADE6qsSAGUUk8BlA==","atPC":"IAAg1FXd\/5cBTwGU9AMAqiECgFLZTwGUgAAANOADE6rhAxSqR0kBlA=="},
+  "bootSessionUUID" : "5093A54B-40C6-407A-98A0-EFA5C1E3DC4D",
+  "wakeTime" : 39571,
+  "sleepWakeUUID" : "0BDAF573-7272-40B8-919A-2A45EA383C04",
+  "sip" : "enabled",
+  "exception" : {"codes":"0x0000000000000001, 0x00000001cefabf50","rawCodes":[1,7767506768],"type":"EXC_BREAKPOINT","signal":"SIGTRAP"},
+  "termination" : {"flags":0,"code":5,"namespace":"SIGNAL","indicator":"Trace\/BPT trap: 5","byProc":"exc handler","byPid":426},
+  "os_fault" : {"process":"TypeToSiriWidgetExtension"},
+  "extMods" : {"caller":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"system":{"thread_create":0,"thread_set_state":0,"task_for_pid":23},"targeted":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"warnings":0},
+  "faultingThread" : 0,
+  "threads" : [{"triggered":true,"id":795335,"threadState":{"x":[{"value":105553140401152},{"value":8504048731,"objc-selector":"release"},{"value":8369711896,"symbolLocation":0,"symbol":"OBJC_CLASS_$_OS_os_log"},{"value":35},{"value":4356850384},{"value":19},{"value":0},{"value":0},{"value":2147483647},{"value":2147483647},{"value":105553140433344},{"value":3},{"value":3},{"value":105553140433376},{"value":8369711896,"symbolLocation":0,"symbol":"OBJC_CLASS_$_OS_os_log"},{"value":8369711896,"symbolLocation":0,"symbol":"OBJC_CLASS_$_OS_os_log"},{"value":8369711896,"symbolLocation":0,"symbol":"OBJC_CLASS_$_OS_os_log"},{"value":6444012700,"symbolLocation":0,"symbol":"-[OS_object release]"},{"value":0},{"value":105553140401152},{"value":105553140452672},{"value":0},{"value":0},{"value":105553140433408},{"value":105553128948864},{"value":0},{"value":8412233728},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":7767506768},"cpsr":{"value":1610612736},"fp":{"value":6158671264},"sp":{"value":6158671168},"esr":{"value":4060086273,"description":"(Breakpoint) brk 1"},"pc":{"value":7767506768,"matchesCrashFrame":1},"far":{"value":0}},"queue":"com.apple.main-thread","frames":[{"imageOffset":171856,"symbol":"-[_EXConnectionHandlerExtension willFinishLaunching]","symbolLocation":876,"imageIndex":5},{"imageOffset":12128,"symbol":"-[_EXRunningExtension willFinishLaunching]","symbolLocation":212,"imageIndex":5},{"imageOffset":11000,"symbol":"-[_EXRunningExtension resume]","symbolLocation":40,"imageIndex":5},{"imageOffset":10780,"symbol":"-[_EXRunningExtension startWithArguments:count:]","symbolLocation":392,"imageIndex":5},{"imageOffset":85892,"symbol":"EXExtensionMain","symbolLocation":216,"imageIndex":5},{"imageOffset":7489468,"symbol":"NSExtensionMain","symbolLocation":172,"imageIndex":6},{"imageOffset":4310897620,"imageIndex":7},{"imageOffset":36180,"symbol":"start","symbolLocation":7184,"imageIndex":0}]},{"id":795559,"frames":[],"threadState":{"x":[{"value":6159233024},{"value":4355},{"value":6158696448},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":0},"fp":{"value":0},"sp":{"value":6159233024},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4308310404},"far":{"value":0}}},{"id":795570,"frames":[],"threadState":{"x":[{"value":6159806464},{"value":5635},{"value":6159269888},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":0},"fp":{"value":0},"sp":{"value":6159806464},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4308310404},"far":{"value":0}}}],
+  "usedImages" : [
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 4309630976,
+    "size" : 655360,
+    "uuid" : "0975afba-c46b-364c-bd84-a75daa9e455a",
+    "path" : "\/usr\/lib\/dyld",
+    "name" : "dyld"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4308205568,
+    "CFBundleShortVersionString" : "1.0",
+    "CFBundleIdentifier" : "com.apple.siri.TypeToSiriWidget",
+    "size" : 16384,
+    "uuid" : "e703ac7c-129b-3089-8e6f-fe19271f4728",
+    "path" : "\/Volumes\/VOLUME\/*\/Siri.app\/PlugIns\/TypeToSiriWidgetExtension.appex\/TypeToSiriWidgetExtension",
+    "name" : "TypeToSiriWidgetExtension",
+    "CFBundleVersion" : "1"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4308713472,
+    "size" : 32768,
+    "uuid" : "de4033bb-4a6b-317a-bda6-b3a408656844",
+    "path" : "\/usr\/lib\/system\/libsystem_platform.dylib",
+    "name" : "libsystem_platform.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4308844544,
+    "size" : 245760,
+    "uuid" : "8f54f386-9b41-376a-9ba3-9423bbabb1b6",
+    "path" : "\/usr\/lib\/system\/libsystem_kernel.dylib",
+    "name" : "libsystem_kernel.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4308303872,
+    "size" : 65536,
+    "uuid" : "48ca2121-5ca2-3e04-bc91-a33151256e77",
+    "path" : "\/usr\/lib\/system\/libsystem_pthread.dylib",
+    "name" : "libsystem_pthread.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 7767334912,
+    "CFBundleShortVersionString" : "97",
+    "CFBundleIdentifier" : "com.apple.ExtensionFoundation",
+    "size" : 698816,
+    "uuid" : "6644d424-add5-30bd-9431-72fbe41f524d",
+    "path" : "\/Volumes\/VOLUME\/*\/ExtensionFoundation.framework\/ExtensionFoundation",
+    "name" : "ExtensionFoundation",
+    "CFBundleVersion" : "97"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 6451023872,
+    "CFBundleShortVersionString" : "6.9",
+    "CFBundleIdentifier" : "com.apple.Foundation",
+    "size" : 12255424,
+    "uuid" : "7b66987f-2255-3900-b2b0-cd3042442981",
+    "path" : "\/Volumes\/VOLUME\/*\/Foundation.framework\/Foundation",
+    "name" : "Foundation",
+    "CFBundleVersion" : "3603"
+  },
+  {
+    "size" : 0,
+    "source" : "A",
+    "base" : 0,
+    "uuid" : "00000000-0000-0000-0000-000000000000"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 6444003328,
+    "size" : 281536,
+    "uuid" : "bab002ae-5676-35a5-8fc6-223f1d704d5d",
+    "path" : "\/Volumes\/VOLUME\/*\/libdispatch.dylib",
+    "name" : "libdispatch.dylib"
+  }
+],
+  "sharedCache" : {
+  "base" : 6442450944,
+  "size" : 3910385664,
+  "uuid" : "8666181f-1d8e-3508-9194-c6395fbb5644"
+},
+  "vmSummary" : "ReadOnly portion of Libraries: Total=1.3G resident=0K(0%) swapped_out_or_unallocated=1.3G(100%)\nWritable regions: Total=751.3M written=1586K(0%) resident=1586K(0%) swapped_out=0K(0%) unallocated=749.7M(100%)\n\n                                VIRTUAL   REGION \nREGION TYPE                        SIZE    COUNT (non-coalesced) \n===========                     =======  ======= \nActivity Tracing                   256K        1 \nKernel Alloc Once                   32K        1 \nMALLOC                           740.2M       33 \nMALLOC guard page                   96K        6 \nSTACK GUARD                       56.0M        3 \nStack                             9264K        3 \nVM_ALLOCATE                        128K        1 \n__DATA                            18.8M      514 \n__DATA_CONST                      64.2M      533 \n__DATA_DIRTY                       139K       11 \n__FONT_DATA                        2352        1 \n__LINKEDIT                       686.9M        6 \n__OBJC_RO                         61.3M        1 \n__OBJC_RW                         2728K        1 \n__TEXT                           594.2M      544 \n__TPRO_CONST                       148K        2 \ndyld private memory                2.5G        9 \nmapped file                       7856K        8 \npage table in kernel              1586K        1 \n===========                     =======  ======= \nTOTAL                              4.7G     1679 \n",
+  "legacyInfo" : {
+  "threadTriggered" : {
+    "queue" : "com.apple.main-thread"
+  }
+},
+  "logWritingSignature" : "8444c65e946a30ceafe134229a9098ffbd674add",
+  "roots_installed" : 0,
+  "bug_type" : "309",
+  "trmStatus" : 1,
+  "trialInfo" : {
+  "rollouts" : [
+    {
+      "rolloutId" : "63508950b3714d3622fc77f7",
+      "factorPackIds" : [
+        "6526e111d0c9ce2f459b54a8"
+      ],
+      "deploymentId" : 240000015
+    },
+    {
+      "rolloutId" : "60f8ddccefea4203d95cbeef",
+      "factorPackIds" : [
+
+      ],
+      "deploymentId" : 240000025
+    }
+  ],
+  "experiments" : [
+
+  ]
+}
+}

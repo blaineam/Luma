@@ -1,0 +1,77 @@
+May 21 10:48:28 blaines Simulator[58256] <Error>: Pasteboard for device 9B1BB75A-9845-499B-9F1F-5462FA8F0DE6 lost connection
+May 21 10:48:40 blaines Simulator[58256] <Error>: Pasteboard for device 92A4B3FA-DB9F-4FBC-94E2-9C80494C38CB lost connection
+Jun 15 23:17:33 blaines Simulator[13914] <Error>: Pasteboard for device D67C5231-B4A4-4246-BB11-30E525D89061 lost connection
+Jun 15 23:39:27 blaines Simulator[13914] <Error>: Pasteboard for device 2A67EB29-68D4-4C83-8873-A0AB7D2EE0FB lost connection
+Jun 15 23:42:15 blaines Simulator[13914] <Error>: Pasteboard for device 935E8DC4-9D12-4986-82CC-5D010179AF5B lost connection
+Jun 16 08:18:16 blaines Simulator[29165] <Error>: Pasteboard for device 935E8DC4-9D12-4986-82CC-5D010179AF5B lost connection
+Nov 20 17:24:55 blaines Simulator[57692] <Error>: Pasteboard for device 494EF316-ABC3-46E4-935A-A78858671492 lost connection
+Dec  2 21:29:52 blaines Simulator[57959] <Error>: Pasteboard for device 494EF316-ABC3-46E4-935A-A78858671492 lost connection
+Dec  2 21:38:14 blaines Simulator[57959] <Error>: Pasteboard for device 494EF316-ABC3-46E4-935A-A78858671492 lost connection
+Dec  2 21:49:20 blaines Simulator[57959] <Error>: Pasteboard for device 494EF316-ABC3-46E4-935A-A78858671492 lost connection
+Dec 18 21:36:34 blaines Simulator[18931] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 18 21:59:25 blaines Simulator[18931] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 18 22:00:52 blaines Simulator[18931] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 18 22:12:28 blaines Simulator[18931] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 18 22:19:14 blaines Simulator[18931] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 18 22:24:26 blaines Simulator[25477] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 18 22:26:38 blaines Simulator[25477] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 21 16:40:25 blaines Simulator[61477] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 23 01:40:10 blaines Simulator[56814] <Error>: Pasteboard for device DE1DD1B8-7D26-4AE2-A5A8-6E1C196D1F58 lost connection
+Dec 23 03:03:18 blaines Simulator[56814] <Error>: Pasteboard for device CD3EB929-4AA9-4EA7-AB8B-77C79F7A820A lost connection
+Dec 23 03:03:18 blaines Simulator[56814] <Error>: Failed to lookup pasteboard Mach service in device CD3EB929-4AA9-4EA7-AB8B-77C79F7A820A: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 23 03:13:11 blaines Simulator[56814] <Error>: Pasteboard for device DE1DD1B8-7D26-4AE2-A5A8-6E1C196D1F58 lost connection
+Dec 23 03:13:18 blaines Simulator[56814] <Error>: Pasteboard for device CD3EB929-4AA9-4EA7-AB8B-77C79F7A820A lost connection
+Dec 23 03:19:43 blaines Simulator[56814] <Error>: Pasteboard for device CD3EB929-4AA9-4EA7-AB8B-77C79F7A820A lost connection
+Dec 23 03:32:45 blaines Simulator[56814] <Error>: Pasteboard for device CD3EB929-4AA9-4EA7-AB8B-77C79F7A820A lost connection
+Dec 23 18:59:51 blaines Simulator[32889] <Error>: Pasteboard for device DE1DD1B8-7D26-4AE2-A5A8-6E1C196D1F58 lost connection
+Dec 23 19:09:37 blaines Simulator[32889] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 23 19:10:38 blaines Simulator[32889] <Error>: Pasteboard for device DE1DD1B8-7D26-4AE2-A5A8-6E1C196D1F58 lost connection
+Dec 23 19:29:46 blaines Simulator[38691] <Error>: Pasteboard for device DE1DD1B8-7D26-4AE2-A5A8-6E1C196D1F58 lost connection
+Dec 23 19:31:11 blaines Simulator[38691] <Error>: Pasteboard for device CD3EB929-4AA9-4EA7-AB8B-77C79F7A820A lost connection
+Dec 26 13:00:16 blaines Simulator[20266] <Error>: Pasteboard for device FCA75906-9190-4A48-A7A2-F429202314EB lost connection
+Dec 29 01:02:38 blaines Simulator[12990] <Error>: Pasteboard for device 0EAD3575-67F9-4F76-BA27-5C9B675010BB lost connection
+Dec 29 01:02:38 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 0EAD3575-67F9-4F76-BA27-5C9B675010BB: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:02:56 blaines Simulator[12990] <Error>: Pasteboard for device 46BAACEA-B3E4-4972-98D2-7F479DB6249F lost connection
+Dec 29 01:02:56 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 46BAACEA-B3E4-4972-98D2-7F479DB6249F: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:02:57 blaines Simulator[12990] <Error>: Pasteboard for device BB08294A-55DA-4F52-A1CD-C976972A265F lost connection
+Dec 29 01:02:57 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device BB08294A-55DA-4F52-A1CD-C976972A265F: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:02:57 blaines Simulator[12990] <Error>: Pasteboard for device BA245C89-7C52-4AC6-9442-5F5B9E6CAE02 lost connection
+Dec 29 01:02:57 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device BA245C89-7C52-4AC6-9442-5F5B9E6CAE02: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:02:58 blaines Simulator[12990] <Error>: Pasteboard for device 72B13A63-D3B7-46ED-8E11-E8B8803F813A lost connection
+Dec 29 01:02:58 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 72B13A63-D3B7-46ED-8E11-E8B8803F813A: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:02:59 blaines Simulator[12990] <Error>: Pasteboard for device 18CA8CAB-80CA-49C0-A1E4-076FD0642251 lost connection
+Dec 29 01:02:59 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 18CA8CAB-80CA-49C0-A1E4-076FD0642251: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:07:47 blaines Simulator[12990] <Error>: Pasteboard for device 5D601E91-3847-4BBD-92D4-40268A835B64 lost connection
+Dec 29 01:07:47 blaines Simulator[12990] <Error>: Pasteboard for device 52388A9C-787E-4231-A07A-F0DB8B904951 lost connection
+Dec 29 01:07:47 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 5D601E91-3847-4BBD-92D4-40268A835B64: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:07:47 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 52388A9C-787E-4231-A07A-F0DB8B904951: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:07:47 blaines Simulator[12990] <Error>: Pasteboard for device 78087E9E-13CF-4174-A850-50FA1AE556A7 lost connection
+Dec 29 01:07:47 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 78087E9E-13CF-4174-A850-50FA1AE556A7: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:07:48 blaines Simulator[12990] <Error>: Pasteboard for device EBB19BF9-A367-4144-B062-56BB4881BBEE lost connection
+Dec 29 01:07:48 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device EBB19BF9-A367-4144-B062-56BB4881BBEE: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:07:48 blaines Simulator[12990] <Error>: Pasteboard for device 410A0C02-B67E-4BE6-8815-1148439C42BB lost connection
+Dec 29 01:07:48 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 410A0C02-B67E-4BE6-8815-1148439C42BB: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:12:47 blaines Simulator[12990] <Error>: Pasteboard for device 92F6F4A0-3568-4D13-BFC6-60311E407345 lost connection
+Dec 29 01:12:47 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 92F6F4A0-3568-4D13-BFC6-60311E407345: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:12:47 blaines Simulator[12990] <Error>: Pasteboard for device 007671C5-A341-4886-AF41-2F117716A643 lost connection
+Dec 29 01:12:47 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 007671C5-A341-4886-AF41-2F117716A643: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:12:48 blaines Simulator[12990] <Error>: Pasteboard for device 29A99349-72AD-4D4A-8626-9808449DCF8A lost connection
+Dec 29 01:12:48 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 29A99349-72AD-4D4A-8626-9808449DCF8A: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:12:48 blaines Simulator[12990] <Error>: Pasteboard for device 123613C3-FCB8-4D27-93D7-93B12688C290 lost connection
+Dec 29 01:12:48 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 123613C3-FCB8-4D27-93D7-93B12688C290: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:12:49 blaines Simulator[12990] <Error>: Pasteboard for device 17CC86D5-58DF-4A2C-844C-AA85D1D270F8 lost connection
+Dec 29 01:12:49 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 17CC86D5-58DF-4A2C-844C-AA85D1D270F8: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:17:16 blaines Simulator[12990] <Error>: Pasteboard for device B750D9B8-5122-4F5B-8267-558AEB3D12B9 lost connection
+Dec 29 01:17:16 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device B750D9B8-5122-4F5B-8267-558AEB3D12B9: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:17:17 blaines Simulator[12990] <Error>: Pasteboard for device 3AC6449C-8F89-4473-8767-4F42CD93AEA6 lost connection
+Dec 29 01:17:17 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 3AC6449C-8F89-4473-8767-4F42CD93AEA6: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Pasteboard for device 2D6233ED-2481-4339-8082-B32133571A4F lost connection
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 2D6233ED-2481-4339-8082-B32133571A4F: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Pasteboard for device DFBF8155-34A4-47AB-8CD1-11F4AB3BF46C lost connection
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device DFBF8155-34A4-47AB-8CD1-11F4AB3BF46C: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Pasteboard for device 1C42026B-F5C3-4458-B5EF-8E8252246334 lost connection
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 1C42026B-F5C3-4458-B5EF-8E8252246334: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Pasteboard for device 7DE9E1F6-0951-4064-A746-6C8C77473217 lost connection
+Dec 29 01:17:18 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device 7DE9E1F6-0951-4064-A746-6C8C77473217: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
+Dec 29 01:17:19 blaines Simulator[12990] <Error>: Pasteboard for device CCC876FA-9464-48C4-B8AF-0097E049727B lost connection
+Dec 29 01:17:19 blaines Simulator[12990] <Error>: Failed to lookup pasteboard Mach service in device CCC876FA-9464-48C4-B8AF-0097E049727B: Error Domain=com.apple.CoreSimulator.SimError Code=405 "Unable to lookup in current state: Shutting Down" UserInfo={NSLocalizedDescription=Unable to lookup in current state: Shutting Down}
