@@ -37,7 +37,18 @@ public struct ColorGradingParameters: Codable {
     public var vibrance: Float = 0.0       // -100 to 100
     
     public init() {}
-    
+
+    /// Sanitizes a Float for safe XML embedding, replacing NaN/Infinity with 0.
+    private func xmlSafe(_ value: Float) -> String {
+        guard value.isFinite else { return "0" }
+        return "\(value)"
+    }
+
+    /// Sanitizes an Int for safe XML embedding.
+    private func xmlSafe(_ value: Int) -> String {
+        return "\(value)"
+    }
+
     /// Export parameters in Adobe Lightroom compatible format
     public func toLightroomXMP() -> String {
         return """
@@ -46,32 +57,32 @@ public struct ColorGradingParameters: Codable {
           <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
             <rdf:Description rdf:about=""
                 xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/">
-              <crs:Exposure2012>\(exposure)</crs:Exposure2012>
-              <crs:Highlights2012>\(highlights)</crs:Highlights2012>
-              <crs:Shadows2012>\(shadows)</crs:Shadows2012>
-              <crs:Temperature>\(5500 + Int(temperature * 15))</crs:Temperature>
-              <crs:Tint>\(tint)</crs:Tint>
-              <crs:Blacks2012>\(blacks)</crs:Blacks2012>
-              <crs:Whites2012>\(whites)</crs:Whites2012>
-              <crs:Contrast2012>\(contrast)</crs:Contrast2012>
-              <crs:Clarity2012>\(clarity)</crs:Clarity2012>
-              <crs:Saturation>\(saturation)</crs:Saturation>
-              <crs:Vibrance>\(vibrance)</crs:Vibrance>
-              <crs:ShadowTintR>\(shadowTint.x)</crs:ShadowTintR>
-              <crs:ShadowTintG>\(shadowTint.y)</crs:ShadowTintG>
-              <crs:ShadowTintB>\(shadowTint.z)</crs:ShadowTintB>
-              <crs:MidtoneTintR>\(midtoneTint.x)</crs:MidtoneTintR>
-              <crs:MidtoneTintG>\(midtoneTint.y)</crs:MidtoneTintG>
-              <crs:MidtoneTintB>\(midtoneTint.z)</crs:MidtoneTintB>
-              <crs:HighlightTintR>\(highlightTint.x)</crs:HighlightTintR>
-              <crs:HighlightTintG>\(highlightTint.y)</crs:HighlightTintG>
-              <crs:HighlightTintB>\(highlightTint.z)</crs:HighlightTintB>
+              <crs:Exposure2012>\(xmlSafe(exposure))</crs:Exposure2012>
+              <crs:Highlights2012>\(xmlSafe(highlights))</crs:Highlights2012>
+              <crs:Shadows2012>\(xmlSafe(shadows))</crs:Shadows2012>
+              <crs:Temperature>\(xmlSafe(5500 + Int(temperature * 15)))</crs:Temperature>
+              <crs:Tint>\(xmlSafe(tint))</crs:Tint>
+              <crs:Blacks2012>\(xmlSafe(blacks))</crs:Blacks2012>
+              <crs:Whites2012>\(xmlSafe(whites))</crs:Whites2012>
+              <crs:Contrast2012>\(xmlSafe(contrast))</crs:Contrast2012>
+              <crs:Clarity2012>\(xmlSafe(clarity))</crs:Clarity2012>
+              <crs:Saturation>\(xmlSafe(saturation))</crs:Saturation>
+              <crs:Vibrance>\(xmlSafe(vibrance))</crs:Vibrance>
+              <crs:ShadowTintR>\(xmlSafe(shadowTint.x))</crs:ShadowTintR>
+              <crs:ShadowTintG>\(xmlSafe(shadowTint.y))</crs:ShadowTintG>
+              <crs:ShadowTintB>\(xmlSafe(shadowTint.z))</crs:ShadowTintB>
+              <crs:MidtoneTintR>\(xmlSafe(midtoneTint.x))</crs:MidtoneTintR>
+              <crs:MidtoneTintG>\(xmlSafe(midtoneTint.y))</crs:MidtoneTintG>
+              <crs:MidtoneTintB>\(xmlSafe(midtoneTint.z))</crs:MidtoneTintB>
+              <crs:HighlightTintR>\(xmlSafe(highlightTint.x))</crs:HighlightTintR>
+              <crs:HighlightTintG>\(xmlSafe(highlightTint.y))</crs:HighlightTintG>
+              <crs:HighlightTintB>\(xmlSafe(highlightTint.z))</crs:HighlightTintB>
             </rdf:Description>
           </rdf:RDF>
         </x:xmpmeta>
         """
     }
-    
+
     /// Export parameters in Final Cut Pro compatible format
     public func toFinalCutProXML() -> String {
         return """
@@ -79,16 +90,16 @@ public struct ColorGradingParameters: Codable {
         <fcpxml version="1.9">
           <resources>
             <effect id="color-correction" name="Color Correction">
-              <parameter name="Exposure" value="\(exposure)"/>
-              <parameter name="Highlights" value="\(highlights / 100.0)"/>
-              <parameter name="Shadows" value="\(shadows / 100.0)"/>
-              <parameter name="Temperature" value="\(temperature / 100.0)"/>
-              <parameter name="Tint" value="\(tint / 100.0)"/>
-              <parameter name="Blacks" value="\(blacks / 100.0)"/>
-              <parameter name="Whites" value="\(whites / 100.0)"/>
-              <parameter name="Contrast" value="\(contrast / 100.0)"/>
-              <parameter name="Saturation" value="\(saturation / 100.0)"/>
-              <parameter name="Vibrance" value="\(vibrance / 100.0)"/>
+              <parameter name="Exposure" value="\(xmlSafe(exposure))"/>
+              <parameter name="Highlights" value="\(xmlSafe(highlights / 100.0))"/>
+              <parameter name="Shadows" value="\(xmlSafe(shadows / 100.0))"/>
+              <parameter name="Temperature" value="\(xmlSafe(temperature / 100.0))"/>
+              <parameter name="Tint" value="\(xmlSafe(tint / 100.0))"/>
+              <parameter name="Blacks" value="\(xmlSafe(blacks / 100.0))"/>
+              <parameter name="Whites" value="\(xmlSafe(whites / 100.0))"/>
+              <parameter name="Contrast" value="\(xmlSafe(contrast / 100.0))"/>
+              <parameter name="Saturation" value="\(xmlSafe(saturation / 100.0))"/>
+              <parameter name="Vibrance" value="\(xmlSafe(vibrance / 100.0))"/>
             </effect>
           </resources>
         </fcpxml>
@@ -138,13 +149,37 @@ public class ColorGradingAnalyzer {
         // Calculate highlight/shadow recovery
         params.highlights = Float((targetStats.highlightClipping - refStats.highlightClipping) * 100.0)
         params.shadows = Float((targetStats.shadowClipping - refStats.shadowClipping) * 100.0)
-        
+
+        // Clamp all parameters to their documented ranges
+        params.exposure = max(-5.0, min(5.0, params.exposure))
+        params.highlights = max(-100, min(100, params.highlights))
+        params.shadows = max(-100, min(100, params.shadows))
+        params.temperature = max(-100, min(100, params.temperature))
+        params.tint = max(-100, min(100, params.tint))
+        params.blacks = max(-100, min(100, params.blacks))
+        params.whites = max(-100, min(100, params.whites))
+        params.contrast = max(-100, min(100, params.contrast))
+        params.clarity = max(-100, min(100, params.clarity))
+        params.saturation = max(-100, min(100, params.saturation))
+        params.vibrance = max(-100, min(100, params.vibrance))
+        params.shadowTint = clamp(params.shadowTint, min: -50, max: 50)
+        params.midtoneTint = clamp(params.midtoneTint, min: -50, max: 50)
+        params.highlightTint = clamp(params.highlightTint, min: -50, max: 50)
+
         return params
     }
     
     private static func calculateTintAdjustment(_ reference: SIMD3<Float>, _ target: SIMD3<Float>) -> SIMD3<Float> {
         let diff = reference - target
         return diff * 50.0  // Scale to ±50 range
+    }
+
+    private static func clamp(_ value: SIMD3<Float>, min minVal: Float, max maxVal: Float) -> SIMD3<Float> {
+        return SIMD3<Float>(
+            max(minVal, min(maxVal, value.x)),
+            max(minVal, min(maxVal, value.y)),
+            max(minVal, min(maxVal, value.z))
+        )
     }
 }
 

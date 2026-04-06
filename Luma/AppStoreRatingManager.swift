@@ -11,11 +11,14 @@
 
 import Foundation
 import StoreKit
+import os
 #if os(iOS)
 import UIKit
 #elseif os(macOS)
 import AppKit
 #endif
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "AppStoreRating")
 
 /// Manager for requesting app store ratings in a user-friendly, non-invasive way
 public class AppStoreRatingManager {
@@ -59,7 +62,7 @@ public class AppStoreRatingManager {
         let currentCount = UserDefaults.standard.integer(forKey: launchCountKey)
         UserDefaults.standard.set(currentCount + 1, forKey: launchCountKey)
 
-        print("📊 AppStoreRating: Launch count: \(currentCount + 1)")
+        logger.debug("Launch count: \(currentCount + 1)")
     }
 
     /// Call this method when the user completes a significant action
@@ -68,7 +71,7 @@ public class AppStoreRatingManager {
         let currentCount = UserDefaults.standard.integer(forKey: significantActionCountKey)
         UserDefaults.standard.set(currentCount + 1, forKey: significantActionCountKey)
 
-        print("📊 AppStoreRating: Significant action count: \(currentCount + 1)")
+        logger.debug("Significant action count: \(currentCount + 1)")
     }
 
     /// Request a review if conditions are met
@@ -91,12 +94,12 @@ public class AppStoreRatingManager {
                 // Use new AppStore API for iOS 18+
                 if let windowScene = getWindowScene() {
                     AppStore.requestReview(in: windowScene)
-                    print("⭐️ AppStoreRating: Review requested (iOS 18+ AppStore API)")
+                    logger.info("Review requested (iOS 18+ AppStore API)")
                 }
             } else if let windowScene = getWindowScene() {
                 // Use SKStoreReviewController for iOS 14-17
                 SKStoreReviewController.requestReview(in: windowScene)
-                print("⭐️ AppStoreRating: Review requested (iOS 14-17)")
+                logger.info("Review requested (iOS 14-17)")
             }
         }
         #elseif os(macOS)
@@ -106,14 +109,14 @@ public class AppStoreRatingManager {
                 if let window = NSApplication.shared.keyWindow,
                    let viewController = window.contentViewController {
                     AppStore.requestReview(in: viewController)
-                    print("⭐️ AppStoreRating: Review requested (macOS 15+ AppStore API)")
+                    logger.info("Review requested (macOS 15+ AppStore API)")
                 }
             }
         } else {
             // Use SKStoreReviewController for macOS 14 and earlier
             DispatchQueue.main.async {
                 SKStoreReviewController.requestReview()
-                print("⭐️ AppStoreRating: Review requested (macOS 14 and earlier)")
+                logger.info("Review requested (macOS 14 and earlier)")
             }
         }
         #endif
@@ -130,7 +133,7 @@ public class AppStoreRatingManager {
         // Reset first launch date
         UserDefaults.standard.set(Date(), forKey: firstLaunchDateKey)
 
-        print("🔄 AppStoreRating: Reset for testing")
+        logger.debug("Reset for testing")
     }
 
     // MARK: - Private Methods
@@ -138,37 +141,37 @@ public class AppStoreRatingManager {
     private func shouldRequestReview() -> Bool {
         // Check if we've already requested a review (following Apple's guideline to only ask once)
         if UserDefaults.standard.bool(forKey: hasRequestedReviewKey) {
-            print("📊 AppStoreRating: Already requested review - skipping")
+            logger.debug("Already requested review - skipping")
             return false
         }
 
         // Check launch count
         let launchCount = UserDefaults.standard.integer(forKey: launchCountKey)
         guard launchCount >= minimumLaunchCount else {
-            print("📊 AppStoreRating: Not enough launches (\(launchCount)/\(minimumLaunchCount))")
+            logger.debug("Not enough launches (\(launchCount)/\(self.minimumLaunchCount))")
             return false
         }
 
         // Check days since first launch
         guard let firstLaunchDate = UserDefaults.standard.object(forKey: firstLaunchDateKey) as? Date else {
-            print("📊 AppStoreRating: No first launch date found")
+            logger.debug("No first launch date found")
             return false
         }
 
         let daysSinceFirstLaunch = Calendar.current.dateComponents([.day], from: firstLaunchDate, to: Date()).day ?? 0
         guard daysSinceFirstLaunch >= minimumDaysSinceFirstLaunch else {
-            print("📊 AppStoreRating: Not enough days since first launch (\(daysSinceFirstLaunch)/\(minimumDaysSinceFirstLaunch))")
+            logger.debug("Not enough days since first launch (\(daysSinceFirstLaunch)/\(self.minimumDaysSinceFirstLaunch))")
             return false
         }
 
         // Check significant action count
         let actionCount = UserDefaults.standard.integer(forKey: significantActionCountKey)
         guard actionCount >= minimumSignificantActions else {
-            print("📊 AppStoreRating: Not enough significant actions (\(actionCount)/\(minimumSignificantActions))")
+            logger.debug("Not enough significant actions (\(actionCount)/\(self.minimumSignificantActions))")
             return false
         }
 
-        print("✅ AppStoreRating: All conditions met - requesting review")
+        logger.info("All conditions met - requesting review")
         return true
     }
 

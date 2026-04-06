@@ -10,6 +10,9 @@ import UIKit
 import Metal
 import MetalPerformanceShaders
 import CoreGraphics
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "ColorMatchFilter")
 
 /// Metal-compatible structure that mirrors the Metal shader ColorGradingParams
 private struct MetalColorGradingParams {
@@ -58,14 +61,14 @@ class ColorMatchFilter {
             self.pipelineState = try device.makeComputePipelineState(function: basicFunction)
             self.advancedPipelineState = try device.makeComputePipelineState(function: advancedFunction)
         } catch {
-            print("Failed to create pipeline state: \(error)")
+            logger.error("Failed to create pipeline state: \(error.localizedDescription, privacy: .public)")
             return nil
         }
     }
     
 
     static func getMaxImageWidth() -> Int {
-       let device = MTLCreateSystemDefaultDevice()!
+       guard let device = MTLCreateSystemDefaultDevice() else { return 8192 }
        
        // According to the Metal Feature Set Tables there are only two supported maximum resolutions
        // 16384px for macs and the latest iOS devices
