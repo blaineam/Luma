@@ -245,7 +245,9 @@ struct ContentView: View {
                     } else {
                         ImageManager.clearImagesOnDisk(folderName: "refs")
                         for (identifier, image) in refImages {
-                            ImageManager.saveImagesToDisk([identifier:image.scaleImage(toWidth: 512)!], folderName: "refs")
+                            if let scaled = image.scaleImage(toWidth: 512) {
+                                            ImageManager.saveImagesToDisk([identifier:scaled], folderName: "refs")
+                                        }
                         }
                         isRefsLoading = false
                     }

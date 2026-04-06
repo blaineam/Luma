@@ -46,7 +46,7 @@ struct EditCardStatic: View {
                                     .clipped()
                                     .cornerRadius(8)
                             } else {
-                                Image(uiImage: selectedPhotoStyle.ref!)
+                                Image(uiImage: selectedPhotoStyle.ref ?? UIImage())
                                     .resizable()
                                     .scaledToFill()
                                     .frame(width: geometry.size.width * 1 / 3 - 20, height: 138)
@@ -66,7 +66,7 @@ struct EditCardStatic: View {
                                 .clipped()
                                 .cornerRadius(8)
                         } else {
-                            Image(uiImage: selectedPhotoStyle.developed!)
+                            Image(uiImage: selectedPhotoStyle.developed ?? UIImage())
                                 .resizable()
                                 .scaledToFill()
                                 .frame(width: geometry.size.width * 2 / 3 - 16, height: 288)

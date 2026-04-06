@@ -47,9 +47,9 @@ class ImageMatcher {
         
         var buffer1 = [UInt8](repeating: 0, count: width * height * bytesPerPixel)
         var buffer2 = [UInt8](repeating: 0, count: width * height * bytesPerPixel)
-        
-        let context1 = CGContext(data: &buffer1, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        let context2 = CGContext(data: &buffer2, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+
+        guard let context1 = CGContext(data: &buffer1, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let context2 = CGContext(data: &buffer2, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0.0 }
         
         context1.draw(cgImage1, in: CGRect(x: 0, y: 0, width: width, height: height))
         context2.draw(cgImage2, in: CGRect(x: 0, y: 0, width: width, height: height))
