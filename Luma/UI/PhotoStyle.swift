@@ -125,18 +125,19 @@ class PhotoStyleModel: ObservableObject {
                     guard let metadata = PhotoLibraryManager.shared.getImageMetadata(for: asset) else {
                         return
                     }
-                    for key in metadata.keys{
-                        if key == "LumaStyleAssetId" {
-                            let refId: String = PhotoLibraryManager.shared.cloudId2LocalId([metadata[key] as? String ?? ""]).first ?? (metadata[key] as? String) ?? ""
-                            guard !refId.isEmpty, let refAsset = PhotoLibraryManager.shared.asset(id: refId) else { continue }
-                            ref = (refId, PhotoLibraryManager.shared.fetchCurrent(for:  refAsset, targetSize: CGSize(width: 256, height: 256)))
+                    if let styleId = metadata["LumaStyleAssetId"] as? String, !styleId.isEmpty {
+                        let refId = PhotoLibraryManager.shared.cloudId2LocalId([styleId]).first ?? styleId
+                        if !refId.isEmpty, let refAsset = PhotoLibraryManager.shared.asset(id: refId) {
+                            ref = (refId, PhotoLibraryManager.shared.fetchCurrent(for: refAsset, targetSize: CGSize(width: 256, height: 256)))
                         }
-                        if key == "LumaIntensity" {
-                            intensity = Float(metadata[key] as? String ?? "50.0") ?? 50.0
-                        }
-                        if key == "LumaOriginalAssetId" {
-                            let originalId: String = PhotoLibraryManager.shared.cloudId2LocalId([metadata[key] as? String ?? ""]).first ?? (metadata[key] as? String) ?? ""
-                            guard !originalId.isEmpty else { continue }
+                    }
+                    if let intensityStr = metadata["LumaIntensity"] as? String,
+                       let value = Float(intensityStr), value.isFinite {
+                        intensity = max(0, min(100, value))
+                    }
+                    if let originalAssetId = metadata["LumaOriginalAssetId"] as? String, !originalAssetId.isEmpty {
+                        let originalId = PhotoLibraryManager.shared.cloudId2LocalId([originalAssetId]).first ?? originalAssetId
+                        if !originalId.isEmpty {
                             let originalAsset = PhotoLibraryManager.shared.asset(id: originalId) ?? asset
                             edit = (originalId, PhotoLibraryManager.shared.fetchOriginal(for: originalAsset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: originalAsset, targetSize: CGSize(width: 256, height: 256)))
                         }

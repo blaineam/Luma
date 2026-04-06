@@ -24,6 +24,7 @@ class PhotoLibraryManager {
 
     private static let encryptionKeyTag = "com.blainemiller.Luma.kvsEncryptionKey"
     private static let keychainQueue = DispatchQueue(label: "com.blainemiller.Luma.keychainQueue")
+    private static let kvsQueue = DispatchQueue(label: "com.blainemiller.Luma.kvsQueue")
 
     /// Returns a persistent symmetric key stored in the Keychain, creating one if needed.
     private func getOrCreateEncryptionKey() -> SymmetricKey {
@@ -109,19 +110,18 @@ class PhotoLibraryManager {
     
     
     func addExifMetadata(to asset: PHAsset, metadata: [String: Any]) {
-        NSUbiquitousKeyValueStore.default.synchronize()
         let aid = localId2CloudId([asset.localIdentifier]).first ?? asset.localIdentifier
         guard let encrypted = encryptMetadata(metadata) else {
             logger.error("Failed to encrypt metadata for iCloud storage")
             return
         }
-        if var metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: String] {
-            metaStore.updateValue(encrypted, forKey: aid)
+        Self.kvsQueue.async {
+            NSUbiquitousKeyValueStore.default.synchronize()
+            var metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: String] ?? [:]
+            metaStore[aid] = encrypted
             NSUbiquitousKeyValueStore.default.set(metaStore, forKey: "LumaEdits")
-        } else {
-            NSUbiquitousKeyValueStore.default.set([aid: encrypted], forKey: "LumaEdits")
+            NSUbiquitousKeyValueStore.default.synchronize()
         }
-        NSUbiquitousKeyValueStore.default.synchronize()
     }
     
     
@@ -351,18 +351,21 @@ class PhotoLibraryManager {
    }
     
     func getImageMetadata(for asset: PHAsset) -> [String: Any]? {
-        NSUbiquitousKeyValueStore.default.synchronize()
         let aid = localId2CloudId([asset.localIdentifier]).first ?? asset.localIdentifier
-        // Support encrypted (String) format and legacy unencrypted ([String: Any]) format
-        if let metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: Any] {
+        return Self.kvsQueue.sync {
+            NSUbiquitousKeyValueStore.default.synchronize()
+            // Support encrypted (String) format and legacy unencrypted ([String: Any]) format
+            guard let metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: Any] else {
+                return [:]
+            }
             if let encrypted = metaStore[aid] as? String {
                 return decryptMetadata(encrypted) ?? [:]
             }
             if let plainDict = metaStore[aid] as? [String: Any] {
                 return plainDict
             }
+            return [:]
         }
-        return [:]
     }
 
     private func addAsset(_ asset: PHAsset, toAlbum collection: PHAssetCollection, completion: @escaping (Bool) -> Void) {
