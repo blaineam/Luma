@@ -138,13 +138,37 @@ public class ColorGradingAnalyzer {
         // Calculate highlight/shadow recovery
         params.highlights = Float((targetStats.highlightClipping - refStats.highlightClipping) * 100.0)
         params.shadows = Float((targetStats.shadowClipping - refStats.shadowClipping) * 100.0)
-        
+
+        // Clamp all parameters to their documented ranges
+        params.exposure = max(-5.0, min(5.0, params.exposure))
+        params.highlights = max(-100, min(100, params.highlights))
+        params.shadows = max(-100, min(100, params.shadows))
+        params.temperature = max(-100, min(100, params.temperature))
+        params.tint = max(-100, min(100, params.tint))
+        params.blacks = max(-100, min(100, params.blacks))
+        params.whites = max(-100, min(100, params.whites))
+        params.contrast = max(-100, min(100, params.contrast))
+        params.clarity = max(-100, min(100, params.clarity))
+        params.saturation = max(-100, min(100, params.saturation))
+        params.vibrance = max(-100, min(100, params.vibrance))
+        params.shadowTint = clamp(params.shadowTint, min: -50, max: 50)
+        params.midtoneTint = clamp(params.midtoneTint, min: -50, max: 50)
+        params.highlightTint = clamp(params.highlightTint, min: -50, max: 50)
+
         return params
     }
     
     private static func calculateTintAdjustment(_ reference: SIMD3<Float>, _ target: SIMD3<Float>) -> SIMD3<Float> {
         let diff = reference - target
         return diff * 50.0  // Scale to ±50 range
+    }
+
+    private static func clamp(_ value: SIMD3<Float>, min minVal: Float, max maxVal: Float) -> SIMD3<Float> {
+        return SIMD3<Float>(
+            max(minVal, min(maxVal, value.x)),
+            max(minVal, min(maxVal, value.y)),
+            max(minVal, min(maxVal, value.z))
+        )
     }
 }
 

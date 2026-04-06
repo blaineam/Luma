@@ -68,7 +68,7 @@ class ColorMatchFilter {
     
 
     static func getMaxImageWidth() -> Int {
-       let device = MTLCreateSystemDefaultDevice()!
+       guard let device = MTLCreateSystemDefaultDevice() else { return 8192 }
        
        // According to the Metal Feature Set Tables there are only two supported maximum resolutions
        // 16384px for macs and the latest iOS devices

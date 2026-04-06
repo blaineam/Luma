@@ -23,30 +23,39 @@ class PhotoLibraryManager {
     // MARK: - iCloud KVS Encryption
 
     private static let encryptionKeyTag = "com.blainemiller.Luma.kvsEncryptionKey"
+    private static let keychainQueue = DispatchQueue(label: "com.blainemiller.Luma.keychainQueue")
 
     /// Returns a persistent symmetric key stored in the Keychain, creating one if needed.
     private func getOrCreateEncryptionKey() -> SymmetricKey {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.encryptionKeyTag,
-            kSecReturnData as String: true
-        ]
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data {
-            return SymmetricKey(data: data)
+        Self.keychainQueue.sync {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Self.encryptionKeyTag,
+                kSecReturnData as String: true
+            ]
+            var result: AnyObject?
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            if status == errSecSuccess, let data = result as? Data {
+                return SymmetricKey(data: data)
+            }
+            if status != errSecItemNotFound {
+                logger.error("Keychain lookup failed with status \(status, privacy: .public), generating ephemeral key")
+            }
+            // Generate a new key
+            let newKey = SymmetricKey(size: .bits256)
+            let keyData = newKey.withUnsafeBytes { Data($0) }
+            let addQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Self.encryptionKeyTag,
+                kSecValueData as String: keyData,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            ]
+            let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+            if addStatus != errSecSuccess {
+                logger.error("Failed to store encryption key in Keychain, status: \(addStatus, privacy: .public)")
+            }
+            return newKey
         }
-        // Generate a new key
-        let newKey = SymmetricKey(size: .bits256)
-        let keyData = newKey.withUnsafeBytes { Data($0) }
-        let addQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.encryptionKeyTag,
-            kSecValueData as String: keyData,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        ]
-        SecItemAdd(addQuery as CFDictionary, nil)
-        return newKey
     }
 
     /// Encrypts a dictionary to a Base64 string using AES-GCM.
