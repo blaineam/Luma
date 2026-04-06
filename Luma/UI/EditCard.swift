@@ -8,6 +8,10 @@
 import SwiftUI
 import Photos
 import UIKit
+import os
+import UniformTypeIdentifiers
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "EditCard")
 
 struct EditCard: View {
     var editCardId: UUID
@@ -92,7 +96,12 @@ struct EditCard: View {
                                             let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [selectedPhotoStyle.id.uuidString])
                                             if develops.count > 0, let developed = develops.first{
                                                 DispatchQueue.main.async {
-                                                    UIPasteboard.general.image = developed.value
+                                                    if let imageData = developed.value.pngData() {
+                                                        UIPasteboard.general.setItems(
+                                                            [[UTType.png.identifier: imageData]],
+                                                            options: [.expirationDate: Date().addingTimeInterval(60)]
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -224,12 +233,12 @@ struct EditCard: View {
                                             autoreleasepool {
                                                 guard let edit = PhotoLibraryManager.shared.fetchOriginal(for: PhotoLibraryManager.shared.asset(id: result.assetId ?? "") ?? PHAsset()) else { return }
                                                 let matches = ImageManager.loadImagesFromDisk(folderName: "matched", ids: [result.id.uuidString])
-                                                print("Matches: \(matches.count)")
+                                                logger.debug("Matches: \(matches.count)")
                                                 if matches.count > 0, let matched = matches.first, let developed = ColorMatchFilter()?.blendImages(base: edit, overlay: matched.value, intensity: result.intensity) {
                                                     ImageManager.saveImagesToDisk([result.id.uuidString:developed], folderName: "developed")
                                                     DispatchQueue.main.async {
                                                         resultsModel.updateDeveloped(id: result.id, newDeveloped: developed.scaleImage(toWidth: 640), newMatched: result.matched?.scaleImage(toWidth: 640))
-                                                        print("Intensity Updated: \(result.intensity)%")
+                                                        logger.debug("Intensity updated")
                                                     }
                                                 }
                                             }
@@ -300,26 +309,31 @@ struct EditCard: View {
     }
     
     private func shareText(_ text: String, filename: String) {
-        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
-        
+        let uniqueFilename = "\(UUID().uuidString)_\(filename)"
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(uniqueFilename)
+
         do {
             try text.write(to: tempURL, atomically: true, encoding: .utf8)
-            
+            try (tempURL as NSURL).setResourceValue(URLFileProtection.complete, forKey: .fileProtectionKey)
+
             let activityVC = UIActivityViewController(activityItems: [tempURL], applicationActivities: nil)
-            
+            activityVC.completionWithItemsHandler = { _, _, _, _ in
+                try? FileManager.default.removeItem(at: tempURL)
+            }
+
             if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
                let window = windowScene.windows.first {
-                
+
                 // For iPad compatibility
                 if let popover = activityVC.popoverPresentationController {
                     popover.sourceView = window.rootViewController?.view
                     popover.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.midY, width: 0, height: 0)
                 }
-                
+
                 window.rootViewController?.present(activityVC, animated: true)
             }
         } catch {
-            print("Failed to create export file: \(error)")
+            logger.error("Failed to create export file: \(error.localizedDescription, privacy: .public)")
         }
     }
 }

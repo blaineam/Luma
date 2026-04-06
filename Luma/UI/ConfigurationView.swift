@@ -8,6 +8,9 @@
 import UIKit
 import SwiftUI
 import Photos
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "Configuration")
 
 struct ConfigurationView: View {
     @Binding var updateOriginals: Bool
@@ -28,7 +31,7 @@ struct ConfigurationView: View {
                             alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
                         }
                         showAlert = true
-                        print("Photo Library Authorization: \(authorized)")
+                        logger.debug("Photo Library Authorization updated")
                     }
                 }
                 Toggle("Update Original Photos", isOn: $updateOriginals)

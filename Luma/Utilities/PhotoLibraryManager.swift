@@ -10,11 +10,63 @@ import UIKit
 import ImageIO
 import MobileCoreServices
 import Photos
+import os
+import CryptoKit
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "PhotoLibrary")
 
 class PhotoLibraryManager {
     static let shared = PhotoLibraryManager()
     private let imageManager = PHImageManager.default()
     private let albumName = "Luma Edits"
+
+    // MARK: - iCloud KVS Encryption
+
+    private static let encryptionKeyTag = "com.blainemiller.Luma.kvsEncryptionKey"
+
+    /// Returns a persistent symmetric key stored in the Keychain, creating one if needed.
+    private func getOrCreateEncryptionKey() -> SymmetricKey {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.encryptionKeyTag,
+            kSecReturnData as String: true
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecSuccess, let data = result as? Data {
+            return SymmetricKey(data: data)
+        }
+        // Generate a new key
+        let newKey = SymmetricKey(size: .bits256)
+        let keyData = newKey.withUnsafeBytes { Data($0) }
+        let addQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.encryptionKeyTag,
+            kSecValueData as String: keyData,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        SecItemAdd(addQuery as CFDictionary, nil)
+        return newKey
+    }
+
+    /// Encrypts a dictionary to a Base64 string using AES-GCM.
+    private func encryptMetadata(_ metadata: [String: Any]) -> String? {
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: metadata) else { return nil }
+        let key = getOrCreateEncryptionKey()
+        guard let sealedBox = try? AES.GCM.seal(jsonData, using: key),
+              let combined = sealedBox.combined else { return nil }
+        return combined.base64EncodedString()
+    }
+
+    /// Decrypts a Base64 AES-GCM string back to a dictionary.
+    private func decryptMetadata(_ encrypted: String) -> [String: Any]? {
+        guard let data = Data(base64Encoded: encrypted) else { return nil }
+        let key = getOrCreateEncryptionKey()
+        guard let sealedBox = try? AES.GCM.SealedBox(combined: data),
+              let decrypted = try? AES.GCM.open(sealedBox, using: key),
+              let dict = try? JSONSerialization.jsonObject(with: decrypted) as? [String: Any] else { return nil }
+        return dict
+    }
     
     func requestPhotoLibraryAuthorization(completion: @escaping (Bool) -> Void) {
         var state = "Unknown";
@@ -33,9 +85,9 @@ class PhotoLibraryManager {
         @unknown default:
             state = "truly unknwon"
         }
-        print("Photos Library Acces: \(state)")
+        logger.debug("Photos Library Access: \(state, privacy: .public)")
         PHPhotoLibrary.requestAuthorization(for: .readWrite){ status in
-            print("Photos Library Acces: \(status)")
+            logger.debug("Photos Library Access status updated")
             DispatchQueue.main.async {
                 completion(status == .authorized || status == .limited)
             }
@@ -50,11 +102,15 @@ class PhotoLibraryManager {
     func addExifMetadata(to asset: PHAsset, metadata: [String: Any]) {
         NSUbiquitousKeyValueStore.default.synchronize()
         let aid = localId2CloudId([asset.localIdentifier]).first ?? asset.localIdentifier
-        if var metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: [String: Any]] {
-            metaStore.updateValue(metadata, forKey: aid)
+        guard let encrypted = encryptMetadata(metadata) else {
+            logger.error("Failed to encrypt metadata for iCloud storage")
+            return
+        }
+        if var metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: String] {
+            metaStore.updateValue(encrypted, forKey: aid)
             NSUbiquitousKeyValueStore.default.set(metaStore, forKey: "LumaEdits")
         } else {
-            NSUbiquitousKeyValueStore.default.set([aid: metadata], forKey: "LumaEdits")
+            NSUbiquitousKeyValueStore.default.set([aid: encrypted], forKey: "LumaEdits")
         }
         NSUbiquitousKeyValueStore.default.synchronize()
     }
@@ -73,13 +129,13 @@ class PhotoLibraryManager {
         imageManager.requestImage(for: asset, targetSize: targetSize ?? PHImageManagerMaximumSize, contentMode: .aspectFit, options: options) { image, info in
             resultImage = image
             if let error = info?[PHImageErrorKey] as? Error {
-                print("Error loading image: \(error.localizedDescription)")
+                logger.error("Error loading image: \(error.localizedDescription, privacy: .public)")
             }
         }
-        
+
         return resultImage
     }
-    
+
     func fetchOriginal(for asset: PHAsset, targetSize: CGSize? = nil) -> UIImage? {
         let options = PHImageRequestOptions()
         options.version = .original
@@ -87,13 +143,13 @@ class PhotoLibraryManager {
         options.deliveryMode = .highQualityFormat
         options.resizeMode = targetSize != nil ? .exact : .none
         options.isNetworkAccessAllowed = true
-        
+
         var resultImage: UIImage?
-        
+
         imageManager.requestImage(for: asset, targetSize:  targetSize ?? PHImageManagerMaximumSize, contentMode: .aspectFit, options: options) { image, info in
             resultImage = image
             if let error = info?[PHImageErrorKey] as? Error {
-                print("Error loading image: \(error.localizedDescription)")
+                logger.error("Error loading image: \(error.localizedDescription, privacy: .public)")
             }
         }
         
@@ -128,17 +184,18 @@ class PhotoLibraryManager {
                             self.addPhotoToAlbum(asset: asset, albumName: self.albumName, completion: ({ success in
                                 completion(true, nil)
                             }))
-                            print(success ? "It worked" : "It failed with error:")
-                            print(error?.localizedDescription ?? "No Errors!")
+                            if !success {
+                                logger.error("Save edit failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
+                            }
                         })
                         
                     } catch (let error) {
                         completion(false, error)
-                        print("Failed to create asset: \(error.localizedDescription)")
+                        logger.error("Failed to create asset: \(error.localizedDescription, privacy: .public)")
                     }
                 } else {
                     completion(false, nil)
-                    print("Failed to get request input")
+                    logger.error("Failed to get request input")
                 }
             })
         } else {
@@ -199,13 +256,13 @@ class PhotoLibraryManager {
                             }
                         } else {
                             completion(false)
-                            print("Error creating album: \(String(describing: error?.localizedDescription))")
+                            logger.error("Error creating album: \(error?.localizedDescription ?? "unknown", privacy: .public)")
                         }
                     }
                 }
             } else {
                 completion(false)
-                print("Permission to access photo library not granted.")
+                logger.warning("Permission to access photo library not granted")
             }
         }
     }
@@ -217,7 +274,7 @@ class PhotoLibraryManager {
             let albums = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: fetchOptions)
 
             guard let album = albums.firstObject else {
-                print("Album not found")
+                logger.debug("Album not found")
                 return []
             }
 
@@ -246,7 +303,7 @@ class PhotoLibraryManager {
                     let newValue = success.stringValue
                     mappedIdentifiers.append(newValue)
                 case .failure(let failure):
-                    print("Failed to get Cloud ID: \(failure)")
+                    logger.error("Failed to get Cloud ID")
             }
         }
         return mappedIdentifiers
@@ -263,7 +320,7 @@ class PhotoLibraryManager {
 
        for cloudIdentifier in assetCloudIdentifiers {
            guard let identifierMapping = localIdentifiers[cloudIdentifier] else {
-               print("Failed to find a mapping for \(cloudIdentifier).")
+               logger.error("Failed to find a mapping for cloud identifier")
                continue
            }
            switch identifierMapping {
@@ -273,11 +330,11 @@ class PhotoLibraryManager {
                    let thisError = failure as? PHPhotosError
                    switch thisError?.code {
                        case .identifierNotFound:
-                           print("Failed to find the local identifier for \(cloudIdentifier). \(String(describing: thisError?.localizedDescription)))")
+                           logger.error("Failed to find the local identifier for cloud identifier")
                        case .multipleIdentifiersFound:
-                            print("Multiple local identifiers were found for \(cloudIdentifier).")
+                            logger.warning("Multiple local identifiers found for cloud identifier")
                        default:
-                           print("Encountered an unexpected error looking up the local identifier for \(cloudIdentifier). \(String(describing: thisError?.localizedDescription))")
+                           logger.error("Unexpected error looking up local identifier for cloud identifier")
                    }
              }
            }
@@ -287,8 +344,14 @@ class PhotoLibraryManager {
     func getImageMetadata(for asset: PHAsset) -> [String: Any]? {
         NSUbiquitousKeyValueStore.default.synchronize()
         let aid = localId2CloudId([asset.localIdentifier]).first ?? asset.localIdentifier
-        if let metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: [String: Any]] {
-            return metaStore[aid] ?? [:]
+        // Support encrypted (String) format and legacy unencrypted ([String: Any]) format
+        if let metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: Any] {
+            if let encrypted = metaStore[aid] as? String {
+                return decryptMetadata(encrypted) ?? [:]
+            }
+            if let plainDict = metaStore[aid] as? [String: Any] {
+                return plainDict
+            }
         }
         return [:]
     }
@@ -302,7 +365,7 @@ class PhotoLibraryManager {
                 completion(true)
             } else {
                 completion(false)
-                print("Error adding asset to album: \(String(describing: error?.localizedDescription))")
+                logger.error("Error adding asset to album: \(error?.localizedDescription ?? "unknown", privacy: .public)")
             }
         }
     }

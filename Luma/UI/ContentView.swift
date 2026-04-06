@@ -8,6 +8,9 @@
 import UIKit
 import SwiftUI
 import Photos
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "ContentView")
 
 struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -190,7 +193,7 @@ struct ContentView: View {
         .sheet(isPresented: $isRefPickerPresented) {
             ImagePicker(isPresented: $isRefPickerPresented, isRefsPickerPresented: $isRefsPickerPresented,
                         images: prepareRefs(), onImageSelected: { key, refImage in
-                print("Selected new style image:\(key) \(refImage)")
+                logger.debug("Selected new style image")
                 if let photoStyle = resultsModel.getSelected() {
                     DispatchQueue.main.async {
                         isRefPickerPresented = false
@@ -217,7 +220,7 @@ struct ContentView: View {
         }.onChange(of: resultsModel.results) { _, _ in
             self.isEditingDone = self.isDone()
         }.onChange(of: resultsModel.selectedId) { _, newValue in
-            print("selection changed: \(String(describing: newValue))")
+            logger.debug("Selection changed")
             self.intensitySlider = self.resultsModel.getSelected()?.intensity ?? 50.0
         }
         .sheet(isPresented: $isConfigurationPresented)
@@ -226,7 +229,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $isRefsPickerPresented) {
             PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isRefsLoading) { assets in
-                print("Assets picked: \(assets.count)")
+                logger.debug("Assets picked: \(assets.count)")
                 let images = assets.map { asset in
                     return (asset.localIdentifier, PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 512, height: 512)))
                 }
@@ -254,7 +257,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $isEditsPickerPresented) {
             PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isEditsLoading) { assets in
-                print("Assets picked: \(assets.count)")
+                logger.debug("Assets picked: \(assets.count)")
                 let images = assets.map { asset in
                     return (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset))
                 }
@@ -284,7 +287,7 @@ struct ContentView: View {
                     resultsModel.processItems()
                 }
             } catch {
-                print(error)
+                logger.error("Processing error: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
