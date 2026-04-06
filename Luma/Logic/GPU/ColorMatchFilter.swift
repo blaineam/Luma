@@ -10,6 +10,9 @@ import UIKit
 import Metal
 import MetalPerformanceShaders
 import CoreGraphics
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "ColorMatchFilter")
 
 /// Metal-compatible structure that mirrors the Metal shader ColorGradingParams
 private struct MetalColorGradingParams {
@@ -58,7 +61,7 @@ class ColorMatchFilter {
             self.pipelineState = try device.makeComputePipelineState(function: basicFunction)
             self.advancedPipelineState = try device.makeComputePipelineState(function: advancedFunction)
         } catch {
-            print("Failed to create pipeline state: \(error)")
+            logger.error("Failed to create pipeline state: \(error.localizedDescription, privacy: .public)")
             return nil
         }
     }

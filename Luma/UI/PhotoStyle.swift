@@ -9,6 +9,9 @@ import UIKit
 import SwiftUI
 import Photos
 import Combine
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "PhotoStyle")
 
 struct PhotoStyle: Identifiable, Equatable, Hashable {
     var id: UUID = UUID()
@@ -56,7 +59,7 @@ class PhotoStyleModel: ObservableObject {
         for (index, result) in unprocessedEdits.enumerated() {
             serialQueue.async { [weak self] in
                 autoreleasepool { [weak self] in
-                    print("Processing item \(String(describing: result.assetId))")
+                    logger.debug("Processing item")
                     guard let edit = PhotoLibraryManager.shared.fetchOriginal(for: PhotoLibraryManager.shared.asset(id: result.assetId ?? "") ?? PHAsset()) else {
                         if index == unprocessedEdits.count - 1 {
                             self?.updateProcessing(false)
@@ -249,7 +252,7 @@ class PhotoStyleModel: ObservableObject {
     }
     func updateProcessing(_ isProcessing: Bool) {
         DispatchQueue.main.async {[weak self] in
-            print("updateProcessing \(isProcessing)")
+            logger.debug("updateProcessing: \(isProcessing)")
             self?.isProcessing = isProcessing
         }
     }
