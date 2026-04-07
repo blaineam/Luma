@@ -311,8 +311,8 @@ class PhotoLibraryManager {
                 case .success(let success):
                     let newValue = success.stringValue
                     mappedIdentifiers.append(newValue)
-                case .failure(let failure):
-                    logger.error("Failed to get Cloud ID")
+                case .failure(let error):
+                    logger.error("Failed to get Cloud ID: \(error.localizedDescription, privacy: .public)")
             }
         }
         return mappedIdentifiers
