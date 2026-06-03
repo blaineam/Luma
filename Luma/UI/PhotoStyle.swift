@@ -13,6 +13,20 @@ import os
 
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "PhotoStyle")
 
+/// App Store screenshot automation, gated entirely behind a launch argument so
+/// it is inert in normal/shipped use. When `-LumaScreenshotMode` is passed, the
+/// app uses bundled sample content instead of the real Photo Library (so no
+/// permission prompt fires and no personal photos appear), and
+/// `-LumaScreenshotScene` selects which screen to land on (welcome | editor).
+enum ScreenshotMode {
+    static let isActive = ProcessInfo.processInfo.arguments.contains("-LumaScreenshotMode")
+    static var scene: String {
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-LumaScreenshotScene"), i + 1 < args.count { return args[i + 1] }
+        return "welcome"
+    }
+}
+
 struct PhotoStyle: Identifiable, Equatable, Hashable {
     var id: UUID = UUID()
     var assetId: String?
@@ -111,6 +125,9 @@ class PhotoStyleModel: ObservableObject {
         return model
     }
     public static func previousEdits(_ limited: Bool = true) ->  PhotoStyleModel {
+        // Screenshot automation: use bundled samples, never touch the Photo
+        // Library (avoids the permission prompt and any personal photos).
+        if ScreenshotMode.isActive { return placeholder() }
         let model = PhotoStyleModel()
         DispatchQueue.global(qos: .userInitiated).async {
             var tempResults: [PhotoStyle] = []

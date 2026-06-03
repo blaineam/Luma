@@ -184,7 +184,15 @@ struct ContentView: View {
                 }
                 .listStyle(PlainListStyle())
             }
-        }.alert(isPresented: $showAlert) {
+        }
+        .onAppear {
+            // Screenshot automation: land on the requested scene with bundled
+            // sample content (no Photo Library access).
+            if ScreenshotMode.isActive, ScreenshotMode.scene == "editor", resultsModel.results.isEmpty {
+                resultsModel.results = PhotoStyleModel.placeholder().results
+            }
+        }
+        .alert(isPresented: $showAlert) {
             Alert(title: Text(
                 alertMessage ?? "Could not determine Photo Library Access"
             ), dismissButton: .default(Text("OK"))
@@ -284,6 +292,9 @@ struct ContentView: View {
             }
         }
         .task {
+            // Screenshot automation: skip the background processing loop, which
+            // touches the Photo Library (triggers the permission prompt).
+            if ScreenshotMode.isActive { return }
             do {
                 for try await _ in Every(.seconds(1)) {
                     resultsModel.processItems()
