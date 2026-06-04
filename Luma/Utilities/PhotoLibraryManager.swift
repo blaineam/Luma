@@ -79,6 +79,9 @@ class PhotoLibraryManager {
     }
     
     func requestPhotoLibraryAuthorization(completion: @escaping (Bool) -> Void) {
+        // Screenshot automation: never touch the system photo authorization
+        // (avoids the permission prompt); the app uses bundled samples.
+        if ScreenshotMode.isActive { completion(true); return }
         var state = "Unknown";
         switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
             
