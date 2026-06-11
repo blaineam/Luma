@@ -258,6 +258,8 @@ struct ContentView: View {
                                         }
                         }
                         isRefsLoading = false
+                        // Keep the Spotlight index of styles in sync for App Intents.
+                        StyleIndexer.reindex()
                     }
                 }
             }
@@ -295,6 +297,8 @@ struct ContentView: View {
             // Screenshot automation: skip the background processing loop, which
             // touches the Photo Library (triggers the permission prompt).
             if ScreenshotMode.isActive { return }
+            // Donate the current styles to Spotlight (App Intents IndexedEntity).
+            StyleIndexer.reindex()
             do {
                 for try await _ in Every(.seconds(1)) {
                     resultsModel.processItems()
