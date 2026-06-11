@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 (build 6) — 2026-06-11
+## 1.5.0 (build 7) — 2026-06-11
 
 ### Added
 - **App Intents / Shortcuts support** (iOS 26 wave):
