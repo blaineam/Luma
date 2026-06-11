@@ -203,4 +203,86 @@ final class ImageManagerTests: XCTestCase {
             XCTAssertNotNil(loadedImages[key], "Should contain \(key)")
         }
     }
+
+    // MARK: - Mapping schema v2 (style titles)
+
+    private var mappingFileURL: URL {
+        let documentDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return documentDirectory.appendingPathComponent(testFolderName, isDirectory: true).appendingPathComponent(".id_mapping.json")
+    }
+
+    func testLegacyV1Mapping_isReadAndMigratedToV2OnNextSave() throws {
+        // Write an image + a legacy v1 mapping file (plain id → hash strings).
+        let image = TestImageFactory.createSolidColorImage(color: .red)
+        ImageManager.saveImagesToDisk(["legacy-id": image], folderName: testFolderName)
+        let legacy = ["legacy-id": ImageManager.hashedFilename(for: "legacy-id")]
+        try JSONEncoder().encode(legacy).write(to: mappingFileURL)
+
+        // Legacy format must still resolve ids when loading.
+        let loaded = ImageManager.loadImagesFromDisk(folderName: testFolderName)
+        XCTAssertNotNil(loaded["legacy-id"], "Legacy v1 mapping should still resolve ids")
+        XCTAssertEqual(ImageManager.styleMetadata(folderName: testFolderName)["legacy-id"], StyleMetadata())
+
+        // Setting a title rewrites the file in the v2 schema with the title persisted.
+        XCTAssertTrue(ImageManager.setStyleTitle("Sunset · Warm tones", source: .generated, labels: ["Sunset"], for: "legacy-id", folderName: testFolderName))
+        let data = try Data(contentsOf: mappingFileURL)
+        let v2 = try JSONDecoder().decode([String: ImageManager.MappingRecord].self, from: data)
+        XCTAssertEqual(v2["legacy-id"]?.hash, legacy["legacy-id"])
+        XCTAssertEqual(v2["legacy-id"]?.title, "Sunset · Warm tones")
+        XCTAssertEqual(v2["legacy-id"]?.titleSource, .generated)
+
+        // And the images still load with the migrated mapping.
+        XCTAssertNotNil(ImageManager.loadImagesFromDisk(folderName: testFolderName)["legacy-id"])
+    }
+
+    func testSetStyleTitle_unknownId_returnsFalse() {
+        XCTAssertFalse(ImageManager.setStyleTitle("Nope", source: .user, for: "missing", folderName: testFolderName))
+    }
+
+    func testSaveImagesToDisk_preservesTitleMetadataWhenResaving() {
+        let image = TestImageFactory.createSolidColorImage(color: .red)
+        ImageManager.saveImagesToDisk(["id1": image], folderName: testFolderName)
+        ImageManager.setStyleTitle("Keeper", source: .user, for: "id1", folderName: testFolderName)
+
+        // Re-saving the same id (e.g. refreshing the style image) must keep the title.
+        ImageManager.saveImagesToDisk(["id1": TestImageFactory.createSolidColorImage(color: .blue)], folderName: testFolderName)
+
+        let metadata = ImageManager.styleMetadata(folderName: testFolderName)
+        XCTAssertEqual(metadata["id1"]?.title, "Keeper")
+        XCTAssertEqual(metadata["id1"]?.titleSource, .user)
+    }
+
+    func testRemoveImageFromDisk_removesImageMappingAndTitle() {
+        ImageManager.saveImagesToDisk([
+            "keep-id": TestImageFactory.createSolidColorImage(color: .red),
+            "delete-id": TestImageFactory.createSolidColorImage(color: .blue),
+        ], folderName: testFolderName)
+        ImageManager.setStyleTitle("Doomed", source: .user, for: "delete-id", folderName: testFolderName)
+
+        XCTAssertTrue(ImageManager.removeImageFromDisk(id: "delete-id", folderName: testFolderName))
+
+        let loaded = ImageManager.loadImagesFromDisk(folderName: testFolderName)
+        XCTAssertNil(loaded["delete-id"], "Deleted style must be gone from disk")
+        XCTAssertNotNil(loaded["keep-id"], "Other styles must survive a single delete")
+        XCTAssertNil(ImageManager.styleMetadata(folderName: testFolderName)["delete-id"], "Title metadata must be removed with the style")
+        XCTAssertNotNil(ImageManager.styleMetadata(folderName: testFolderName)["keep-id"])
+    }
+
+    func testRemoveImageFromDisk_unknownId_returnsFalse() {
+        XCTAssertFalse(ImageManager.removeImageFromDisk(id: "missing", folderName: testFolderName))
+    }
+
+    func testStyleMetadata_roundTripsTitlesSourcesAndLabels() {
+        ImageManager.saveImagesToDisk([
+            "id1": TestImageFactory.createSolidColorImage(color: .red),
+            "id2": TestImageFactory.createSolidColorImage(color: .blue),
+        ], folderName: testFolderName)
+        ImageManager.setStyleTitle("Sunset · Warm tones", source: .generated, labels: ["Sunset"], for: "id1", folderName: testFolderName)
+        ImageManager.setStyleTitle("My Look", source: .user, for: "id2", folderName: testFolderName)
+
+        let metadata = ImageManager.styleMetadata(folderName: testFolderName)
+
+        XCTAssertEqual(metadata["id1"], StyleMetadata(title: "Sunset · Warm tones", titleSource: .generated, labels: ["Sunset"]))
+        XCTAssertEqual(metadata["id2"], StyleMetadata(title: "My Look", titleSource: .user, labels: nil))
+    }
 }

@@ -15,11 +15,14 @@ import AppIntents
 
 final class MockEditPipeline: StyleEditPipelineProtocol {
     var styles: [String: UIImage] = [:]
+    var metadata: [String: StyleMetadata] = [:]
     var developResult: UIImage?
-    var bestMatchId: String?
+    /// Ranking order returned by rankedMatches (defaults to sorted ids).
+    /// Scores are deterministic: 90, 80, 70, … in rank order.
+    var rankedOrder: [String]?
 
     private(set) var loadStylesCallCount = 0
-    private(set) var bestMatchCallCount = 0
+    private(set) var rankedMatchesCallCount = 0
     private(set) var developCallCount = 0
     private(set) var lastIntensity: Float?
     private(set) var lastStyleImage: UIImage?
@@ -29,12 +32,18 @@ final class MockEditPipeline: StyleEditPipelineProtocol {
         return styles
     }
 
-    func bestMatchStyle(for edit: UIImage) throws -> (id: String, image: UIImage) {
-        bestMatchCallCount += 1
+    func styleMetadata() -> [String: StyleMetadata] {
+        metadata
+    }
+
+    func rankedMatches(for edit: UIImage) throws -> [StyleMatch] {
+        rankedMatchesCallCount += 1
         guard !styles.isEmpty else { throw EditPipelineError.noStyles }
-        let id = bestMatchId ?? styles.keys.sorted()[0]
-        guard let image = styles[id] else { throw EditPipelineError.styleNotFound(id) }
-        return (id, image)
+        let order = rankedOrder ?? styles.keys.sorted()
+        return order.enumerated().compactMap { index, id in
+            guard let image = styles[id] else { return nil }
+            return StyleMatch(id: id, image: image, score: Float(90 - index * 10))
+        }
     }
 
     func develop(edit: UIImage, style: UIImage, intensity: Float) throws -> UIImage {
@@ -90,7 +99,7 @@ final class AppIntentsTests: XCTestCase {
         let result = try await intent.perform()
 
         XCTAssertEqual(mock.developCallCount, 1)
-        XCTAssertEqual(mock.bestMatchCallCount, 0, "Explicit style must not auto-match")
+        XCTAssertEqual(mock.rankedMatchesCallCount, 0, "Explicit style must not auto-match")
         XCTAssertEqual(mock.lastIntensity, 80)
         let file = try XCTUnwrap(result.value, "Should return an image file")
         XCTAssertGreaterThan(file.data.count, 0, "Should return a non-empty image file")
@@ -99,19 +108,184 @@ final class AppIntentsTests: XCTestCase {
 
     func testApplyStyle_withoutStyle_autoMatches() async throws {
         mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
-        mock.bestMatchId = "style-a"
         mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
 
         let intent = ApplyStyleIntent()
         intent.photo = makePhotoFile()
         intent.style = nil
         intent.intensity = 25
+        intent.matchRank = 1
 
         _ = try await intent.perform()
 
-        XCTAssertEqual(mock.bestMatchCallCount, 1, "Empty style should auto-match")
+        XCTAssertEqual(mock.rankedMatchesCallCount, 1, "Empty style should auto-match via the ranking")
         XCTAssertEqual(mock.developCallCount, 1)
         XCTAssertEqual(mock.lastIntensity, 25)
+    }
+
+    // MARK: ApplyStyleIntent — Match Rank
+
+    func testApplyStyle_matchRank2_usesSecondBestMatch() async throws {
+        let best = TestImageFactory.createSolidColorImage(color: .red)
+        let second = TestImageFactory.createSolidColorImage(color: .blue)
+        mock.styles = ["best-id": best, "second-id": second]
+        mock.rankedOrder = ["best-id", "second-id"]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+
+        let intent = ApplyStyleIntent()
+        intent.photo = makePhotoFile()
+        intent.style = nil
+        intent.matchRank = 2
+
+        _ = try await intent.perform()
+
+        XCTAssertEqual(mock.rankedMatchesCallCount, 1)
+        XCTAssertEqual(mock.lastStyleImage, second, "Rank 2 must develop with the second-best style")
+    }
+
+    func testApplyStyle_matchRankIgnoredWhenStyleExplicit() async throws {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+
+        let intent = ApplyStyleIntent()
+        intent.photo = makePhotoFile()
+        intent.style = StyleEntity(id: "style-a", name: "Style 1", thumbnailData: nil)
+        intent.matchRank = 7 // would be out of range, but must be ignored
+
+        _ = try await intent.perform()
+
+        XCTAssertEqual(mock.rankedMatchesCallCount, 0, "Explicit style must not rank")
+        XCTAssertEqual(mock.developCallCount, 1)
+    }
+
+    func testApplyStyle_matchRankBeyondStyleCount_throwsClearError() async {
+        mock.styles = [
+            "style-a": TestImageFactory.createSolidColorImage(color: .blue),
+            "style-b": TestImageFactory.createSolidColorImage(color: .green),
+        ]
+
+        let intent = ApplyStyleIntent()
+        intent.photo = makePhotoFile()
+        intent.style = nil
+        intent.matchRank = 3
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected matchRankOutOfRange")
+        } catch let error as EditPipelineError {
+            guard case .matchRankOutOfRange(let rank, let count) = error else {
+                return XCTFail("Wrong error: \(error)")
+            }
+            XCTAssertEqual(rank, 3)
+            XCTAssertEqual(count, 2)
+            XCTAssertTrue(String(localized: error.localizedStringResource).contains("between 1 and 2"))
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+
+    func testApplyStyle_matchRankZero_throws() async {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+
+        let intent = ApplyStyleIntent()
+        intent.photo = makePhotoFile()
+        intent.style = nil
+        intent.matchRank = 0
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected matchRankOutOfRange")
+        } catch let error as EditPipelineError {
+            guard case .matchRankOutOfRange = error else { return XCTFail("Wrong error: \(error)") }
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+
+    // MARK: ListStyleMatchesIntent
+
+    func testListStyleMatches_returnsRankedOrderWithScores() async throws {
+        mock.styles = [
+            "a-id": TestImageFactory.createSolidColorImage(color: .red),
+            "b-id": TestImageFactory.createSolidColorImage(color: .green),
+            "c-id": TestImageFactory.createSolidColorImage(color: .blue),
+        ]
+        mock.rankedOrder = ["c-id", "a-id", "b-id"]
+
+        let intent = ListStyleMatchesIntent()
+        intent.photo = makePhotoFile()
+        intent.limit = nil
+
+        let result = try await intent.perform()
+        let matches = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(matches.map(\.id), ["c-id", "a-id", "b-id"], "Must be ordered best-first")
+        XCTAssertEqual(matches.map(\.matchScore), [90, 80, 70])
+        let subtitle = try XCTUnwrap(matches[0].displayRepresentation.subtitle)
+        XCTAssertEqual(String(localized: subtitle), "90% match", "Score should surface in the display subtitle")
+    }
+
+    func testListStyleMatches_respectsLimit() async throws {
+        mock.styles = [
+            "a-id": TestImageFactory.createSolidColorImage(color: .red),
+            "b-id": TestImageFactory.createSolidColorImage(color: .green),
+            "c-id": TestImageFactory.createSolidColorImage(color: .blue),
+        ]
+        mock.rankedOrder = ["b-id", "c-id", "a-id"]
+
+        let intent = ListStyleMatchesIntent()
+        intent.photo = makePhotoFile()
+        intent.limit = 2
+
+        let result = try await intent.perform()
+        let matches = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(matches.map(\.id), ["b-id", "c-id"])
+    }
+
+    func testListStyleMatches_usesDescriptiveTitles() async throws {
+        mock.styles = ["a-id": TestImageFactory.createSolidColorImage(color: .red)]
+        mock.metadata = ["a-id": StyleMetadata(title: "Sunset · Beach · Warm tones", titleSource: .generated, labels: ["Sunset", "Beach"])]
+
+        let intent = ListStyleMatchesIntent()
+        intent.photo = makePhotoFile()
+
+        let result = try await intent.perform()
+        let matches = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(matches.first?.name, "Sunset · Beach · Warm tones")
+    }
+
+    func testListStyleMatches_invalidImage_throws() async {
+        mock.styles = ["a-id": TestImageFactory.createSolidColorImage(color: .red)]
+
+        let intent = ListStyleMatchesIntent()
+        intent.photo = IntentFile(data: Data("junk".utf8), filename: "junk.jpg", type: .jpeg)
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected invalidImage")
+        } catch let error as EditPipelineError {
+            guard case .invalidImage = error else { return XCTFail("Wrong error: \(error)") }
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+
+    func testListStyleMatches_noStyles_throwsNoStyles() async {
+        mock.styles = [:]
+
+        let intent = ListStyleMatchesIntent()
+        intent.photo = makePhotoFile()
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected noStyles")
+        } catch let error as EditPipelineError {
+            guard case .noStyles = error else { return XCTFail("Wrong error: \(error)") }
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
     }
 
     func testApplyStyle_withoutIntensity_usesDefaultSetting() async throws {
@@ -205,6 +379,58 @@ final class AppIntentsTests: XCTestCase {
         let entities = try await StyleEntityQuery().entities(for: ["b-id"])
 
         XCTAssertEqual(entities.map(\.id), ["b-id"])
+    }
+
+    func testStyleEntity_usesGeneratedTitleAndFallsBackToStyleN() {
+        mock.styles = [
+            "a-id": TestImageFactory.createSolidColorImage(color: .red),
+            "b-id": TestImageFactory.createSolidColorImage(color: .green),
+        ]
+        mock.metadata = ["a-id": StyleMetadata(title: "Sunset · Beach · Warm tones", titleSource: .generated, labels: ["Sunset", "Beach"])]
+
+        let styles = StyleEntity.allStyles()
+
+        XCTAssertEqual(styles.map(\.name), ["Sunset · Beach · Warm tones", "Style 2"])
+        XCTAssertEqual(styles[0].keywords, ["Sunset", "Beach"], "Labels should become Spotlight keywords")
+        XCTAssertTrue(styles[0].attributeSet.keywords?.contains("Sunset") ?? false)
+    }
+
+    func testStyleEntity_userTitleBeatsGenerated() {
+        mock.styles = ["a-id": TestImageFactory.createSolidColorImage(color: .red)]
+        mock.metadata = ["a-id": StyleMetadata(title: "My Favorite Look", titleSource: .user, labels: ["Sunset"])]
+
+        let styles = StyleEntity.allStyles()
+
+        XCTAssertEqual(styles.first?.name, "My Favorite Look")
+    }
+
+    func testStyleEntityQuery_matchingString_partialCaseInsensitiveOnGeneratedName() async throws {
+        mock.styles = [
+            "a-id": TestImageFactory.createSolidColorImage(color: .red),
+            "b-id": TestImageFactory.createSolidColorImage(color: .blue),
+        ]
+        mock.metadata = [
+            "a-id": StyleMetadata(title: "Sunset · Beach · Warm tones", titleSource: .generated, labels: ["Sunset", "Beach"]),
+            "b-id": StyleMetadata(title: "Forest · Cool blues", titleSource: .generated, labels: ["Forest"]),
+        ]
+
+        let sunset = try await StyleEntityQuery().entities(matching: "sunset")
+        XCTAssertEqual(sunset.map(\.id), ["a-id"], "'sunset' should find the generated title, case-insensitively")
+
+        let partial = try await StyleEntityQuery().entities(matching: "COOL BLUE")
+        XCTAssertEqual(partial.map(\.id), ["b-id"], "Partial, case-insensitive matches should work")
+
+        let none = try await StyleEntityQuery().entities(matching: "zebra")
+        XCTAssertTrue(none.isEmpty)
+    }
+
+    func testStyleEntityQuery_matchingString_alsoSearchesKeywords() async throws {
+        mock.styles = ["a-id": TestImageFactory.createSolidColorImage(color: .red)]
+        mock.metadata = ["a-id": StyleMetadata(title: "My Favorite Look", titleSource: .user, labels: ["Sunset", "Beach"])]
+
+        let entities = try await StyleEntityQuery().entities(matching: "beach")
+
+        XCTAssertEqual(entities.map(\.id), ["a-id"], "Classification labels should stay searchable after a user rename")
     }
 
     // MARK: Settings intents

@@ -29,6 +29,7 @@ struct ContentView: View {
     @State private var isRefPickerPresented = false
     @State private var isEditingDone = false
     @State private var isDevelopedPickerPresented = false
+    @State private var isStylesManagerPresented = false
     @State private var savingToLibrary = false
     @State private var intensitySlider: Float = 50.0
     @State var showAlert: Bool = false
@@ -38,8 +39,11 @@ struct ContentView: View {
         GeometryReader { geometry in
             HStack {
                 HStack {
-                    if refImages.isEmpty {
-                        Button(action: {
+                    // The Styles button is always visible: with no styles yet it
+                    // opens the photo picker; afterwards it opens "My Styles",
+                    // where styles can be renamed, deleted, and updated.
+                    Button(action: {
+                        if refImages.isEmpty {
                             PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
                                 if authorized{
                                     isRefsPickerPresented = true
@@ -48,15 +52,18 @@ struct ContentView: View {
                                     showAlert = true
                                 }
                             }
-                        }) {
-                            Text("Styles")
-                                .padding(.vertical, 4)
-                                .padding(.horizontal, 8)
-                                .background(Color.blue)
-                                .foregroundColor(colorScheme == .dark ? .black : .white)
-                                .cornerRadius(8)
+                        } else {
+                            isStylesManagerPresented = true
                         }
-                    } else {
+                    }) {
+                        Text("Styles")
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 8)
+                            .background(Color.blue)
+                            .foregroundColor(colorScheme == .dark ? .black : .white)
+                            .cornerRadius(8)
+                    }
+                    if !refImages.isEmpty {
                         Button(action: {
                             isConfigurationPresented = true
                         }) {
@@ -200,7 +207,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $isRefPickerPresented) {
             ImagePicker(isPresented: $isRefPickerPresented, isRefsPickerPresented: $isRefsPickerPresented,
-                        images: prepareRefs(), onImageSelected: { key, refImage in
+                        items: prepareRefs(), onImageSelected: { key, refImage in
                 logger.debug("Selected new style image")
                 if let photoStyle = resultsModel.getSelected() {
                     DispatchQueue.main.async {
@@ -224,6 +231,8 @@ struct ContentView: View {
                         }
                     }
                 }
+            }, onRename: { id, newName in
+                renameStyle(id: id, newName: newName)
             })
         }.onChange(of: resultsModel.results) { _, _ in
             self.isEditingDone = self.isDone()
@@ -251,21 +260,46 @@ struct ContentView: View {
                     if refImages.count == 0 {
                         refImages = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: CGFloat(512))
                     } else {
+                        // Snapshot titles so user renames survive a style-list refresh.
+                        let previousMetadata = ImageManager.styleMetadata(folderName: "refs")
                         ImageManager.clearImagesOnDisk(folderName: "refs")
                         for (identifier, image) in refImages {
                             if let scaled = image.scaleImage(toWidth: 512) {
                                             ImageManager.saveImagesToDisk([identifier:scaled], folderName: "refs")
                                         }
                         }
+                        // Restore user-set titles for styles that are still present.
+                        for (id, meta) in previousMetadata where refImages[id] != nil {
+                            if meta.titleSource == .user, let title = meta.title {
+                                ImageManager.setStyleTitle(title, source: .user, labels: meta.labels, for: id, folderName: "refs")
+                            }
+                        }
                         isRefsLoading = false
-                        // Keep the Spotlight index of styles in sync for App Intents.
-                        StyleIndexer.reindex()
+                        // Generate descriptive titles for new styles, then keep
+                        // the Spotlight index in sync for App Intents.
+                        Task.detached(priority: .background) {
+                            StyleTitleGenerator.nameStyles()
+                            StyleIndexer.reindex()
+                        }
                     }
                 }
             }
         }
         .sheet(isPresented: $isDevelopedPickerPresented) {
             DevelopedPicker(resultsModel: resultsModel, selectedAssets: $selectedAssets, isPresented: $isDevelopedPickerPresented)
+        }
+        .sheet(isPresented: $isStylesManagerPresented) {
+            StylesManagerView(
+                isPresented: $isStylesManagerPresented,
+                isRefsPickerPresented: $isRefsPickerPresented,
+                items: prepareRefs(withScores: false),
+                onRename: { id, newName in
+                    renameStyle(id: id, newName: newName)
+                },
+                onDelete: { id in
+                    deleteStyle(id: id)
+                }
+            )
         }
         .sheet(isPresented: $isEditsPickerPresented) {
             PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isEditsLoading) { assets in
@@ -297,6 +331,9 @@ struct ContentView: View {
             // Screenshot automation: skip the background processing loop, which
             // touches the Photo Library (triggers the permission prompt).
             if ScreenshotMode.isActive { return }
+            // One-shot migration: name all pre-existing styles with
+            // Vision-generated titles (idempotent, background QoS).
+            StyleTitleMigrator.runIfNeededInBackground()
             // Donate the current styles to Spotlight (App Intents IndexedEntity).
             StyleIndexer.reindex()
             do {
@@ -309,12 +346,41 @@ struct ContentView: View {
         }
     }
     
-    func prepareRefs() -> [(String, UIImage, Float)] {
+    /// Persists a user rename (or, for an empty name, clears the override so
+    /// a fresh Vision title is generated) and keeps Spotlight in sync.
+    func renameStyle(id: String, newName: String) {
+        ImageManager.setStyleTitle(newName, source: .user, for: id, folderName: "refs")
+        if newName.isEmpty {
+            Task.detached(priority: .background) {
+                StyleTitleGenerator.nameStyles()
+                StyleIndexer.reindex()
+            }
+        } else {
+            StyleIndexer.reindex()
+        }
+    }
+
+    /// Deletes a style from disk and from the in-memory list, then keeps
+    /// the Spotlight index in sync.
+    func deleteStyle(id: String) {
+        ImageManager.removeImageFromDisk(id: id, folderName: "refs")
+        refImages.removeValue(forKey: id)
+        StyleIndexer.reindex()
+    }
+
+    func prepareRefs(withScores: Bool = true) -> [StylePickerItem] {
         var refs = refImages.map { ($0.key, $0.value, Float(-1.0))}
-        if let photoStyle = resultsModel.getSelected(), let edit = photoStyle.edit {
+        if withScores, let photoStyle = resultsModel.getSelected(), let edit = photoStyle.edit {
             refs = ImageMatcher().findMatches(editImage: edit, styleImages: refImages).map { ($0.0, $0.1, $0.2) }
         }
-        return refs;
+        // Attach descriptive titles (user/generated) with "Style n" fallback
+        // numbered in sorted-id order, matching the App Intents entities.
+        let metadata = ImageManager.styleMetadata(folderName: "refs")
+        let sortedIds = refImages.keys.sorted()
+        return refs.map { id, image, score in
+            let fallback = "Style \((sortedIds.firstIndex(of: id) ?? 0) + 1)"
+            return StylePickerItem(id: id, image: image, score: score, title: metadata[id]?.title ?? fallback)
+        }
     }
     
     func isDone() -> Bool {

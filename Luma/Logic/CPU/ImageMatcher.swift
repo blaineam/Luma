@@ -102,25 +102,17 @@ class ImageMatcher {
         return max(min(realisticScore + variation, 95.0), 0)
     }
 
+    /// Best-first match — simply rank 1 of `findMatches`.
     func findBestMatch(editImage: UIImage, styleImages: [String:UIImage]) -> (String?, UIImage?, Float) {
-        guard !styleImages.isEmpty, let preprocessedEdit = preprocessImage(editImage) else {
+        guard let best = findMatches(editImage: editImage, styleImages: styleImages).first else {
             return (nil, nil, 0.0)
         }
-        
-        var bestMatch: (String?, UIImage?, Float) = (nil, nil, 0.0)
-        
-        for index in styleImages.keys {
-            
-            if let image = styleImages[index], let preprocessedImage = preprocessImage(image) {
-                let score = compareImages(preprocessedEdit, preprocessedImage)
-                if score > bestMatch.2 {
-                    bestMatch = (index, image, score)
-                }
-            }
-        }
-        
-        return bestMatch
+        return (best.0, best.1, best.2)
     }
+
+    /// Public ranking API: scores ALL styles against the input image,
+    /// ordered best-first. (Powers auto-match, Match Rank, and the
+    /// "List Style Matches" intent.)
     func findMatches(editImage: UIImage, styleImages: [String:UIImage]) -> [(String, UIImage, Float)] {
         guard !styleImages.isEmpty, let preprocessedEdit = preprocessImage(editImage) else {
             return []
@@ -135,7 +127,8 @@ class ImageMatcher {
             }
         }
         
-        return bestMatches.sorted { $0.2 > $1.2 }
+        // Sort best-first; break score ties by id so the ordering is stable.
+        return bestMatches.sorted { $0.2 == $1.2 ? $0.0 < $1.0 : $0.2 > $1.2 }
     }
     
     

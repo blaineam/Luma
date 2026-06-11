@@ -140,6 +140,38 @@ final class ImageMatcherTests: XCTestCase {
         }
     }
 
+    func testFindMatches_ranksMostSimilarFixtureFirst_deterministically() {
+        // Fixtures with widely separated histograms so the (small) score
+        // jitter can never reorder them: identical red ≫ near-red ≫ blue.
+        let editImage = TestImageFactory.createSolidColorImage(color: .red)
+        let styleImages = [
+            "identical-red": TestImageFactory.createSolidColorImage(color: .red),
+            "near-red": TestImageFactory.createSolidColorImage(color: UIColor(red: 0.8, green: 0.15, blue: 0.15, alpha: 1.0)),
+            "different-blue": TestImageFactory.createSolidColorImage(color: .blue)
+        ]
+
+        // The full best-first ordering must be stable across repeated runs.
+        for _ in 0..<3 {
+            let results = sut.findMatches(editImage: editImage, styleImages: styleImages)
+            XCTAssertEqual(results.map { $0.0 }, ["identical-red", "near-red", "different-blue"],
+                           "Ranking must order styles by similarity, best first")
+        }
+    }
+
+    func testFindBestMatch_agreesWithRankOneOfFindMatches() {
+        let editImage = TestImageFactory.createSolidColorImage(color: .green)
+        let styleImages = [
+            "green": TestImageFactory.createSolidColorImage(color: .green),
+            "blue": TestImageFactory.createSolidColorImage(color: .blue)
+        ]
+
+        let best = sut.findBestMatch(editImage: editImage, styleImages: styleImages)
+        let ranked = sut.findMatches(editImage: editImage, styleImages: styleImages)
+
+        XCTAssertEqual(best.0, ranked.first?.0, "findBestMatch must be rank 1 of findMatches")
+        XCTAssertEqual(best.0, "green")
+    }
+
     // MARK: - Edge Cases
 
     func testFindBestMatch_handlesGrayscaleImages() {

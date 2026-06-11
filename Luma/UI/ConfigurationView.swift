@@ -51,7 +51,7 @@ struct ConfigurationView: View {
                     Text("An image editing app that automatically edits your photos in your own style")
                     Text("Let's Get Started:").font(.headline)
                     let items = [
-                            "Use the Styles Button to select any of your previously developed photos you really like the look of. Note, this button moves into this menu after you have a style list loaded.",
+                            "Use the Styles Button to select any of your previously developed photos you really like the look of. Luma automatically names each style for you, and once your styles are loaded the same button opens My Styles, where you can rename, delete, or update them.",
                             "After the styles are processed, a new Edits button will be available, use the Edits button to select photos you want to have developed",
                             "As your photos are developed you will be able to see the original photo, the matched style photo and the developed photo on the right.",
                             "Each developed photo has a menu on tap that allows you to adjust the intensity of the development, save individual photos or cancel their edits",

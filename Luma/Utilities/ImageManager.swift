@@ -11,7 +11,30 @@ import CryptoKit
 
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "ImageManager")
 
+/// Who produced a style's title. User-set titles always beat generated ones.
+enum StyleTitleSource: String, Codable {
+    case user
+    case generated
+}
+
+/// Descriptive metadata stored alongside a style's id→hash mapping entry.
+struct StyleMetadata: Codable, Equatable {
+    var title: String?
+    var titleSource: StyleTitleSource?
+    /// Vision classification labels used to build the title (also Spotlight keywords).
+    var labels: [String]?
+}
+
 class ImageManager {
+    /// One entry in the id-mapping file: the hashed filename plus optional
+    /// descriptive metadata (v2 schema; v1 was a plain id→hash string map).
+    struct MappingRecord: Codable, Equatable {
+        var hash: String
+        var title: String?
+        var titleSource: StyleTitleSource?
+        var labels: [String]?
+    }
+
     /// Returns a SHA-256 hash of the input string, suitable for use as a filename.
     static func hashedFilename(for id: String) -> String {
         let digest = SHA256.hash(data: Data(id.utf8))
@@ -24,22 +47,68 @@ class ImageManager {
         return documentDirectory.appendingPathComponent(folderName, isDirectory: true).appendingPathComponent(".id_mapping.json")
     }
 
-    /// Loads the id-to-hash mapping from disk.
-    private static func loadMapping(folderName: String) -> [String: String] {
+    /// Loads the id-to-record mapping from disk. Reads the v2 schema
+    /// (id → {hash, title, …}) and transparently migrates the legacy v1
+    /// schema (id → hash string); the next save rewrites it as v2.
+    private static func loadMapping(folderName: String) -> [String: MappingRecord] {
         let url = mappingFileURL(folderName: folderName)
-        guard let data = try? Data(contentsOf: url),
-              let mapping = try? JSONDecoder().decode([String: String].self, from: data) else {
-            return [:]
+        guard let data = try? Data(contentsOf: url) else { return [:] }
+        if let mapping = try? JSONDecoder().decode([String: MappingRecord].self, from: data) {
+            return mapping
         }
-        return mapping
+        // Legacy v1 format: plain id → hash strings.
+        if let legacy = try? JSONDecoder().decode([String: String].self, from: data) {
+            return legacy.mapValues { MappingRecord(hash: $0) }
+        }
+        return [:]
     }
 
-    /// Saves the id-to-hash mapping to disk.
-    private static func saveMapping(_ mapping: [String: String], folderName: String) {
+    /// Saves the id-to-record mapping to disk (always in the v2 schema).
+    private static func saveMapping(_ mapping: [String: MappingRecord], folderName: String) {
         let url = mappingFileURL(folderName: folderName)
         if let data = try? JSONEncoder().encode(mapping) {
             try? data.write(to: url, options: [.atomic, .completeFileProtection])
         }
+    }
+
+    // MARK: - Style title metadata
+
+    /// All style metadata (title/titleSource/labels) keyed by style id.
+    public static func styleMetadata(folderName: String) -> [String: StyleMetadata] {
+        loadMapping(folderName: folderName).mapValues {
+            StyleMetadata(title: $0.title, titleSource: $0.titleSource, labels: $0.labels)
+        }
+    }
+
+    /// Sets a style's title, honoring precedence: a `.generated` title never
+    /// overwrites an existing `.user` title. Pass a nil/empty user title to
+    /// clear the user override (falling back to a future generated title).
+    /// Returns true if the mapping was changed.
+    @discardableResult
+    public static func setStyleTitle(_ title: String?, source: StyleTitleSource, labels: [String]? = nil, for id: String, folderName: String) -> Bool {
+        var mapping = loadMapping(folderName: folderName)
+        guard var record = mapping[id] else { return false }
+        if source == .generated, record.titleSource == .user, record.title != nil {
+            // Keep label keywords fresh for Spotlight, but never clobber a user title.
+            if let labels, record.labels != labels {
+                record.labels = labels
+                mapping[id] = record
+                saveMapping(mapping, folderName: folderName)
+            }
+            return false
+        }
+        let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmed, !trimmed.isEmpty {
+            record.title = trimmed
+            record.titleSource = source
+        } else {
+            record.title = nil
+            record.titleSource = nil
+        }
+        if let labels { record.labels = labels }
+        mapping[id] = record
+        saveMapping(mapping, folderName: folderName)
+        return true
     }
 
     public static func saveImagesToDisk(_ images: [String:UIImage], folderName: String) {
@@ -57,7 +126,9 @@ class ImageManager {
                 let fileName = "\(hash).jpg"
                 let fileURL = folderURL.appendingPathComponent(fileName)
                 try imageData?.write(to: fileURL, options: [.atomic, .completeFileProtection])
-                mapping[item.key] = hash
+                var record = mapping[item.key] ?? MappingRecord(hash: hash)
+                record.hash = hash
+                mapping[item.key] = record
             }
             saveMapping(mapping, folderName: folderName)
         } catch {
@@ -73,7 +144,7 @@ class ImageManager {
         var images = [String:UIImage]()
         let mapping = loadMapping(folderName: folderName)
         // Build reverse lookup: hash -> id
-        let reverseMapping = Dictionary(mapping.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+        let reverseMapping = Dictionary(mapping.map { ($0.value.hash, $0.key) }, uniquingKeysWith: { first, _ in first })
 
         do {
             let contents = try FileManager.default.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: [.contentModificationDateKey], options: [])
@@ -120,6 +191,22 @@ class ImageManager {
         }
 
         return images
+    }
+
+    /// Removes a single image (and its mapping entry, including any title
+    /// metadata) from disk. Returns true if the id was known.
+    @discardableResult
+    public static func removeImageFromDisk(id: String, folderName: String) -> Bool {
+        let fileManager = FileManager.default
+        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let folderURL = documentDirectory.appendingPathComponent(folderName, isDirectory: true)
+
+        var mapping = loadMapping(folderName: folderName)
+        guard let record = mapping.removeValue(forKey: id) else { return false }
+        let fileURL = folderURL.appendingPathComponent("\(record.hash).jpg")
+        try? fileManager.removeItem(at: fileURL)
+        saveMapping(mapping, folderName: folderName)
+        return true
     }
 
     public static func clearImagesOnDisk(folderName: String){

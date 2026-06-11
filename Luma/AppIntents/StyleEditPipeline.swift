@@ -17,6 +17,7 @@ enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
     case invalidImage
     case gpuUnavailable
     case developFailed
+    case matchRankOutOfRange(rank: Int, styleCount: Int)
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -30,18 +31,40 @@ enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
             return "Luma's Metal image pipeline isn't available on this device."
         case .developFailed:
             return "Luma couldn't develop this photo."
+        case .matchRankOutOfRange(let rank, let styleCount):
+            return "Match Rank \(rank) is out of range — you have \(styleCount) style\(styleCount == 1 ? "" : "s"), so the rank must be between 1 and \(styleCount)."
         }
     }
+}
+
+/// One entry in a best-first ranking of the user's styles against an input photo.
+struct StyleMatch {
+    let id: String
+    let image: UIImage
+    /// Similarity score 0–95 (ImageMatcher's histogram + variance metric).
+    let score: Float
 }
 
 /// Abstraction over Luma's style-transfer pipeline.
 protocol StyleEditPipelineProtocol {
     /// All saved style (reference) images keyed by their style id.
     func loadStyles(maxWidth: CGFloat?) -> [String: UIImage]
-    /// Auto-match the best style for the given photo, exactly like the UI does.
-    func bestMatchStyle(for edit: UIImage) throws -> (id: String, image: UIImage)
+    /// Title/label metadata for the saved styles, keyed by style id.
+    func styleMetadata() -> [String: StyleMetadata]
+    /// Scores ALL styles against the given photo, ordered best-first.
+    func rankedMatches(for edit: UIImage) throws -> [StyleMatch]
     /// Color-match + blend at the given intensity (0–100), returning the developed image.
     func develop(edit: UIImage, style: UIImage, intensity: Float) throws -> UIImage
+}
+
+extension StyleEditPipelineProtocol {
+    /// Auto-match the best style for the given photo (rank 1 of the ranking).
+    func bestMatchStyle(for edit: UIImage) throws -> (id: String, image: UIImage) {
+        guard let best = try rankedMatches(for: edit).first else {
+            throw EditPipelineError.developFailed
+        }
+        return (best.id, best.image)
+    }
 }
 
 /// Production implementation backed by the real on-disk refs and Metal filter.
@@ -50,12 +73,16 @@ final class LumaEditPipeline: StyleEditPipelineProtocol {
         ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: maxWidth)
     }
 
-    func bestMatchStyle(for edit: UIImage) throws -> (id: String, image: UIImage) {
+    func styleMetadata() -> [String: StyleMetadata] {
+        ImageManager.styleMetadata(folderName: "refs")
+    }
+
+    func rankedMatches(for edit: UIImage) throws -> [StyleMatch] {
         let styles = loadStyles(maxWidth: 256)
         guard !styles.isEmpty else { throw EditPipelineError.noStyles }
-        let match = ImageMatcher().findBestMatch(editImage: edit.scaleImage(toWidth: 256) ?? edit, styleImages: styles)
-        guard let id = match.0, let image = match.1 else { throw EditPipelineError.developFailed }
-        return (id, image)
+        return ImageMatcher()
+            .findMatches(editImage: edit.scaleImage(toWidth: 256) ?? edit, styleImages: styles)
+            .map { StyleMatch(id: $0.0, image: $0.1, score: $0.2) }
     }
 
     func develop(edit: UIImage, style: UIImage, intensity: Float) throws -> UIImage {

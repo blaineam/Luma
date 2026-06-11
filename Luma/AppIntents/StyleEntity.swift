@@ -5,6 +5,8 @@
 //  App Intents entity representing one of the user's saved Luma styles
 //  (the reference photos stored in the "refs" folder). Indexed in
 //  Spotlight via IndexedEntity so styles are findable system-wide.
+//  Display names come from the style's descriptive title (user rename
+//  beats Vision-generated; falls back to "Style n").
 //
 
 import AppIntents
@@ -20,42 +22,80 @@ struct StyleEntity: AppEntity, IndexedEntity {
 
     /// The style id — the Photos local identifier the ref image was imported from.
     var id: String
-    /// Stable, human-readable name ("Style 1", "Style 2", … in sorted-id order).
+    /// Human-readable name: the user-set or Vision-generated title,
+    /// falling back to "Style 1", "Style 2", … in sorted-id order.
     var name: String
     /// Small JPEG thumbnail for display in Shortcuts / Spotlight.
     var thumbnailData: Data?
+    /// Vision classification labels (Spotlight keywords).
+    var keywords: [String] = []
+    /// Similarity score (0–95) when this entity came from a ranked match.
+    var matchScore: Float?
 
     var displayRepresentation: DisplayRepresentation {
+        let subtitle: LocalizedStringResource
+        if let matchScore {
+            subtitle = "\(Int(matchScore.rounded()))% match"
+        } else {
+            subtitle = "Luma style"
+        }
         if let data = thumbnailData {
             return DisplayRepresentation(
                 title: "\(name)",
-                subtitle: "Luma style",
+                subtitle: subtitle,
                 image: .init(data: data)
             )
         }
-        return DisplayRepresentation(title: "\(name)", subtitle: "Luma style")
+        return DisplayRepresentation(title: "\(name)", subtitle: subtitle)
+    }
+
+    /// Spotlight attributes: index the descriptive title and its labels
+    /// as keywords so "sunset" finds the style system-wide.
+    var attributeSet: CSSearchableItemAttributeSet {
+        let attributes = CSSearchableItemAttributeSet(contentType: .image)
+        attributes.displayName = name
+        attributes.title = name
+        var allKeywords = keywords
+        allKeywords.append(contentsOf: name.components(separatedBy: " · "))
+        attributes.keywords = Array(Set(allKeywords)).sorted()
+        attributes.thumbnailData = thumbnailData
+        return attributes
     }
 
     /// Builds entities for all styles currently saved on disk.
     static func allStyles(pipeline: StyleEditPipelineProtocol = EditPipelineProvider.make()) -> [StyleEntity] {
         let images = pipeline.loadStyles(maxWidth: 128)
+        let metadata = pipeline.styleMetadata()
         return images.keys.sorted().enumerated().map { index, id in
-            StyleEntity(
+            let meta = metadata[id]
+            return StyleEntity(
                 id: id,
-                name: "Style \(index + 1)",
-                thumbnailData: images[id]?.jpegData(compressionQuality: 0.7)
+                name: meta?.title ?? "Style \(index + 1)",
+                thumbnailData: images[id]?.jpegData(compressionQuality: 0.7),
+                keywords: meta?.labels ?? []
             )
         }
     }
 }
 
-struct StyleEntityQuery: EntityQuery, EnumerableEntityQuery {
+struct StyleEntityQuery: EntityQuery, EnumerableEntityQuery, EntityStringQuery {
     func allEntities() async throws -> [StyleEntity] {
         StyleEntity.allStyles()
     }
 
     func entities(for identifiers: [String]) async throws -> [StyleEntity] {
         StyleEntity.allStyles().filter { identifiers.contains($0.id) }
+    }
+
+    /// Case-insensitive partial match on the style's title (and its
+    /// classification labels), so "sunset" finds "Sunset · Beach · Warm tones".
+    func entities(matching string: String) async throws -> [StyleEntity] {
+        let needle = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        return StyleEntity.allStyles().filter { entity in
+            entity.name.localizedCaseInsensitiveContains(needle) ||
+            entity.keywords.contains { $0.localizedCaseInsensitiveContains(needle) }
+        }
     }
 
     func suggestedEntities() async throws -> [StyleEntity] {

@@ -41,9 +41,17 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent {
     )
     var intensity: Double?
 
+    @Parameter(
+        title: "Match Rank",
+        description: "Only used when Style is empty: 1 develops with the best-matching style (the default), 2 with the second-best, and so on.",
+        default: 1
+    )
+    var matchRank: Int
+
     static var parameterSummary: some ParameterSummary {
         Summary("Develop \(\.$photo) with \(\.$style)") {
             \.$intensity
+            \.$matchRank
         }
     }
 
@@ -57,7 +65,9 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent {
         }
         progress.completedUnitCount = 1
 
-        // 2) Resolve the style: explicit pick, or auto-match like the app does.
+        // 2) Resolve the style: explicit pick, or ranked auto-match.
+        //    Match Rank applies ONLY when no explicit style is given:
+        //    1 = best match (classic auto behavior), n = nth-best.
         let styleImage: UIImage
         if let style {
             let styles = pipeline.loadStyles(maxWidth: nil)
@@ -66,7 +76,11 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent {
             }
             styleImage = image
         } else {
-            styleImage = try pipeline.bestMatchStyle(for: edit).image
+            let ranked = try pipeline.rankedMatches(for: edit)
+            guard matchRank >= 1, matchRank <= ranked.count else {
+                throw EditPipelineError.matchRankOutOfRange(rank: matchRank, styleCount: ranked.count)
+            }
+            styleImage = ranked[matchRank - 1].image
         }
         progress.completedUnitCount = 2
 
