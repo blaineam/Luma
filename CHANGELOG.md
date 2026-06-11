@@ -2,6 +2,9 @@
 
 ## 1.5.0 (build 8) — 2026-06-11
 
+### Testing
+- **Style Spotlight donation suite** (`StyleSpotlightDonationTests`, 7 tests): `StyleIndexer` is now injectable behind a `StyleSpotlightIndexing` protocol (mocked `CSSearchableIndex`, Enter Space pattern), asserting delete-then-donate refresh on launch/style add/delete, donation titles + label/title keywords + thumbnails in the `CSSearchableItemAttributeSet`, rename re-donation with the new user title (no stale entries), empty-list purge, and donation despite a failed purge.
+
 ### Added
 - **Descriptive style names (style intelligence)**:
   - Every style now gets a Vision-generated descriptive title like "Sunset · Beach · Warm tones" (on-device scene classification + dominant-color tone analysis). Existing styles are named automatically on first launch (one-shot, idempotent, background QoS).

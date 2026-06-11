@@ -103,15 +103,41 @@ struct StyleEntityQuery: EntityQuery, EnumerableEntityQuery, EntityStringQuery {
     }
 }
 
+/// The slice of CSSearchableIndex that style donation uses, expressed as a
+/// protocol so unit tests can substitute an in-memory mock and never touch
+/// the real on-device Spotlight index (same pattern as Enter Space's
+/// SearchableIndexing).
+protocol StyleSpotlightIndexing {
+    func deleteStyleEntities() async throws
+    func indexStyleEntities(_ entities: [StyleEntity]) async throws
+}
+
+extension CSSearchableIndex: StyleSpotlightIndexing {
+    func deleteStyleEntities() async throws {
+        try await deleteAppEntities(ofType: StyleEntity.self)
+    }
+
+    func indexStyleEntities(_ entities: [StyleEntity]) async throws {
+        try await indexAppEntities(entities)
+    }
+}
+
 /// Donates the current style list to the Spotlight index. Called on launch
-/// and whenever the user updates their styles.
+/// and whenever the user updates their styles (add, rename, delete).
 enum StyleIndexer {
+    /// Testable core: full delete-then-donate refresh of the style list,
+    /// so renames and deletions never leave stale entries behind.
+    static func reindex(into index: any StyleSpotlightIndexing) async {
+        let styles = StyleEntity.allStyles()
+        try? await index.deleteStyleEntities()
+        guard !styles.isEmpty else { return }
+        try? await index.indexStyleEntities(styles)
+    }
+
+    /// Fire-and-forget entry point used by the app.
     static func reindex() {
         Task.detached(priority: .background) {
-            let styles = StyleEntity.allStyles()
-            try? await CSSearchableIndex.default().deleteAppEntities(ofType: StyleEntity.self)
-            guard !styles.isEmpty else { return }
-            try? await CSSearchableIndex.default().indexAppEntities(styles)
+            await reindex(into: CSSearchableIndex.default())
         }
     }
 }
