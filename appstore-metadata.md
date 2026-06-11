@@ -20,6 +20,12 @@ Its as easy as:
 
 3. Apply final adjustments to the style intensity and Save back to your photos library
 
+Luma Editor also works with Shortcuts and Siri:
+
+- Apply any of your styles to a photo straight from the Shortcuts app — or let Luma auto-match the closest style — and chain the result into other actions.
+- List your styles, and read or change settings like Default Intensity, all from Shortcuts.
+- Your styles show up in Spotlight, so "Edit with Luma" is never more than a search away.
+
 Note:
 Luma Editor applies all edits on device, does not rely on any third party libraries, No User Data is collected.
 
@@ -30,7 +36,10 @@ Luma,Photo Editor, our Style,Develop,Edit,Automatic,Magic,Color Match,Visual Sim
 Auto edit your photos in your own style!
 
 ## whats_new
-* Security fixes
+* Shortcuts & Siri support: Apply Style develops any photo in one of your styles (or auto-matches the closest one) right from the Shortcuts app, with adjustable intensity — and returns the styled image for chaining.
+* List Styles and Get/Set Setting actions let you build fully automated editing workflows.
+* "Edit with Luma" App Shortcut works from Spotlight and Siri with no setup.
+* Your styles now appear in Spotlight search.
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/
