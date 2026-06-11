@@ -57,9 +57,12 @@ final class ImageManagerTests: XCTestCase {
         let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
 
         do {
+            // The folder contains the saved JPEGs plus the .id_mapping.json
+            // bookkeeping file, so count only the images.
             let contents = try fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)
-            XCTAssertEqual(contents.count, 1, "Should have one file")
-            XCTAssertTrue(contents[0].lastPathComponent.hasSuffix(".jpg"), "File should be JPEG")
+            let jpegs = contents.filter { $0.pathExtension == "jpg" }
+            XCTAssertEqual(jpegs.count, 1, "Should have one image file")
+            XCTAssertTrue(jpegs[0].lastPathComponent.hasSuffix(".jpg"), "File should be JPEG")
         } catch {
             XCTFail("Failed to list directory contents: \(error)")
         }
@@ -79,8 +82,10 @@ final class ImageManagerTests: XCTestCase {
         let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
 
         do {
+            // Count only the images; the folder also holds .id_mapping.json.
             let contents = try fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)
-            XCTAssertEqual(contents.count, 3, "Should have three files")
+            let jpegs = contents.filter { $0.pathExtension == "jpg" }
+            XCTAssertEqual(jpegs.count, 3, "Should have three image files")
         } catch {
             XCTFail("Failed to list directory contents: \(error)")
         }

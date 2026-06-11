@@ -24,6 +24,15 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
         super.tearDown()
     }
 
+    /// Photos-library calls that require authorization are skipped unless the
+    /// test host already has access — keeps the suite hermetic/deterministic
+    /// (no system permission prompt, no dependency on simulator state).
+    private func skipUnlessPhotosAuthorized() throws {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        try XCTSkipUnless(status == .authorized || status == .limited,
+                          "Requires Photos authorization; test host is \(status.rawValue)")
+    }
+
     // MARK: - Singleton Tests
 
     func testShared_returnsSameInstance() {
@@ -35,7 +44,11 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
 
     // MARK: - Authorization Tests
 
-    func testRequestPhotoLibraryAuthorization_completesWithResult() {
+    func testRequestPhotoLibraryAuthorization_completesWithResult() throws {
+        // When status is notDetermined, requesting authorization shows a system
+        // prompt that never completes in unattended test runs — skip instead.
+        try XCTSkipIf(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined,
+                      "Would trigger an interactive permission prompt")
         let expectation = expectation(description: "Authorization completes")
 
         sut.requestPhotoLibraryAuthorization { authorized in
@@ -102,8 +115,10 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
         XCTAssertTrue(result.isEmpty, "Should filter out empty strings")
     }
 
-    func testCloudId2LocalId_handlesInvalidIds() {
-        let result = sut.cloudId2LocalId(["invalid-cloud-id-1", "invalid-cloud-id-2"])
+    func testCloudId2LocalId_handlesInvalidIds() throws {
+        // PHPhotoLibrary.localIdentifierMappings requires Photos authorization.
+        try skipUnlessPhotosAuthorized()
+        _ = sut.cloudId2LocalId(["invalid-cloud-id-1", "invalid-cloud-id-2"])
 
         // Should not crash - result may be empty or contain converted IDs
         // The implementation may handle invalid IDs in various ways
@@ -168,8 +183,10 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
         XCTAssertNotNil(result)
     }
 
-    func testCloudId2LocalId_handlesMixedValidInvalidIds() {
-        let result = sut.cloudId2LocalId(["cloud-id-1", "", "cloud-id-2"])
+    func testCloudId2LocalId_handlesMixedValidInvalidIds() throws {
+        // PHPhotoLibrary.localIdentifierMappings requires Photos authorization.
+        try skipUnlessPhotosAuthorized()
+        _ = sut.cloudId2LocalId(["cloud-id-1", "", "cloud-id-2"])
 
         // Should process without crashing - verify it doesn't throw
         XCTAssertTrue(true, "Should process mixed IDs without crashing")
