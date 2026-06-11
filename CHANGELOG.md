@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 (build 8) — 2026-06-11
+
+### Added
+- **Descriptive style names (style intelligence)**:
+  - Every style now gets a Vision-generated descriptive title like "Sunset · Beach · Warm tones" (on-device scene classification + dominant-color tone analysis). Existing styles are named automatically on first launch (one-shot, idempotent, background QoS).
+  - Titles persist in ImageManager's id-mapping metadata (v2 schema, with transparent migration of the legacy v1 id→hash file) along with their source (`user`/`generated`) and classification labels.
+  - **Rename anywhere**: long-press a style in the picker, or use the new My Styles screen. User names always beat generated ones; clearing a name brings the automatic title back.
+  - Titles drive the Shortcuts entities (with partial, case-insensitive name/keyword search), Spotlight donations (labels become keywords), and the in-app picker labels.
+- **My Styles management screen** — the Styles button in the header now stays put: before you have styles it picks them; afterwards it opens My Styles, listing every style with its thumbnail and name, with rename, delete, and Update Styles actions.
+- **Smart match ranking**:
+  - **List Style Matches** Shortcut — ranks all your styles against a photo, best first, each with its similarity score (and an optional limit), ready to chain into Apply Style.
+  - **Apply Style → Match Rank** — when no style is given, choose which ranked match to develop with (1 = best, validated against your style count with a clear error).
+  - The style picker gains a "Sort by match" toggle and shows style names under each thumbnail.
+
 ## 1.5.0 (build 7) — 2026-06-11
 
 ### Added

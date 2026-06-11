@@ -4,17 +4,24 @@ Auto edit your photos in your own style.
 
 Luma learns the look of photos you've already developed ("styles" — reference photos you pick from your library) and develops new photos to match, using a Metal/MPS color-match pipeline with an adjustable intensity. Edits save back to your Photos Library (in place or to the Luma Edits album).
 
+## Style intelligence (1.5.0 build 8+)
+
+- **Descriptive style names** — every style gets a Vision-generated title like "Sunset · Beach · Warm tones" (on-device `VNClassifyImageRequest` labels + dominant-color tone buckets, `Luma/Logic/CPU/StyleTitleGenerator.swift`). Existing styles are named once on first launch (idempotent migration). User renames always beat generated titles.
+- **My Styles screen** — the header Styles button opens a management screen (`Luma/UI/StylesManagerView.swift`) listing every style with its thumbnail and name, with rename, delete, and Update Styles actions.
+- **Match ranking** — `ImageMatcher.findMatches` exposes the similarity scoring as a stable best-first ranking that powers auto-match, the picker's "Sort by match" toggle, and the Shortcuts below.
+
 ## Shortcuts / App Intents (1.5.0+)
 
 Luma exposes its edit pipeline to the Shortcuts app and Siri:
 
 | Intent | What it does |
 | --- | --- |
-| **Apply Style** | Develops a photo (library photo or image file) in a chosen Luma style at 0–100 intensity; leave the style empty to auto-match. Returns the styled image file for chaining. |
-| **List Styles** | Returns all saved Luma styles (with thumbnails). |
+| **Apply Style** | Develops a photo (library photo or image file) in a chosen Luma style at 0–100 intensity; leave the style empty to auto-match — and use **Match Rank** to develop with the nth-best match instead of the best. Returns the styled image file for chaining. |
+| **List Styles** | Returns all saved Luma styles (with thumbnails and descriptive names). |
+| **List Style Matches** | Ranks all saved styles against a photo, best first, each with its similarity score (optional limit). |
 | **Get Setting / Set Setting** | Read/change Default Intensity and Update Original Photos. |
 
-The "Edit with Luma" App Shortcut is available from Spotlight/Siri with no setup, and your styles are indexed in Spotlight.
+The "Edit with Luma" App Shortcut is available from Spotlight/Siri with no setup, and your styles are indexed in Spotlight by their descriptive names and scene keywords (searching styles by name works in Shortcuts too).
 
 ## Development
 
