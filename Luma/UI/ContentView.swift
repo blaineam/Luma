@@ -24,6 +24,10 @@ struct ContentView: View {
     @State private var selectedAssets: [PHAsset] = []
     @ObservedObject var resultsModel = PhotoStyleModel()
     @ObservedObject var previousEditsModel = PhotoStyleModel.previousEdits()
+    // Siri fallback: Apply Style invoked by voice with no Photos access (or
+    // an empty library) opens the app and asks for the edits picker, with
+    // the chosen style (if any) carried along.
+    @ObservedObject private var editPickerRouter = EditPickerRouter.shared
     @State private var isRefsLoading = false
     @State private var isEditsLoading = false
     @State private var isRefPickerPresented = false
@@ -198,6 +202,12 @@ struct ContentView: View {
             if ScreenshotMode.isActive, ScreenshotMode.scene == "editor", resultsModel.results.isEmpty {
                 resultsModel.results = PhotoStyleModel.placeholder().results
             }
+            // Cold launch from the intent fallback: the request may be set
+            // before onChange is observing.
+            handleEditPickerRequestIfNeeded()
+        }
+        .onChange(of: editPickerRouter.editPickerRequested) { _, _ in
+            handleEditPickerRequestIfNeeded()
         }
         .alert(isPresented: $showAlert) {
             Alert(title: Text(
@@ -310,7 +320,14 @@ struct ContentView: View {
                 let images = assets.map { asset in
                     return (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset))
                 }
-                
+                // Siri fallback: develop this batch with the style the intent
+                // carried (instead of auto-match). PHPicker delegates run on
+                // the main thread, so consuming here is safe.
+                let pendingStyleID = editPickerRouter.consumePendingStyle()
+                let pendingRef = pendingStyleID.flatMap {
+                    ImageManager.loadImagesFromDisk(folderName: "refs", ids: [$0]).first?.value
+                }
+
                 DispatchQueue.global(qos: .utility).async {
                     if resultsModel.results.count == 0 {
                         ImageManager.clearImagesOnDisk(folderName: "edits")
@@ -320,7 +337,11 @@ struct ContentView: View {
                     for (idendifier, image) in images {
                         isEditsLoading = false
                         if let image = image {
-                            let result = PhotoStyle(assetId: idendifier, edit: image.scaleImage(toWidth: 256), intensity: Float(defaultIntensity))
+                            var result = PhotoStyle(assetId: idendifier, edit: image.scaleImage(toWidth: 256), intensity: Float(defaultIntensity))
+                            if let pendingStyleID, let pendingRef {
+                                result.refId = pendingStyleID
+                                result.ref = pendingRef.scaleImage(toWidth: 256)
+                            }
                             DispatchQueue.main.async {
                                 resultsModel.append(result)
                             }
@@ -349,6 +370,24 @@ struct ContentView: View {
         }
     }
     
+    /// Presents the edits picker when an App Intent asked for it (Siri
+    /// fallback). Runs the normal authorization flow first — the app is in
+    /// the foreground here, so the permission prompt CAN show (unlike in the
+    /// background intent, which is exactly why it fell back to opening us).
+    func handleEditPickerRequestIfNeeded() {
+        guard editPickerRouter.editPickerRequested else { return }
+        editPickerRouter.editPickerRequested = false
+        PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
+            if authorized {
+                isEditsPickerPresented = true
+            } else {
+                _ = editPickerRouter.consumePendingStyle()
+                alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                showAlert = true
+            }
+        }
+    }
+
     /// Persists a user rename (or, for an empty name, clears the override so
     /// a fresh Vision title is generated) and keeps Spotlight in sync.
     func renameStyle(id: String, newName: String) {

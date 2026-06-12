@@ -55,11 +55,44 @@ final class MockEditPipeline: StyleEditPipelineProtocol {
     }
 }
 
+// MARK: - Mock latest-photo provider (Siri no-photo invocations)
+
+final class MockLatestPhotoProvider: LatestPhotoProviding {
+    var result: Result<LatestPhoto, LatestPhotoError> = .failure(.noAccess)
+    private(set) var fetchCallCount = 0
+
+    func fetchLatestPhoto() async throws -> LatestPhoto {
+        fetchCallCount += 1
+        return try result.get()
+    }
+}
+
+// MARK: - Mock confirmer (records the Siri confirmation instead of presenting)
+
+final class MockIntentConfirmer: IntentConfirming {
+    /// Simulates the user declining the confirmation.
+    var declines = false
+    private(set) var confirmCallCount = 0
+    private(set) var lastMessage: String?
+    private(set) var lastThumbnailData: Data?
+
+    struct Declined: Error {}
+
+    func confirmLatestPhoto(for intent: ApplyStyleIntent, message: String, thumbnailData: Data?) async throws {
+        confirmCallCount += 1
+        lastMessage = message
+        lastThumbnailData = thumbnailData
+        if declines { throw Declined() }
+    }
+}
+
 // MARK: - Tests
 
 final class AppIntentsTests: XCTestCase {
 
     private var mock: MockEditPipeline!
+    private var mockPhotoProvider: MockLatestPhotoProvider!
+    private var mockConfirmer: MockIntentConfirmer!
     private var testDefaults: UserDefaults!
     private let suiteName = "LumaAppIntentsTests"
 
@@ -67,6 +100,10 @@ final class AppIntentsTests: XCTestCase {
         super.setUp()
         mock = MockEditPipeline()
         EditPipelineProvider.make = { [unowned self] in self.mock }
+        mockPhotoProvider = MockLatestPhotoProvider()
+        LatestPhotoProviderFactory.make = { [unowned self] in self.mockPhotoProvider }
+        mockConfirmer = MockIntentConfirmer()
+        IntentConfirmerFactory.make = { [unowned self] in self.mockConfirmer }
         testDefaults = UserDefaults(suiteName: suiteName)
         testDefaults.removePersistentDomain(forName: suiteName)
         LumaSettings.defaults = testDefaults
@@ -74,6 +111,8 @@ final class AppIntentsTests: XCTestCase {
 
     override func tearDown() {
         EditPipelineProvider.make = { LumaEditPipeline() }
+        LatestPhotoProviderFactory.make = { PhotoKitLatestPhotoProvider() }
+        IntentConfirmerFactory.make = { SiriIntentConfirmer() }
         LumaSettings.defaults = .standard
         testDefaults.removePersistentDomain(forName: suiteName)
         super.tearDown()
@@ -82,6 +121,16 @@ final class AppIntentsTests: XCTestCase {
     private func makePhotoFile(color: UIColor = .red) -> IntentFile {
         let image = TestImageFactory.createSolidColorImage(color: color, size: CGSize(width: 32, height: 32))
         return IntentFile(data: image.jpegData(compressionQuality: 0.9)!, filename: "input.jpg", type: .jpeg)
+    }
+
+    private func makeLatestPhoto(color: UIColor = .orange, filename: String = "IMG_0042.jpg", thumbnail: Bool = true) -> LatestPhoto {
+        let image = TestImageFactory.createSolidColorImage(color: color, size: CGSize(width: 32, height: 32))
+        let data = image.jpegData(compressionQuality: 0.9)!
+        return LatestPhoto(
+            data: data,
+            filename: filename,
+            thumbnailData: thumbnail ? data : nil
+        )
     }
 
     // MARK: ApplyStyleIntent
@@ -200,6 +249,159 @@ final class AppIntentsTests: XCTestCase {
         } catch {
             XCTFail("Wrong error type: \(error)")
         }
+    }
+
+    // MARK: ApplyStyleIntent — Siri no-photo invocation (latest photo + fallback ladder)
+
+    func testApplyStyle_noPhoto_developsLatestPhotoAfterConfirmation() async throws {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        let latest = makeLatestPhoto()
+        mockPhotoProvider.result = .success(latest)
+
+        let intent = ApplyStyleIntent()
+        intent.photo = nil
+        intent.style = StyleEntity(id: "style-a", name: "Sunset Look", thumbnailData: nil)
+
+        let result = try await intent.perform()
+
+        XCTAssertEqual(mockPhotoProvider.fetchCallCount, 1)
+        XCTAssertEqual(mockConfirmer.confirmCallCount, 1, "Latest-photo path must confirm before developing")
+        XCTAssertEqual(mockConfirmer.lastMessage, "Edit your latest photo with Sunset Look?")
+        XCTAssertEqual(mockConfirmer.lastThumbnailData, latest.thumbnailData, "Thumbnail should flow into the confirmation snippet")
+        XCTAssertEqual(mock.developCallCount, 1)
+        let file = try XCTUnwrap(result.value)
+        XCTAssertEqual(file.filename, "IMG_0042 (Luma).jpg", "Output name should derive from the latest photo's filename")
+    }
+
+    func testApplyStyle_noPhotoNoStyle_confirmationNamesBestMatch_andAutoMatches() async throws {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        mockPhotoProvider.result = .success(makeLatestPhoto())
+
+        let intent = ApplyStyleIntent()
+        intent.photo = nil
+        intent.style = nil
+        intent.matchRank = 1
+
+        _ = try await intent.perform()
+
+        XCTAssertEqual(mockConfirmer.lastMessage, "Edit your latest photo with the best-matching style?")
+        XCTAssertEqual(mock.rankedMatchesCallCount, 1, "No style + latest photo should still auto-match")
+        XCTAssertEqual(mock.developCallCount, 1)
+    }
+
+    func testApplyStyle_noPhoto_confirmationDeclined_doesNotDevelop() async {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        mockPhotoProvider.result = .success(makeLatestPhoto())
+        mockConfirmer.declines = true
+
+        let intent = ApplyStyleIntent()
+        intent.photo = nil
+        intent.style = nil
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Declining the confirmation must cancel the intent")
+        } catch {
+            XCTAssertTrue(error is MockIntentConfirmer.Declined, "Decline error should propagate, got \(error)")
+        }
+        XCTAssertEqual(mock.developCallCount, 0, "Nothing may be developed after a decline")
+    }
+
+    func testApplyStyle_explicitPhoto_neverTouchesProviderOrConfirmation() async throws {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+
+        let intent = ApplyStyleIntent()
+        intent.photo = makePhotoFile()
+        intent.style = StyleEntity(id: "style-a", name: "Style 1", thumbnailData: nil)
+
+        _ = try await intent.perform()
+
+        XCTAssertEqual(mockPhotoProvider.fetchCallCount, 0, "Shortcuts invocations with a photo must be unchanged")
+        XCTAssertEqual(mockConfirmer.confirmCallCount, 0, "No confirmation when the photo is explicit")
+        XCTAssertEqual(mock.developCallCount, 1)
+    }
+
+    func testApplyStyle_noPhoto_noAccess_fallsBackToOpenAppWithoutDeveloping() async {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mockPhotoProvider.result = .failure(.noAccess)
+
+        let intent = ApplyStyleIntent()
+        intent.photo = nil
+        intent.style = nil
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("No Photos access must trigger the continue-in-app fallback (thrown error)")
+        } catch {
+            // Expected: the foreground-continuation error. The continuation
+            // closure only runs when the system actually opens the app.
+        }
+        XCTAssertEqual(mockConfirmer.confirmCallCount, 0, "No confirmation without a latest photo")
+        XCTAssertEqual(mock.developCallCount, 0)
+    }
+
+    func testResolvePhotoSource_explicitPhotoWins_withoutTouchingProvider() async throws {
+        let provided = makePhotoFile()
+
+        let source = await ApplyStyleIntent.resolvePhotoSource(provided: provided, provider: mockPhotoProvider)
+
+        guard case .provided(let file) = source else { return XCTFail("Expected .provided, got \(source)") }
+        XCTAssertEqual(file.filename, provided.filename)
+        XCTAssertEqual(mockPhotoProvider.fetchCallCount, 0, "Provider must not be consulted when a photo is supplied")
+    }
+
+    func testResolvePhotoSource_noPhoto_usesLatestFromProvider() async throws {
+        mockPhotoProvider.result = .success(makeLatestPhoto(filename: "IMG_0099.HEIC"))
+
+        let source = await ApplyStyleIntent.resolvePhotoSource(provided: nil, provider: mockPhotoProvider)
+
+        guard case .latest(let latest) = source else { return XCTFail("Expected .latest, got \(source)") }
+        XCTAssertEqual(latest.filename, "IMG_0099.HEIC")
+        XCTAssertGreaterThan(latest.data.count, 0)
+    }
+
+    func testResolvePhotoSource_fallbackLadder_everyProviderFailureOpensApp() async {
+        for failure in [LatestPhotoError.noAccess, .noPhotos, .loadFailed] {
+            mockPhotoProvider.result = .failure(failure)
+
+            let source = await ApplyStyleIntent.resolvePhotoSource(provided: nil, provider: mockPhotoProvider)
+
+            guard case .openApp = source else {
+                return XCTFail("\(failure) must fall back to opening the app, got \(source)")
+            }
+        }
+        XCTAssertEqual(mockPhotoProvider.fetchCallCount, 3)
+    }
+
+    func testLatestPhotoConfirmationMessage_describesStyleChoice() {
+        XCTAssertEqual(
+            ApplyStyleIntent.latestPhotoConfirmationMessage(styleName: "Forest · Cool blues"),
+            "Edit your latest photo with Forest · Cool blues?"
+        )
+        XCTAssertEqual(
+            ApplyStyleIntent.latestPhotoConfirmationMessage(styleName: nil),
+            "Edit your latest photo with the best-matching style?"
+        )
+    }
+
+    func testEditPickerRouter_carriesAndConsumesPendingStyle() {
+        let router = EditPickerRouter()
+
+        router.requestEditPicker(styleID: "style-a")
+        XCTAssertTrue(router.editPickerRequested)
+        XCTAssertEqual(router.pendingStyleID, "style-a")
+
+        XCTAssertEqual(router.consumePendingStyle(), "style-a")
+        XCTAssertNil(router.pendingStyleID, "Pending style must be one-shot")
+        XCTAssertNil(router.consumePendingStyle())
+
+        router.requestEditPicker(styleID: nil)
+        XCTAssertTrue(router.editPickerRequested)
+        XCTAssertNil(router.consumePendingStyle(), "Auto-match request carries no style")
     }
 
     // MARK: ListStyleMatchesIntent

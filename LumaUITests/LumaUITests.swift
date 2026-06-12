@@ -157,7 +157,12 @@ final class LumaUITests: XCTestCase {
         // Bring it back
         app.activate()
 
-        // Should still be running
-        XCTAssertEqual(app.state, .runningForeground)
+        // Should return to the foreground. activate() returns before the
+        // transition completes, so wait for the state instead of asserting
+        // it immediately (the immediate read raced and flaked).
+        XCTAssertTrue(
+            app.wait(for: .runningForeground, timeout: 10),
+            "App should return to the foreground after activation (state: \(app.state.rawValue))"
+        )
     }
 }

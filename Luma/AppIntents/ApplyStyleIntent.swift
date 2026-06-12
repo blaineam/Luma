@@ -9,28 +9,35 @@
 //  In Shortcuts, photo-library photos are handed to the Photo parameter
 //  as image files automatically, so both files and library photos work.
 //
+//  Siri voice / bare Spotlight invocations arrive WITHOUT a photo, and Siri
+//  cannot present a file/photo picker for IntentFile parameters (a
+//  request-value dialog just loops). So when Photo is empty the intent
+//  defaults to the user's most-recent photo behind a confirmation, and when
+//  that isn't possible (no Photos access, empty library) it continues in
+//  the app with the chosen style carried into the edits picker.
+//
 
 import AppIntents
+import SwiftUI
 import UIKit
 
-struct ApplyStyleIntent: AppIntent, ProgressReportingIntent {
+struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Apply Style"
     static let description = IntentDescription(
-        "Develops a photo in one of your Luma styles and returns the edited image. Leave Style empty to auto-match the closest style, just like in the app.",
+        "Develops a photo in one of your Luma styles and returns the edited image. Leave Photo empty to develop your most recent photo, and leave Style empty to auto-match the closest style, just like in the app.",
         categoryName: "Editing",
         resultValueName: "Styled Photo"
     )
 
-    // supportedContentTypes [.image] (which covers JPEG/PNG/HEIC/…) plus a
-    // request-value dialog so a bare Siri/Spotlight invocation ("Edit with
-    // Luma") prompts with the system photo picker instead of dead-ending.
+    // supportedContentTypes [.image] covers JPEG/PNG/HEIC/…. Deliberately NO
+    // requestValueDialog: Siri can't present a photo picker for IntentFile
+    // parameters, so prompting from a voice invocation loops forever.
     @Parameter(
         title: "Photo",
-        description: "The photo to develop — a photo from your library or an image file.",
-        supportedContentTypes: [.image],
-        requestValueDialog: "Which photo do you want to develop?"
+        description: "The photo to develop — a photo from your library or an image file. Leave empty to use your most recent photo.",
+        supportedContentTypes: [.image]
     )
-    var photo: IntentFile
+    var photo: IntentFile?
 
     @Parameter(
         title: "Style",
@@ -61,15 +68,38 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         let pipeline = EditPipelineProvider.make()
-        progress.totalUnitCount = 3
+        progress.totalUnitCount = 4
 
-        // 1) Decode the input photo.
-        guard let edit = UIImage(data: photo.data) else {
-            throw EditPipelineError.invalidImage
+        // 1) Resolve the input photo: explicit parameter, else the user's
+        //    latest photo behind a confirmation, else continue in the app.
+        let inputFile: IntentFile
+        switch await Self.resolvePhotoSource(provided: photo, provider: LatestPhotoProviderFactory.make()) {
+        case .provided(let file):
+            inputFile = file
+        case .latest(let latest):
+            try await IntentConfirmerFactory.make().confirmLatestPhoto(
+                for: self,
+                message: Self.latestPhotoConfirmationMessage(styleName: style?.name),
+                thumbnailData: latest.thumbnailData
+            )
+            inputFile = IntentFile(data: latest.data, filename: latest.filename)
+        case .openApp:
+            let styleID = style?.id
+            throw needsToContinueInForegroundError(
+                IntentDialog("Luma can't reach your photos from here. Pick a photo in the app to develop it\(style.map { " with \($0.name)" } ?? "").")
+            ) {
+                EditPickerRouter.shared.requestEditPicker(styleID: styleID)
+            }
         }
         progress.completedUnitCount = 1
 
-        // 2) Resolve the style: explicit pick, or ranked auto-match.
+        // 2) Decode the input photo.
+        guard let edit = UIImage(data: inputFile.data) else {
+            throw EditPipelineError.invalidImage
+        }
+        progress.completedUnitCount = 2
+
+        // 3) Resolve the style: explicit pick, or ranked auto-match.
         //    Match Rank applies ONLY when no explicit style is given:
         //    1 = best match (classic auto behavior), n = nth-best.
         let styleImage: UIImage
@@ -86,18 +116,96 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent {
             }
             styleImage = ranked[matchRank - 1].image
         }
-        progress.completedUnitCount = 2
+        progress.completedUnitCount = 3
 
-        // 3) Develop through the existing Metal pipeline.
+        // 4) Develop through the existing Metal pipeline.
         let resolvedIntensity = Float(intensity ?? LumaSettings.defaultIntensity)
         let developed = try pipeline.develop(edit: edit, style: styleImage, intensity: resolvedIntensity)
-        progress.completedUnitCount = 3
+        progress.completedUnitCount = 4
 
         guard let jpeg = developed.jpegData(compressionQuality: 0.95) else {
             throw EditPipelineError.developFailed
         }
-        let baseName = (photo.filename as NSString).deletingPathExtension
+        let baseName = (inputFile.filename as NSString).deletingPathExtension
         let file = IntentFile(data: jpeg, filename: "\(baseName.isEmpty ? "Photo" : baseName) (Luma).jpg", type: .jpeg)
         return .result(value: file)
+    }
+
+    // MARK: - Photo source resolution (the Siri fallback ladder)
+
+    /// Where the input photo comes from, decided by `resolvePhotoSource`.
+    enum ResolvedPhotoSource {
+        /// Photo parameter was supplied (Shortcuts) — use it unchanged.
+        case provided(IntentFile)
+        /// No parameter: the user's latest photo, pending confirmation.
+        case latest(LatestPhoto)
+        /// No parameter and no latest photo available (no Photos access,
+        /// empty library, or load failure) — continue in the app.
+        case openApp
+    }
+
+    /// Pure decision ladder, separated from `perform()` so tests can drive
+    /// it directly with a mocked provider.
+    static func resolvePhotoSource(
+        provided: IntentFile?,
+        provider: LatestPhotoProviding
+    ) async -> ResolvedPhotoSource {
+        if let provided { return .provided(provided) }
+        do {
+            return .latest(try await provider.fetchLatestPhoto())
+        } catch {
+            return .openApp
+        }
+    }
+
+    /// "Edit your latest photo with <style>?" — names the explicit style, or
+    /// the auto-match behavior when none was chosen.
+    static func latestPhotoConfirmationMessage(styleName: String?) -> String {
+        if let styleName {
+            return "Edit your latest photo with \(styleName)?"
+        }
+        return "Edit your latest photo with the best-matching style?"
+    }
+}
+
+// MARK: - Confirmation seam
+
+/// Test seam around Siri's confirmation UI: production asks via
+/// `requestConfirmation`, tests substitute a recorder (the real call needs a
+/// live Siri/Shortcuts presentation context).
+protocol IntentConfirming {
+    func confirmLatestPhoto(for intent: ApplyStyleIntent, message: String, thumbnailData: Data?) async throws
+}
+
+/// Production confirmer: system confirmation with the latest-photo thumbnail
+/// as the snippet when one is available. Throws when the user declines,
+/// which cancels the intent — exactly what we want.
+struct SiriIntentConfirmer: IntentConfirming {
+    func confirmLatestPhoto(for intent: ApplyStyleIntent, message: String, thumbnailData: Data?) async throws {
+        try await intent.requestConfirmation(actionName: .continue, dialog: IntentDialog("\(message)")) {
+            LatestPhotoSnippetView(thumbnailData: thumbnailData)
+        }
+    }
+}
+
+/// Factory the intent resolves its confirmer from; tests swap in a mock.
+enum IntentConfirmerFactory {
+    static var make: () -> IntentConfirming = { SiriIntentConfirmer() }
+}
+
+/// Thumbnail snippet shown under the "Edit your latest photo…?" confirmation.
+/// Renders nothing when no thumbnail could be made (dialog still shows).
+struct LatestPhotoSnippetView: View {
+    let thumbnailData: Data?
+
+    var body: some View {
+        if let thumbnailData, let image = UIImage(data: thumbnailData) {
+            Image(uiImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(maxHeight: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(8)
+        }
     }
 }
