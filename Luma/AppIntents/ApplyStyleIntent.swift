@@ -21,10 +21,14 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent {
         resultValueName: "Styled Photo"
     )
 
+    // supportedContentTypes [.image] (which covers JPEG/PNG/HEIC/…) plus a
+    // request-value dialog so a bare Siri/Spotlight invocation ("Edit with
+    // Luma") prompts with the system photo picker instead of dead-ending.
     @Parameter(
         title: "Photo",
         description: "The photo to develop — a photo from your library or an image file.",
-        supportedContentTypes: [.image, .jpeg, .png, .heic, .heif, .tiff]
+        supportedContentTypes: [.image],
+        requestValueDialog: "Which photo do you want to develop?"
     )
     var photo: IntentFile
 

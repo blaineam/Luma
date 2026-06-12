@@ -19,10 +19,14 @@ struct ListStyleMatchesIntent: AppIntent {
         resultValueName: "Matched Styles"
     )
 
+    // Same Siri-friendly photo parameter as Apply Style: [.image] covers all
+    // image types and the dialog drives the system photo picker when the
+    // intent is invoked without a photo.
     @Parameter(
         title: "Photo",
         description: "The photo to rank your styles against — a photo from your library or an image file.",
-        supportedContentTypes: [.image, .jpeg, .png, .heic, .heif, .tiff]
+        supportedContentTypes: [.image],
+        requestValueDialog: "Which photo should I rank your styles against?"
     )
     var photo: IntentFile
 
