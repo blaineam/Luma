@@ -66,9 +66,9 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
         }
     }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetView {
         let pipeline = EditPipelineProvider.make()
-        progress.totalUnitCount = 4
+        progress.totalUnitCount = 5
 
         // 1) Resolve the input photo: explicit parameter, else the user's
         //    latest photo behind a confirmation, else continue in the app.
@@ -132,8 +132,39 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
             throw EditPipelineError.developFailed
         }
         let baseName = (inputFile.filename as NSString).deletingPathExtension
-        let file = IntentFile(data: jpeg, filename: "\(baseName.isEmpty ? "Photo" : baseName) (Luma).jpg", type: .jpeg)
-        return .result(value: file)
+        let filename = "\(baseName.isEmpty ? "Photo" : baseName) (Luma).jpg"
+        let file = IntentFile(data: jpeg, filename: filename, type: .jpeg)
+
+        // 5) Persist + show the result. A bare Siri voice invocation has no
+        //    next action to consume a returned value, so Siri silently
+        //    discards a value-only result (QA build 11: "doesn't save or show
+        //    anything"). Saving to the library + returning a dialog and
+        //    snippet makes the outcome observable in every invocation
+        //    context; save failures throw — never a silent success.
+        try await EditedPhotoSaverFactory.make().save(jpegData: jpeg, filename: filename)
+        progress.completedUnitCount = 5
+
+        return .result(
+            value: file,
+            dialog: IntentDialog("\(Self.savedDialogMessage(styleName: style?.name))"),
+            view: LatestPhotoSnippetView(thumbnailData: Self.snippetThumbnailData(from: developed))
+        )
+    }
+
+    /// "Developed with <style> and saved to your Photos." — names the explicit
+    /// style, or the auto-match behavior when none was chosen.
+    static func savedDialogMessage(styleName: String?) -> String {
+        if let styleName {
+            return "Developed with \(styleName) and saved to your Photos."
+        }
+        return "Developed with the best-matching style and saved to your Photos."
+    }
+
+    /// Small JPEG of the developed image for the result snippet (nil when it
+    /// can't be made — the dialog still shows).
+    static func snippetThumbnailData(from image: UIImage, maxWidth: CGFloat = 512) -> Data? {
+        let thumb = image.size.width > maxWidth ? (image.scaleImage(toWidth: maxWidth) ?? image) : image
+        return thumb.jpegData(compressionQuality: 0.8)
     }
 
     // MARK: - Photo source resolution (the Siri fallback ladder)

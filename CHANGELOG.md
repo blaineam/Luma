@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0 (build 12) — 2026-06-12
+
+### Fixed
+- **Siri "Edit with Luma" silent no-op (QA: luma.intents.siri-phrase, round 2)** — build 11 fixed the crash, but the flow then "completed" with nothing to show for it: no saved photo, nothing on screen. Root cause: `ApplyStyleIntent.perform()` ended with `return .result(value: file)` — a **value-only** result. In the Shortcuts app that `IntentFile` feeds the next action, but a bare Siri voice invocation has no next action, so Siri **silently discards** the returned file: the edit really ran and was then thrown away. Fix, two halves:
+  - **The edit is saved to your Photos library** (new `EditedPhotoSaver`, `Luma/AppIntents/EditedPhotoSaver.swift`): add-only authorization is checked (and requested when undetermined) before a `PHAssetCreationRequest` data save; with full library access the photo is also placed in the "Luma Edits" album like in-app saves. Authorization or save failures **throw** user-visible intent errors (`saveAccessDenied` points at Settings > Privacy & Security > Photos) — never a silent success.
+  - **The result is shown**: the intent now returns a spoken/displayed dialog ("Developed with *<style>* and saved to your Photos.") plus a snippet of the developed image, alongside the same `IntentFile` so Shortcuts chaining is unchanged.
+- Verified the rest of the silent-failure surface: the build-11 NSException traps (`PhotoLibraryManager` cloud-identifier mappings) aren't on the intent path, the memory-bounded decode still throws `invalidImage` on nil, and `develop()` throws on Metal/filter failure — no path returns success without output.
+
+### Testing
+- 11 new tests (271 unit/integration total + 24 UI, all green):
+  - Intent saves the developed photo (and the latest-photo Siri path saves too), saved bytes decode and differ from the input, returned file == saved photo.
+  - Save-denied and save-failed both **throw** instead of silently succeeding (regression guard for this exact bug), denied message names Settings.
+  - `ensureAddOnlyAuthorization` ladder: authorized/limited pass without prompting, denied/restricted throw, notDetermined prompts and honors the answer.
+  - Result-dialog wording (explicit style vs auto-match) and snippet thumbnail downsampling cap.
+  - **Real-pipeline integration** (`StyleEditPipelineIntegrationTests`): `LumaEditPipeline.develop` (actual Metal `ColorMatchFilter`) on fixture gradients produces a non-nil output that measurably differs from the input at intensity 100, and stays close to it at intensity 0 — guarding against the style transfer silently no-oping in the intent context.
+
 ## 1.5.0 (build 11) — 2026-06-12
 
 ### Fixed

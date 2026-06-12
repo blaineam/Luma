@@ -9,6 +9,7 @@
 
 import XCTest
 import AppIntents
+import Photos
 @testable import Luma
 
 // MARK: - Mock pipeline
@@ -88,6 +89,24 @@ final class MockIntentConfirmer: IntentConfirming {
     }
 }
 
+// MARK: - Mock edited-photo saver (the Photos-library save behind the intent)
+
+final class MockEditedPhotoSaver: EditedPhotoSaving {
+    /// When set, save throws this instead of succeeding.
+    var error: Error?
+    private(set) var saveCallCount = 0
+    private(set) var lastJPEGData: Data?
+    private(set) var lastFilename: String?
+
+    func save(jpegData: Data, filename: String) async throws -> String? {
+        saveCallCount += 1
+        lastJPEGData = jpegData
+        lastFilename = filename
+        if let error { throw error }
+        return "mock-asset-id"
+    }
+}
+
 // MARK: - Tests
 
 final class AppIntentsTests: XCTestCase {
@@ -95,6 +114,7 @@ final class AppIntentsTests: XCTestCase {
     private var mock: MockEditPipeline!
     private var mockPhotoProvider: MockLatestPhotoProvider!
     private var mockConfirmer: MockIntentConfirmer!
+    private var mockSaver: MockEditedPhotoSaver!
     private var testDefaults: UserDefaults!
     private let suiteName = "LumaAppIntentsTests"
 
@@ -106,6 +126,8 @@ final class AppIntentsTests: XCTestCase {
         LatestPhotoProviderFactory.make = { [unowned self] in self.mockPhotoProvider }
         mockConfirmer = MockIntentConfirmer()
         IntentConfirmerFactory.make = { [unowned self] in self.mockConfirmer }
+        mockSaver = MockEditedPhotoSaver()
+        EditedPhotoSaverFactory.make = { [unowned self] in self.mockSaver }
         testDefaults = UserDefaults(suiteName: suiteName)
         testDefaults.removePersistentDomain(forName: suiteName)
         LumaSettings.defaults = testDefaults
@@ -115,6 +137,7 @@ final class AppIntentsTests: XCTestCase {
         EditPipelineProvider.make = { LumaEditPipeline() }
         LatestPhotoProviderFactory.make = { PhotoKitLatestPhotoProvider() }
         IntentConfirmerFactory.make = { SiriIntentConfirmer() }
+        EditedPhotoSaverFactory.make = { PhotoKitEditedPhotoSaver() }
         LumaSettings.defaults = .standard
         testDefaults.removePersistentDomain(forName: suiteName)
         super.tearDown()
@@ -172,6 +195,147 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertEqual(mock.rankedMatchesCallCount, 1, "Empty style should auto-match via the ranking")
         XCTAssertEqual(mock.developCallCount, 1)
         XCTAssertEqual(mock.lastIntensity, 25)
+    }
+
+    // MARK: ApplyStyleIntent — saved + shown result (QA: Siri silent no-op)
+
+    func testApplyStyle_savesDevelopedPhotoToLibrary() async throws {
+        // Regression for the build-11 silent no-op: a bare Siri invocation
+        // discards a value-only result, so the intent MUST persist the
+        // developed photo itself.
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+
+        let intent = ApplyStyleIntent()
+        let input = makePhotoFile(color: .red)
+        intent.photo = input
+        intent.style = StyleEntity(id: "style-a", name: "Style 1", thumbnailData: nil)
+
+        let result = try await intent.perform()
+
+        XCTAssertEqual(mockSaver.saveCallCount, 1, "The developed photo must be saved to the photo library")
+        XCTAssertEqual(mockSaver.lastFilename, "input (Luma).jpg")
+        let savedData = try XCTUnwrap(mockSaver.lastJPEGData)
+        let savedImage = try XCTUnwrap(UIImage(data: savedData), "Saved bytes must decode to an image")
+        XCTAssertGreaterThan(savedImage.size.width, 0)
+        XCTAssertNotEqual(savedData, input.data, "Saved image must be the developed output, not the input")
+        XCTAssertEqual(try XCTUnwrap(result.value).data, savedData, "Returned file and saved photo must match")
+    }
+
+    func testApplyStyle_latestPhotoPath_alsoSaves() async throws {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        mockPhotoProvider.result = .success(makeLatestPhoto())
+
+        let intent = ApplyStyleIntent()
+        intent.photo = nil
+        intent.style = nil
+
+        _ = try await intent.perform()
+
+        XCTAssertEqual(mockSaver.saveCallCount, 1, "The Siri latest-photo path must save its result too")
+        XCTAssertEqual(mockSaver.lastFilename, "IMG_0042 (Luma).jpg")
+    }
+
+    func testApplyStyle_saveAccessDenied_throwsInsteadOfSilentSuccess() async {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        mockSaver.error = EditPipelineError.saveAccessDenied
+
+        let intent = ApplyStyleIntent()
+        intent.photo = makePhotoFile()
+        intent.style = StyleEntity(id: "style-a", name: "Style 1", thumbnailData: nil)
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("A failed save must throw — a silent success is the bug this guards against")
+        } catch let error as EditPipelineError {
+            guard case .saveAccessDenied = error else { return XCTFail("Wrong error: \(error)") }
+            XCTAssertTrue(
+                String(localized: error.localizedStringResource).contains("Settings"),
+                "Denied-save error must tell the user where to fix permissions"
+            )
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+
+    func testApplyStyle_saveFailure_propagatesWithReason() async {
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        mockSaver.error = EditPipelineError.saveFailed("disk full")
+
+        let intent = ApplyStyleIntent()
+        intent.photo = makePhotoFile()
+        intent.style = StyleEntity(id: "style-a", name: "Style 1", thumbnailData: nil)
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected saveFailed")
+        } catch let error as EditPipelineError {
+            guard case .saveFailed(let reason) = error else { return XCTFail("Wrong error: \(error)") }
+            XCTAssertEqual(reason, "disk full")
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+
+    func testEnsureAddOnlyAuthorization_grantedStatuses_passWithoutPrompting() async throws {
+        for status in [PHAuthorizationStatus.authorized, .limited] {
+            var requested = false
+            try await PhotoKitEditedPhotoSaver.ensureAddOnlyAuthorization(status: status) {
+                requested = true
+                return .denied
+            }
+            XCTAssertFalse(requested, "\(status.rawValue) must not re-prompt")
+        }
+    }
+
+    func testEnsureAddOnlyAuthorization_deniedAndRestricted_throwSaveAccessDenied() async {
+        for status in [PHAuthorizationStatus.denied, .restricted] {
+            do {
+                try await PhotoKitEditedPhotoSaver.ensureAddOnlyAuthorization(status: status) { .authorized }
+                XCTFail("\(status.rawValue) must surface saveAccessDenied")
+            } catch let error as EditPipelineError {
+                guard case .saveAccessDenied = error else { return XCTFail("Wrong error: \(error)") }
+            } catch {
+                XCTFail("Wrong error type: \(error)")
+            }
+        }
+    }
+
+    func testEnsureAddOnlyAuthorization_notDetermined_requestsAndHonorsAnswer() async throws {
+        var requestCount = 0
+        try await PhotoKitEditedPhotoSaver.ensureAddOnlyAuthorization(status: .notDetermined) {
+            requestCount += 1
+            return .authorized
+        }
+        XCTAssertEqual(requestCount, 1, "notDetermined must request authorization")
+
+        do {
+            try await PhotoKitEditedPhotoSaver.ensureAddOnlyAuthorization(status: .notDetermined) { .denied }
+            XCTFail("A denied request must surface saveAccessDenied")
+        } catch let error as EditPipelineError {
+            guard case .saveAccessDenied = error else { return XCTFail("Wrong error: \(error)") }
+        }
+    }
+
+    func testSavedDialogMessage_namesStyleOrAutoMatch() {
+        XCTAssertEqual(
+            ApplyStyleIntent.savedDialogMessage(styleName: "Sunset Look"),
+            "Developed with Sunset Look and saved to your Photos."
+        )
+        XCTAssertEqual(
+            ApplyStyleIntent.savedDialogMessage(styleName: nil),
+            "Developed with the best-matching style and saved to your Photos."
+        )
+    }
+
+    func testSnippetThumbnailData_boundedAndDecodable() throws {
+        let large = TestImageFactory.createSolidColorImage(color: .purple, size: CGSize(width: 2048, height: 1024))
+        let data = try XCTUnwrap(ApplyStyleIntent.snippetThumbnailData(from: large))
+        let thumb = try XCTUnwrap(UIImage(data: data))
+        XCTAssertLessThanOrEqual(thumb.size.width * thumb.scale, 513, "Snippet thumbnail must be downsampled to the 512 px cap")
     }
 
     // MARK: ApplyStyleIntent — Match Rank

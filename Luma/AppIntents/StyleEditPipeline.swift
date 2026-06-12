@@ -19,6 +19,8 @@ enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
     case gpuUnavailable
     case developFailed
     case matchRankOutOfRange(rank: Int, styleCount: Int)
+    case saveAccessDenied
+    case saveFailed(String)
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -34,6 +36,10 @@ enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
             return "Luma couldn't develop this photo."
         case .matchRankOutOfRange(let rank, let styleCount):
             return "Match Rank \(rank) is out of range — you have \(styleCount) style\(styleCount == 1 ? "" : "s"), so the rank must be between 1 and \(styleCount)."
+        case .saveAccessDenied:
+            return "Luma developed your photo but isn't allowed to save it. Allow Luma to add photos in Settings > Privacy & Security > Photos, then try again."
+        case .saveFailed(let reason):
+            return "Luma developed your photo but couldn't save it to your photo library: \(reason)"
         }
     }
 }
