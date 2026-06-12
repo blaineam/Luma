@@ -80,14 +80,61 @@ class ImageManager {
         }
     }
 
+    /// All style ids present in the folder, derived from BOTH the mapping
+    /// file and the image files on disk. Legacy installs (pre-mapping) saved
+    /// refs as `base64(id).jpg` with no `.id_mapping.json` at all, so the
+    /// mapping alone under-reports — this is the source of truth for "which
+    /// styles exist" (cheap: no image decoding).
+    public static func styleIds(folderName: String) -> [String] {
+        let fileManager = FileManager.default
+        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let folderURL = documentDirectory.appendingPathComponent(folderName, isDirectory: true)
+
+        let mapping = loadMapping(folderName: folderName)
+        let reverseMapping = Dictionary(mapping.map { ($0.value.hash, $0.key) }, uniquingKeysWith: { first, _ in first })
+
+        var ids = Set(mapping.keys)
+        let contents = (try? fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)) ?? []
+        for url in contents {
+            guard url.pathExtension.lowercased() == "jpg" else { continue }
+            let stem = String(url.lastPathComponent.split(separator: ".")[0])
+            if let mappedId = reverseMapping[stem] {
+                ids.insert(mappedId)
+            } else if let decoded = stem.base64Decoded(), !decoded.isEmpty {
+                ids.insert(decoded)
+            }
+        }
+        return ids.sorted()
+    }
+
+    /// Filename stem an adopted (legacy, pre-mapping) style record should
+    /// point at: the legacy `base64(id)` stem when that file exists on disk
+    /// (so deletes keep removing the right file), else the canonical
+    /// SHA-256 stem.
+    private static func adoptedFilenameStem(for id: String, folderName: String) -> String {
+        if let legacyStem = id.base64Encoded() {
+            let documentDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let legacyURL = documentDirectory
+                .appendingPathComponent(folderName, isDirectory: true)
+                .appendingPathComponent("\(legacyStem).jpg")
+            if FileManager.default.fileExists(atPath: legacyURL.path) {
+                return legacyStem
+            }
+        }
+        return hashedFilename(for: id)
+    }
+
     /// Sets a style's title, honoring precedence: a `.generated` title never
     /// overwrites an existing `.user` title. Pass a nil/empty user title to
     /// clear the user override (falling back to a future generated title).
+    /// `createIfMissing` adopts legacy styles that predate the id-mapping
+    /// file: a fresh record is created pointing at the legacy base64-named
+    /// file when present (so deletes keep working), else at the SHA-256 name.
     /// Returns true if the mapping was changed.
     @discardableResult
-    public static func setStyleTitle(_ title: String?, source: StyleTitleSource, labels: [String]? = nil, for id: String, folderName: String) -> Bool {
+    public static func setStyleTitle(_ title: String?, source: StyleTitleSource, labels: [String]? = nil, for id: String, folderName: String, createIfMissing: Bool = false) -> Bool {
         var mapping = loadMapping(folderName: folderName)
-        guard var record = mapping[id] else { return false }
+        guard var record = mapping[id] ?? (createIfMissing ? MappingRecord(hash: adoptedFilenameStem(for: id, folderName: folderName)) : nil) else { return false }
         if source == .generated, record.titleSource == .user, record.title != nil {
             // Keep label keywords fresh for Spotlight, but never clobber a user title.
             if let labels, record.labels != labels {

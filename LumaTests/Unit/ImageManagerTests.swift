@@ -272,6 +272,52 @@ final class ImageManagerTests: XCTestCase {
         XCTAssertFalse(ImageManager.removeImageFromDisk(id: "missing", folderName: testFolderName))
     }
 
+    // MARK: - styleIds + legacy adoption (createIfMissing)
+
+    /// Writes a style the way pre-mapping builds did: `base64(id).jpg` on
+    /// disk with NO `.id_mapping.json` record.
+    private func saveLegacyStyle(id: String) {
+        let fileManager = FileManager.default
+        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        let data = TestImageFactory.createSolidColorImage(color: .red).jpegData(compressionQuality: 0.9)!
+        try? data.write(to: folderURL.appendingPathComponent("\(id.base64Encoded()!).jpg"))
+    }
+
+    func testStyleIds_unionsMappingAndLegacyFilesOnDisk() {
+        ImageManager.saveImagesToDisk(["mapped-id": TestImageFactory.createSolidColorImage(color: .blue)], folderName: testFolderName)
+        saveLegacyStyle(id: "legacy-id")
+
+        let ids = ImageManager.styleIds(folderName: testFolderName)
+
+        XCTAssertEqual(ids, ["legacy-id", "mapped-id"], "Both mapped and legacy on-disk styles must be reported, sorted")
+    }
+
+    func testStyleIds_emptyFolder_returnsEmpty() {
+        XCTAssertTrue(ImageManager.styleIds(folderName: testFolderName).isEmpty)
+    }
+
+    func testSetStyleTitle_createIfMissing_adoptsLegacyStyle_deleteStillWorks() {
+        saveLegacyStyle(id: "legacy-id")
+
+        XCTAssertFalse(ImageManager.setStyleTitle("Nope", source: .generated, for: "legacy-id", folderName: testFolderName),
+                       "Without createIfMissing an unmapped id must still be a no-op")
+        XCTAssertTrue(ImageManager.setStyleTitle("Sunset · Warm tones", source: .generated, labels: ["Sunset"], for: "legacy-id", folderName: testFolderName, createIfMissing: true))
+
+        let metadata = ImageManager.styleMetadata(folderName: testFolderName)
+        XCTAssertEqual(metadata["legacy-id"]?.title, "Sunset · Warm tones")
+
+        // The adopted record must point at the legacy file so delete removes it.
+        XCTAssertTrue(ImageManager.removeImageFromDisk(id: "legacy-id", folderName: testFolderName))
+        let fileManager = FileManager.default
+        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let legacyURL = documentDirectory
+            .appendingPathComponent(testFolderName, isDirectory: true)
+            .appendingPathComponent("\("legacy-id".base64Encoded()!).jpg")
+        XCTAssertFalse(fileManager.fileExists(atPath: legacyURL.path), "Deleting an adopted legacy style must remove its legacy-named file")
+    }
+
     func testStyleMetadata_roundTripsTitlesSourcesAndLabels() {
         ImageManager.saveImagesToDisk([
             "id1": TestImageFactory.createSolidColorImage(color: .red),

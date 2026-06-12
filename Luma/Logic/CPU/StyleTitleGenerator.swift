@@ -49,6 +49,11 @@ enum StyleTitleGenerator {
 
     /// Minimum classification confidence for a label to appear in the title.
     static let confidenceThreshold: Float = 0.3
+    /// Single-label fallback floor: when nothing clears `confidenceThreshold`
+    /// (real-world photos often top out well below 0.3), the top-1 label is
+    /// still used as long as Vision has *some* signal. Below this, the tone
+    /// bucket alone titles the style — a title is always produced.
+    static let fallbackConfidenceFloor: Float = 0.05
     /// Maximum number of scene/object labels in a composed title.
     static let maxLabels = 2
 
@@ -118,16 +123,25 @@ enum StyleTitleGenerator {
             .joined(separator: " ")
     }
 
-    /// Composes "Sunset · Beach · Warm tones" from classifications + tone.
-    /// Labels are confidence-filtered (≥ 0.3), best-first, max 2; the tone
-    /// bucket always closes the title, so the result is never empty.
+    /// Composes "Sunset · Beach · Warm tones" from classifications + tone
+    /// via a fallback ladder, so a descriptive title is ALWAYS produced:
+    /// 1. confident labels (≥ 0.3), best-first, max 2, plus tone;
+    /// 2. nothing confident → top-1 label (≥ 0.05) plus tone;
+    /// 3. no usable labels at all → tone bucket alone.
     static func composeTitle(classifications: [StyleClassification], tone: String) -> (title: String, labels: [String]) {
-        let labels = classifications
-            .filter { $0.confidence >= confidenceThreshold }
-            .sorted { $0.confidence > $1.confidence }
-            .prefix(maxLabels)
-            .map { displayLabel(from: $0.identifier) }
-        return ((labels + [tone]).joined(separator: " · "), Array(labels))
+        var labels = Array(
+            classifications
+                .filter { $0.confidence >= confidenceThreshold }
+                .sorted { $0.confidence > $1.confidence }
+                .prefix(maxLabels)
+                .map { displayLabel(from: $0.identifier) }
+        )
+        if labels.isEmpty,
+           let top = classifications.max(by: { $0.confidence < $1.confidence }),
+           top.confidence >= fallbackConfidenceFloor {
+            labels = [displayLabel(from: top.identifier)]
+        }
+        return ((labels + [tone]).joined(separator: " · "), labels)
     }
 
     /// Generates a descriptive title + keyword labels for a style image.
@@ -138,48 +152,94 @@ enum StyleTitleGenerator {
     // MARK: - Naming engine
 
     /// Generates titles for styles in `folderName` that need one.
-    /// Never touches `.user` titles; with `regenerate: true` it re-derives
-    /// existing `.generated` titles too, otherwise only untitled styles.
-    /// Synchronous (callers choose their queue); idempotent.
+    /// Considers every style image on disk — including legacy (pre-mapping)
+    /// files with no `.id_mapping.json` record, which are adopted into the
+    /// mapping — never touches `.user` titles; with `regenerate: true` it
+    /// re-derives existing `.generated` titles too, otherwise only untitled
+    /// styles. Synchronous (callers choose their queue); idempotent.
+    /// Returns true when every style that needed a title now has one (the
+    /// migration only marks itself done on a fully successful pass).
+    @discardableResult
     static func nameStyles(folderName: String = "refs",
                            classifier: StyleImageClassifying = VisionStyleImageClassifier(),
-                           regenerate: Bool = false) {
+                           regenerate: Bool = false) -> Bool {
         let metadata = ImageManager.styleMetadata(folderName: folderName)
-        let needsTitle = metadata.filter { _, meta in
-            switch meta.titleSource {
+        let needsTitle = ImageManager.styleIds(folderName: folderName).filter { id in
+            switch metadata[id]?.titleSource {
             case .user: return false
             case .generated: return regenerate
             case nil: return true
             }
         }
-        guard !needsTitle.isEmpty else { return }
-        let images = ImageManager.loadImagesFromDisk(folderName: folderName, ids: Array(needsTitle.keys), maxWidth: 256)
-        for (id, image) in images {
+        guard !needsTitle.isEmpty else { return true }
+        let images = ImageManager.loadImagesFromDisk(folderName: folderName, ids: needsTitle, maxWidth: 256)
+        var allTitled = true
+        for id in needsTitle {
+            guard let image = images[id] else {
+                logger.error("Style image could not be loaded for naming: \(id, privacy: .private)")
+                allTitled = false
+                continue
+            }
             let (title, labels) = generateTitle(for: image, classifier: classifier)
-            ImageManager.setStyleTitle(title, source: .generated, labels: labels, for: id, folderName: folderName)
+            ImageManager.setStyleTitle(title, source: .generated, labels: labels, for: id, folderName: folderName, createIfMissing: true)
         }
+        return allTitled
+    }
+
+    /// Forces a fresh generated title for one style — the My Styles
+    /// "Regenerate Name" action. Unlike `nameStyles`, this is an explicit
+    /// user request, so it replaces a user-set name too. Returns the new
+    /// title, or nil when the style image can't be loaded.
+    @discardableResult
+    static func regenerateTitle(for id: String, folderName: String = "refs",
+                                classifier: StyleImageClassifying = VisionStyleImageClassifier()) -> String? {
+        guard let image = ImageManager.loadImagesFromDisk(folderName: folderName, ids: [id], maxWidth: 256)[id] else {
+            logger.error("Style image could not be loaded for regeneration: \(id, privacy: .private)")
+            return nil
+        }
+        let (title, labels) = generateTitle(for: image, classifier: classifier)
+        // Clear any user override first: regenerate is itself a user action,
+        // and a `.generated` title never overwrites a `.user` one.
+        ImageManager.setStyleTitle(nil, source: .user, for: id, folderName: folderName, createIfMissing: true)
+        ImageManager.setStyleTitle(title, source: .generated, labels: labels, for: id, folderName: folderName, createIfMissing: true)
+        return title
     }
 }
 
-/// One-shot migration: on first launch after the style-titles update,
-/// generate titles for all existing (legacy, untitled) styles.
+/// Launch migration: generate titles for all existing (legacy, untitled)
+/// styles. The done-flag is only persisted after a fully successful pass,
+/// and the migration re-runs whenever untitled styles remain (those are
+/// exactly the ones surfacing with the default "Style n" pattern) — e.g.
+/// legacy installs whose styles predate the id-mapping file, or a pass
+/// that previously failed part-way.
 enum StyleTitleMigrator {
     static let migrationFlagKey = "styleTitlesMigrated"
 
+    /// True when a naming pass is still required: the flag was never set,
+    /// or styles exist on disk with no stored title (default-pattern names).
+    static func needsMigration(folderName: String = "refs",
+                               defaults: UserDefaults = LumaSettings.defaults) -> Bool {
+        if !defaults.bool(forKey: migrationFlagKey) { return true }
+        let metadata = ImageManager.styleMetadata(folderName: folderName)
+        return ImageManager.styleIds(folderName: folderName).contains { metadata[$0]?.title == nil }
+    }
+
     /// Synchronous, idempotent core (testable). Returns true if it ran.
+    /// The flag is only set once every style has a title, so a partial or
+    /// failed pass is retried on the next launch instead of being lost.
     @discardableResult
     static func runIfNeeded(folderName: String = "refs",
                             classifier: StyleImageClassifying = VisionStyleImageClassifier(),
                             defaults: UserDefaults = LumaSettings.defaults) -> Bool {
-        guard !defaults.bool(forKey: migrationFlagKey) else { return false }
-        StyleTitleGenerator.nameStyles(folderName: folderName, classifier: classifier)
-        defaults.set(true, forKey: migrationFlagKey)
+        guard needsMigration(folderName: folderName, defaults: defaults) else { return false }
+        if StyleTitleGenerator.nameStyles(folderName: folderName, classifier: classifier) {
+            defaults.set(true, forKey: migrationFlagKey)
+        }
         return true
     }
 
     /// Fire-and-forget background entry point for app launch.
     static func runIfNeededInBackground() {
-        guard !LumaSettings.defaults.bool(forKey: migrationFlagKey) else { return }
         Task.detached(priority: .background) {
             if runIfNeeded() {
                 StyleIndexer.reindex()

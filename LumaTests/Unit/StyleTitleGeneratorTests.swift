@@ -111,6 +111,25 @@ final class StyleTitleGeneratorTests: XCTestCase {
         XCTAssertEqual(labels, ["Sunset"])
     }
 
+    // MARK: Fallback ladder — a descriptive title is ALWAYS produced
+
+    func testComposeTitle_nothingConfident_fallsBackToTopOneLabel() {
+        let classifications = [
+            StyleClassification(identifier: "harbor", confidence: 0.22),
+            StyleClassification(identifier: "boat", confidence: 0.18),
+        ]
+        let (title, labels) = StyleTitleGenerator.composeTitle(classifications: classifications, tone: "Cool blues")
+        XCTAssertEqual(title, "Harbor · Cool blues", "Below-threshold top-1 label must still title the style")
+        XCTAssertEqual(labels, ["Harbor"])
+    }
+
+    func testComposeTitle_onlyNoiseBelowFloor_isToneOnly() {
+        let classifications = [StyleClassification(identifier: "zebra", confidence: 0.01)]
+        let (title, labels) = StyleTitleGenerator.composeTitle(classifications: classifications, tone: "Muted")
+        XCTAssertEqual(title, "Muted", "Sub-floor noise must not name the style")
+        XCTAssertTrue(labels.isEmpty)
+    }
+
     func testComposeTitle_capsLabelsAtTwo_bestFirst() {
         let classifications = [
             StyleClassification(identifier: "ocean", confidence: 0.5),
@@ -221,6 +240,74 @@ final class StyleTitleGeneratorTests: XCTestCase {
         XCTAssertEqual(classifier.classifyCallCount, 1, "Second pass must not re-classify titled styles")
     }
 
+    // MARK: - Legacy (pre-mapping) styles
+
+    /// Writes a style the way pre-mapping builds did: `base64(id).jpg` on
+    /// disk with NO `.id_mapping.json` record.
+    @discardableResult
+    private func saveLegacyStyle(id: String, data: Data) -> URL {
+        let fileManager = FileManager.default
+        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        let url = folderURL.appendingPathComponent("\(id.base64Encoded()!).jpg")
+        try? data.write(to: url)
+        return url
+    }
+
+    func testNameStyles_namesLegacyPreMappingStyles() {
+        let jpeg = TestImageFactory.createSolidColorImage(color: .red).jpegData(compressionQuality: 0.9)!
+        saveLegacyStyle(id: "legacy-style", data: jpeg)
+
+        let classifier = MockStyleClassifier([StyleClassification(identifier: "sunset", confidence: 0.9)])
+        XCTAssertTrue(StyleTitleGenerator.nameStyles(folderName: testFolderName, classifier: classifier))
+
+        let metadata = ImageManager.styleMetadata(folderName: testFolderName)
+        XCTAssertEqual(metadata["legacy-style"]?.title, "Sunset · Warm tones",
+                       "Styles that predate the id-mapping file must still get names")
+        XCTAssertEqual(metadata["legacy-style"]?.titleSource, .generated)
+    }
+
+    func testNameStyles_unreadableImage_reportsFailure() {
+        saveLegacyStyle(id: "broken-style", data: Data("not a jpeg".utf8))
+
+        let classifier = MockStyleClassifier([StyleClassification(identifier: "sunset", confidence: 0.9)])
+        XCTAssertFalse(StyleTitleGenerator.nameStyles(folderName: testFolderName, classifier: classifier),
+                       "A style that could not be titled must report failure so the migration retries")
+        XCTAssertEqual(classifier.classifyCallCount, 0)
+    }
+
+    // MARK: - Regenerate (My Styles action)
+
+    func testRegenerateTitle_replacesUserTitleOnExplicitRequest() {
+        ImageManager.saveImagesToDisk(["style-a": TestImageFactory.createSolidColorImage(color: .red)], folderName: testFolderName)
+        ImageManager.setStyleTitle("Hand Picked", source: .user, for: "style-a", folderName: testFolderName)
+
+        let classifier = MockStyleClassifier([StyleClassification(identifier: "sunset", confidence: 0.9)])
+        let title = StyleTitleGenerator.regenerateTitle(for: "style-a", folderName: testFolderName, classifier: classifier)
+
+        XCTAssertEqual(title, "Sunset · Warm tones")
+        let metadata = ImageManager.styleMetadata(folderName: testFolderName)
+        XCTAssertEqual(metadata["style-a"]?.title, "Sunset · Warm tones",
+                       "Regenerate is an explicit user request — it replaces a user title")
+        XCTAssertEqual(metadata["style-a"]?.titleSource, .generated)
+    }
+
+    func testRegenerateTitle_worksForLegacyStyle() {
+        let jpeg = TestImageFactory.createSolidColorImage(color: .blue).jpegData(compressionQuality: 0.9)!
+        saveLegacyStyle(id: "legacy-style", data: jpeg)
+
+        let classifier = MockStyleClassifier([StyleClassification(identifier: "ocean", confidence: 0.8)])
+        let title = StyleTitleGenerator.regenerateTitle(for: "legacy-style", folderName: testFolderName, classifier: classifier)
+
+        XCTAssertEqual(title, "Ocean · Cool blues")
+        XCTAssertEqual(ImageManager.styleMetadata(folderName: testFolderName)["legacy-style"]?.title, "Ocean · Cool blues")
+    }
+
+    func testRegenerateTitle_missingStyle_returnsNil() {
+        XCTAssertNil(StyleTitleGenerator.regenerateTitle(for: "ghost", folderName: testFolderName, classifier: MockStyleClassifier()))
+    }
+
     // MARK: - One-shot launch migration
 
     func testMigration_namesExistingStylesOnceAndSetsFlag() {
@@ -248,6 +335,42 @@ final class StyleTitleGeneratorTests: XCTestCase {
         XCTAssertFalse(StyleTitleMigrator.runIfNeeded(folderName: testFolderName, classifier: classifier, defaults: testDefaults))
 
         XCTAssertEqual(classifier.classifyCallCount, 1, "Migration must be one-shot")
+    }
+
+    func testMigration_namesLegacyStylesWithNoMappingFile() {
+        let jpeg = TestImageFactory.createSolidColorImage(color: .red).jpegData(compressionQuality: 0.9)!
+        saveLegacyStyle(id: "legacy-style", data: jpeg)
+
+        let classifier = MockStyleClassifier([StyleClassification(identifier: "sunset", confidence: 0.9)])
+        XCTAssertTrue(StyleTitleMigrator.runIfNeeded(folderName: testFolderName, classifier: classifier, defaults: testDefaults))
+
+        XCTAssertEqual(ImageManager.styleMetadata(folderName: testFolderName)["legacy-style"]?.title, "Sunset · Warm tones",
+                       "The migration must see legacy on-disk styles, not just the mapping file")
+        XCTAssertTrue(testDefaults.bool(forKey: StyleTitleMigrator.migrationFlagKey))
+    }
+
+    func testMigration_reRunsWhenFlagSetButStylesAreUntitled() {
+        // Simulate the shipped bug: flag was set even though styles never got
+        // titles (they show the default "Style n" pattern).
+        testDefaults.set(true, forKey: StyleTitleMigrator.migrationFlagKey)
+        let jpeg = TestImageFactory.createSolidColorImage(color: .red).jpegData(compressionQuality: 0.9)!
+        saveLegacyStyle(id: "legacy-style", data: jpeg)
+
+        let classifier = MockStyleClassifier([StyleClassification(identifier: "sunset", confidence: 0.9)])
+        XCTAssertTrue(StyleTitleMigrator.runIfNeeded(folderName: testFolderName, classifier: classifier, defaults: testDefaults),
+                      "Untitled styles must force a re-run even with the flag set")
+        XCTAssertEqual(ImageManager.styleMetadata(folderName: testFolderName)["legacy-style"]?.title, "Sunset · Warm tones")
+    }
+
+    func testMigration_doesNotSetFlagOnFailure_retriesNextLaunch() {
+        saveLegacyStyle(id: "broken-style", data: Data("not a jpeg".utf8))
+
+        let classifier = MockStyleClassifier([StyleClassification(identifier: "sunset", confidence: 0.9)])
+        XCTAssertTrue(StyleTitleMigrator.runIfNeeded(folderName: testFolderName, classifier: classifier, defaults: testDefaults))
+        XCTAssertFalse(testDefaults.bool(forKey: StyleTitleMigrator.migrationFlagKey),
+                       "The done-flag must only persist after a fully successful pass")
+        XCTAssertTrue(StyleTitleMigrator.runIfNeeded(folderName: testFolderName, classifier: classifier, defaults: testDefaults),
+                      "A failed pass must be retried on the next launch")
     }
 
     func testMigration_preservesUserTitles() {

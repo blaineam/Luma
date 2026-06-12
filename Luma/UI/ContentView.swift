@@ -298,6 +298,9 @@ struct ContentView: View {
                 },
                 onDelete: { id in
                     deleteStyle(id: id)
+                },
+                onRegenerate: { id, completion in
+                    regenerateStyleName(id: id, completion: completion)
                 }
             )
         }
@@ -357,6 +360,18 @@ struct ContentView: View {
             }
         } else {
             StyleIndexer.reindex()
+        }
+    }
+
+    /// Regenerates a style's descriptive name on demand (My Styles action).
+    /// An explicit user request, so it replaces even a user-set name with a
+    /// fresh Vision-generated title, then keeps Spotlight in sync. The new
+    /// title is delivered to `completion` on the main actor (nil on failure).
+    func regenerateStyleName(id: String, completion: @escaping (String?) -> Void) {
+        Task.detached(priority: .userInitiated) {
+            let title = StyleTitleGenerator.regenerateTitle(for: id)
+            StyleIndexer.reindex()
+            await MainActor.run { completion(title) }
         }
     }
 

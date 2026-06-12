@@ -19,6 +19,9 @@ struct StylesManagerView: View {
     let onRename: (String, String) -> Void
     /// Called with the style id when the user deletes a style.
     let onDelete: (String) -> Void
+    /// Called with the style id when the user asks for a fresh generated
+    /// name; the completion delivers the new title (nil on failure) on main.
+    let onRegenerate: (String, @escaping (String?) -> Void) -> Void
 
     @State private var items: [StylePickerItem]
     @State private var renamingItemId: String?
@@ -28,7 +31,8 @@ struct StylesManagerView: View {
          isRefsPickerPresented: Binding<Bool>,
          items: [StylePickerItem],
          onRename: @escaping (String, String) -> Void,
-         onDelete: @escaping (String) -> Void) {
+         onDelete: @escaping (String) -> Void,
+         onRegenerate: @escaping (String, @escaping (String?) -> Void) -> Void = { _, completion in completion(nil) }) {
         self._isPresented = isPresented
         self._isRefsPickerPresented = isRefsPickerPresented
         self._items = State(initialValue: items.sorted {
@@ -36,6 +40,7 @@ struct StylesManagerView: View {
         })
         self.onRename = onRename
         self.onDelete = onDelete
+        self.onRegenerate = onRegenerate
     }
 
     var body: some View {
@@ -111,6 +116,11 @@ struct StylesManagerView: View {
             } label: {
                 Label("Rename", systemImage: "pencil")
             }
+            Button {
+                regenerate(item)
+            } label: {
+                Label("Regenerate Name", systemImage: "sparkles")
+            }
         }
         .contextMenu {
             Button {
@@ -118,11 +128,27 @@ struct StylesManagerView: View {
             } label: {
                 Label("Rename Style", systemImage: "pencil")
             }
+            Button {
+                regenerate(item)
+            } label: {
+                Label("Regenerate Name", systemImage: "sparkles")
+            }
             Button(role: .destructive) {
                 delete(item)
             } label: {
                 Label("Delete Style", systemImage: "trash")
             }
+        }
+    }
+
+    /// Asks for a fresh generated title and reflects it in the list when it
+    /// arrives (replaces even a user-set name — it's an explicit request).
+    private func regenerate(_ item: StylePickerItem) {
+        onRegenerate(item.id) { newTitle in
+            guard let newTitle,
+                  let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+            let old = items[index]
+            items[index] = StylePickerItem(id: old.id, image: old.image, score: old.score, title: newTitle)
         }
     }
 
