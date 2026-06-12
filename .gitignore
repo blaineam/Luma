@@ -1,2 +1,6 @@
 .build-screenshots-*/
 .DS_Store
+build/
+docs/appstore-screenshots/rendered/
+* 2.*
+* 2/
