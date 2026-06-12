@@ -23,6 +23,8 @@ Luma exposes its edit pipeline to the Shortcuts app and Siri:
 
 The "Edit with Luma" App Shortcut is available from Spotlight/Siri with no setup, and your styles are indexed in Spotlight by their descriptive names and scene keywords (searching styles by name works in Shortcuts too).
 
+Intent photo inputs are decoded through `IntentImageNormalizer` (`Luma/AppIntents/StyleEditPipeline.swift`): ImageIO thumbnailing downsamples full-resolution originals to a 2048 px long edge *while* decoding (bounded memory — required because Siri runs the intent in a background-launched process with a tight jetsam limit) and bakes EXIF orientation into the pixels, so HEICs and rotated camera JPEGs reach the Metal pipeline upright.
+
 ## Development
 
 - Open `Luma.xcodeproj` (filesystem-synchronized groups — new files under `Luma/` and `LumaTests/` are picked up automatically).

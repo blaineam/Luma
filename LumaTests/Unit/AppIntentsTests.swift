@@ -26,6 +26,7 @@ final class MockEditPipeline: StyleEditPipelineProtocol {
     private(set) var developCallCount = 0
     private(set) var lastIntensity: Float?
     private(set) var lastStyleImage: UIImage?
+    private(set) var lastEditImage: UIImage?
 
     func loadStyles(maxWidth: CGFloat?) -> [String: UIImage] {
         loadStylesCallCount += 1
@@ -50,6 +51,7 @@ final class MockEditPipeline: StyleEditPipelineProtocol {
         developCallCount += 1
         lastIntensity = intensity
         lastStyleImage = style
+        lastEditImage = edit
         guard let result = developResult else { throw EditPipelineError.developFailed }
         return result
     }
@@ -402,6 +404,116 @@ final class AppIntentsTests: XCTestCase {
         router.requestEditPicker(styleID: nil)
         XCTAssertTrue(router.editPickerRequested)
         XCTAssertNil(router.consumePendingStyle(), "Auto-match request carries no style")
+    }
+
+    // MARK: Intent image normalization (Siri full-res / HEIC / odd-orientation crash)
+
+    /// A landscape gradient whose width != height so orientation swaps are
+    /// observable. Rendered at scale 1 so pixel dimensions are deterministic
+    /// (the shared factory renders at screen scale).
+    private func makeLandscapeImage(width: CGFloat = 80, height: CGFloat = 50) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: width, height: height)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+        }
+    }
+
+    func testNormalizer_orientedJPEG_decodesUprightWithBakedOrientation() throws {
+        // EXIF orientation 6 (.right) — the camera's portrait tag that the
+        // Metal texture path can't honor without an explicit fix-up.
+        let data = try XCTUnwrap(TestImageFactory.encodedData(
+            image: makeLandscapeImage(), type: .jpeg, exifOrientation: .right
+        ))
+        // Sanity: a plain UIImage decode sees the rotated orientation.
+        XCTAssertEqual(UIImage(data: data)?.imageOrientation, .right)
+
+        let normalized = try XCTUnwrap(IntentImageNormalizer.normalizedImage(from: data))
+
+        XCTAssertEqual(normalized.imageOrientation, .up, "Orientation must be baked into the pixels")
+        XCTAssertEqual(normalized.size.width, 50, accuracy: 1, "Width/height must swap for a 90° EXIF rotation")
+        XCTAssertEqual(normalized.size.height, 80, accuracy: 1)
+    }
+
+    func testNormalizer_heic_decodesUpright() throws {
+        guard let data = TestImageFactory.encodedData(
+            image: makeLandscapeImage(), type: .heic, exifOrientation: .right
+        ) else {
+            throw XCTSkip("HEIC encoding unavailable in this environment")
+        }
+
+        let normalized = try XCTUnwrap(
+            IntentImageNormalizer.normalizedImage(from: data),
+            "HEIC input must decode through the normalizer"
+        )
+
+        XCTAssertEqual(normalized.imageOrientation, .up)
+        XCTAssertEqual(normalized.size.width, 50, accuracy: 1)
+        XCTAssertEqual(normalized.size.height, 80, accuracy: 1)
+    }
+
+    func testNormalizer_oversizedPhoto_downsamplesToCapPreservingAspect() throws {
+        // 3200×1600 stands in for a full-res library photo (the real crash
+        // input was 24–48 MP); the long edge must come down to the cap.
+        let data = try XCTUnwrap(TestImageFactory.encodedData(
+            image: makeLandscapeImage(width: 3200, height: 1600), type: .jpeg
+        ))
+
+        let normalized = try XCTUnwrap(IntentImageNormalizer.normalizedImage(from: data))
+
+        let maxEdge = max(normalized.size.width, normalized.size.height) * normalized.scale
+        XCTAssertLessThanOrEqual(maxEdge, IntentImageNormalizer.maxPixelSize)
+        XCTAssertEqual(
+            normalized.size.width / normalized.size.height, 2.0, accuracy: 0.01,
+            "Downsampling must preserve the aspect ratio"
+        )
+    }
+
+    func testNormalizer_smallPhoto_isNotUpscaled() throws {
+        let data = try XCTUnwrap(TestImageFactory.encodedData(image: makeLandscapeImage(), type: .jpeg))
+
+        let normalized = try XCTUnwrap(IntentImageNormalizer.normalizedImage(from: data))
+
+        XCTAssertEqual(normalized.size.width, 80, accuracy: 1, "Photos under the cap keep their size")
+        XCTAssertEqual(normalized.size.height, 50, accuracy: 1)
+    }
+
+    func testNormalizer_junkData_returnsNil() {
+        XCTAssertNil(IntentImageNormalizer.normalizedImage(from: Data("not an image".utf8)))
+    }
+
+    func testApplyStyle_orientedLatestPhoto_developReceivesUprightBoundedImage() async throws {
+        // End-to-end through the Siri latest-photo path: the image handed to
+        // the pipeline must already be upright and capped — the develop step
+        // is exactly where the unbounded full-res decode used to crash.
+        mock.styles = ["style-a": TestImageFactory.createSolidColorImage(color: .blue)]
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        let data = try XCTUnwrap(TestImageFactory.encodedData(
+            image: makeLandscapeImage(), type: .jpeg, exifOrientation: .right
+        ))
+        mockPhotoProvider.result = .success(
+            LatestPhoto(data: data, filename: "IMG_0042.HEIC", thumbnailData: nil)
+        )
+
+        let intent = ApplyStyleIntent()
+        intent.photo = nil
+        intent.style = StyleEntity(id: "style-a", name: "Style 1", thumbnailData: nil)
+
+        _ = try await intent.perform()
+
+        let edit = try XCTUnwrap(mock.lastEditImage)
+        XCTAssertEqual(edit.imageOrientation, .up, "Pipeline must receive an orientation-normalized image")
+        XCTAssertEqual(edit.size.width, 50, accuracy: 1)
+        XCTAssertEqual(edit.size.height, 80, accuracy: 1)
+        XCTAssertLessThanOrEqual(
+            max(edit.size.width, edit.size.height) * edit.scale,
+            IntentImageNormalizer.maxPixelSize,
+            "Pipeline input must be capped to the intent-safe size"
+        )
     }
 
     // MARK: ListStyleMatchesIntent

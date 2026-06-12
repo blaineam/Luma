@@ -9,6 +9,7 @@
 //
 
 import UIKit
+import ImageIO
 
 /// Errors surfaced by the style edit pipeline (and the App Intents built on it).
 enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
@@ -98,6 +99,49 @@ final class LumaEditPipeline: StyleEditPipelineProtocol {
 /// Factory the intents resolve their pipeline from; tests can swap in a mock.
 enum EditPipelineProvider {
     static var make: () -> StyleEditPipelineProtocol = { LumaEditPipeline() }
+}
+
+// MARK: - Intent input normalization
+
+/// Decodes intent photo inputs (IntentFile / latest-photo data) into a
+/// memory-safe, upright UIImage for the edit pipeline.
+///
+/// Why this exists (QA: luma.intents.siri-phrase crash): Siri's latest-photo
+/// path hands the intent the FULL-RESOLUTION original (a 24–48 MP HEIC is
+/// typical). `UIImage(data:)` + the Metal pipeline then force several
+/// full-size decodes and raw RGBA buffers (width × height × 4 bytes each —
+/// ~200 MB *per copy* for a 48 MP photo), which blows past the jetsam limit
+/// of an app process launched in the background by Siri and kills it right
+/// after the photo is handed over. The in-app flow never sees this because
+/// it develops at ≤ 640 px.
+///
+/// ImageIO's thumbnailing decodes *while* downsampling — the full-resolution
+/// bitmap never materializes in memory — and `…ThumbnailWithTransform` bakes
+/// the EXIF orientation in, so HEICs and oddly-oriented JPEGs come out as
+/// plain upright `.up` images the Metal pipeline can ingest directly.
+enum IntentImageNormalizer {
+    /// Max long-edge for intent edits: bounded memory (a 2048² RGBA buffer is
+    /// 16 MB) while staying comfortably above the in-app develop size.
+    static let maxPixelSize: CGFloat = 2048
+
+    /// Decode `data` into an upright image no larger than `maxPixelSize` on
+    /// its long edge (never upscales). Returns nil when the data is not a
+    /// readable image.
+    static func normalizedImage(from data: Data, maxPixelSize: CGFloat = IntentImageNormalizer.maxPixelSize) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        // Orientation is baked into the pixels by the transform option, so
+        // the UIImage is `.up` by construction.
+        return UIImage(cgImage: cgImage)
+    }
 }
 
 /// Shared access to the user settings the intents expose.

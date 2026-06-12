@@ -45,7 +45,10 @@ struct ListStyleMatchesIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<[StyleEntity]> {
         let pipeline = EditPipelineProvider.make()
 
-        guard let edit = UIImage(data: photo.data) else {
+        // Normalized decode (downsampled + orientation baked in) — full-res
+        // photo-library originals must never be fully decoded in an intent
+        // context (memory). See IntentImageNormalizer.
+        guard let edit = IntentImageNormalizer.normalizedImage(from: photo.data) else {
             throw EditPipelineError.invalidImage
         }
 

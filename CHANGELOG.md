@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 (build 11) — 2026-06-12
+
+### Fixed
+- **Siri "Edit with Luma" crash after the photo handoff (QA: luma.intents.siri-phrase)** — the confirmation worked, then the app process died and the edit never applied. Root cause: the latest-photo path hands the intent the **full-resolution original** (24–48 MP HEICs are typical), and `UIImage(data:)` + the Metal pipeline forced several full-size decodes (~200 MB of raw RGBA per copy at 48 MP) — far past the jetsam memory limit of an app process Siri launches in the background, which killed it right after the photo handoff. The in-app flow never hits this because it develops at ≤ 640 px. Fix: new `IntentImageNormalizer` decodes intent inputs via ImageIO thumbnailing, which **downsamples while decoding** (the full-res bitmap never materializes) to a 2048 px long edge (never upscaling) and **bakes EXIF orientation into the pixels** — so HEICs and oddly-oriented camera JPEGs arrive upright and memory-bounded. Both `ApplyStyleIntent` and `ListStyleMatchesIntent` now decode through it.
+- **Photos cloud-identifier mapping crash** — `PHPhotoLibrary.localIdentifierMappings(for:)` / `cloudIdentifierMappings(forLocalIdentifiers:)` raise an Objective-C `NSInvalidArgumentException` ("key cannot be nil") on malformed identifier strings (e.g. corrupt/foreign iCloud KVS data) instead of returning `.failure` — and NSExceptions are uncatchable from Swift. Added `LumaExceptionCatcher` (tiny ObjC shim, bridged) and wrapped both mapping calls in `PhotoLibraryManager`, so corrupt identifiers degrade to "no mapping" with a log instead of crashing the app. This also fixes the 2 pre-existing `PhotoLibraryManagerIntegrationTests` crashes on Photos-authorized test hosts.
+
+### Testing
+- 6 new unit tests (260 total + 24 UI, all green): normalizer bakes EXIF orientation 6 into upright pixels with swapped dimensions (JPEG + HEIC, fixtures via `TestImageFactory.encodedData(image:type:exifOrientation:)`), downsamples an oversized photo to the 2048 px cap preserving aspect, never upscales small photos, returns nil for junk data; plus an end-to-end ApplyStyle latest-photo run asserting the image the pipeline's `develop` receives is already upright and size-capped (exactly where the crash lived).
+
 ## 1.5.0 (build 10) — 2026-06-11
 
 ### Fixed

@@ -307,7 +307,16 @@ class PhotoLibraryManager {
         var mappedIdentifiers = [String]()
         let localIdentifiers = ids.filter( { $0.count > 0})
         let library = PHPhotoLibrary.shared()
-        let iCloudIDs = library.cloudIdentifierMappings(forLocalIdentifiers: localIdentifiers)
+        // The mapping APIs raise NSException (not Error) on malformed
+        // identifier strings — trap it so corrupt input degrades to "no
+        // mapping" instead of crashing the app. See LumaExceptionCatcher.
+        var iCloudIDs: [String: Result<PHCloudIdentifier, Error>] = [:]
+        if let exception = LumaExceptionCatcher.catchException({
+            iCloudIDs = library.cloudIdentifierMappings(forLocalIdentifiers: localIdentifiers)
+        }) {
+            logger.error("cloudIdentifierMappings raised \(exception.name.rawValue, privacy: .public): \(exception.reason ?? "", privacy: .public)")
+            return []
+        }
         for aCloudID in iCloudIDs {
             let cloudResult: Result = aCloudID.value
             switch cloudResult {
@@ -324,11 +333,20 @@ class PhotoLibraryManager {
    func cloudId2LocalId(_ ids: [String]) -> [String] {
        let assetCloudIdentifiers = ids.filter( { $0.count > 0}).map({ PHCloudIdentifier(stringValue: $0)})
        var localIDs = [String]()
-       let localIdentifiers: [PHCloudIdentifier: Result<String, Error>]
-          = PHPhotoLibrary
+       // localIdentifierMappings raises NSInvalidArgumentException ("key
+       // cannot be nil") for malformed cloud-identifier strings instead of
+       // returning .failure — trap it so corrupt KVS data can't crash the
+       // app (or the test host). See LumaExceptionCatcher.
+       var localIdentifiers: [PHCloudIdentifier: Result<String, Error>] = [:]
+       if let exception = LumaExceptionCatcher.catchException({
+           localIdentifiers = PHPhotoLibrary
                .shared()
                .localIdentifierMappings(
                  for: assetCloudIdentifiers)
+       }) {
+           logger.error("localIdentifierMappings raised \(exception.name.rawValue, privacy: .public): \(exception.reason ?? "", privacy: .public)")
+           return []
+       }
 
        for cloudIdentifier in assetCloudIdentifiers {
            guard let identifierMapping = localIdentifiers[cloudIdentifier] else {

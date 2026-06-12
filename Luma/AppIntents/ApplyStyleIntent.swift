@@ -93,8 +93,13 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
         }
         progress.completedUnitCount = 1
 
-        // 2) Decode the input photo.
-        guard let edit = UIImage(data: inputFile.data) else {
+        // 2) Decode the input photo — via IntentImageNormalizer, NOT
+        //    UIImage(data:). The latest-photo path delivers the full-res
+        //    original (24–48 MP HEICs), and full-size decodes through the
+        //    Metal pipeline jetsam-kill the background-launched app process.
+        //    The normalizer downsamples while decoding and bakes in EXIF
+        //    orientation, so HEICs and rotated JPEGs arrive upright.
+        guard let edit = IntentImageNormalizer.normalizedImage(from: inputFile.data) else {
             throw EditPipelineError.invalidImage
         }
         progress.completedUnitCount = 2

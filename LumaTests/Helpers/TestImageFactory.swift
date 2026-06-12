@@ -6,8 +6,31 @@
 //
 
 import UIKit
+import ImageIO
+import UniformTypeIdentifiers
 
 struct TestImageFactory {
+
+    /// Encodes `image` with an EXIF orientation tag (1–8, TIFF/EXIF numbering)
+    /// into the given container format. Returns nil when the encoder for that
+    /// format is unavailable (e.g. HEIC on some simulators).
+    static func encodedData(
+        image: UIImage,
+        type: UTType,
+        exifOrientation: CGImagePropertyOrientation = .up
+    ) -> Data? {
+        guard let cgImage = image.cgImage else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data, type.identifier as CFString, 1, nil
+        ) else { return nil }
+        let properties: [CFString: Any] = [
+            kCGImagePropertyOrientation: exifOrientation.rawValue
+        ]
+        CGImageDestinationAddImage(destination, cgImage, properties as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+    }
 
     /// Creates a solid color test image
     static func createSolidColorImage(color: UIColor, size: CGSize = CGSize(width: 100, height: 100)) -> UIImage {
