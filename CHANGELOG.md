@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0 (build 10) — 2026-06-11
+
+### Fixed
+- **Siri "Edit with Luma" dead-end, take 2 (QA: luma.intents.siri-phrase)** — build 9's request-value dialog couldn't actually work from a voice invocation: Siri cannot present a file/photo picker for `IntentFile` parameters, so it got stuck asking "which image?" in a loop. New UX:
+  - The Photo parameter is now optional. Invoked without a photo (Siri voice / bare Spotlight), Apply Style defaults to your **most recent photo** behind a confirmation — "Edit your latest photo with *<style>*?" (or "…the best-matching style?") — with the photo's thumbnail shown in the confirmation snippet.
+  - When the latest photo can't be fetched (Photos permission denied/restricted/not-yet-asked — a background intent can't show the prompt — or an empty/limited-empty library), the intent falls back to **continuing in the app**: Luma opens straight into the edits photo picker with the chosen style carried along, so the picked photos develop with that style instead of auto-matching (`EditPickerRouter` + `ForegroundContinuableIntent`).
+  - Shortcuts-app invocations that pass a photo are unchanged (provider and confirmation are never consulted).
+- **Flaky UI test** — `testAppPreservesStateAfterBackgrounding` asserted the foreground state immediately after `activate()` returns (a race; it read `runningBackground` mid-transition). It now uses the bounded `wait(for: .runningForeground, timeout:)`.
+
+### Testing
+- 10 new unit tests (254 total, all green, `-parallel-testing-enabled NO`): the `resolvePhotoSource` fallback ladder (explicit photo wins / latest photo / every provider failure → open-app), latest-photo develop with confirmation (message text incl. style name vs best-match wording, thumbnail pass-through, output filename), decline cancels without developing, no-access fallback never develops or confirms, explicit-photo path never touches the provider, and `EditPickerRouter` one-shot pending-style semantics. Photo provider and Siri confirmation are injected (`LatestPhotoProviderFactory` / `IntentConfirmerFactory`) so tests are hermetic — no PhotoKit, no Siri UI.
+
 ## 1.5.0 (build 9) — 2026-06-11
 
 ### Fixed

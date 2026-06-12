@@ -16,7 +16,7 @@ Luma exposes its edit pipeline to the Shortcuts app and Siri:
 
 | Intent | What it does |
 | --- | --- |
-| **Apply Style** | Develops a photo (library photo or image file) in a chosen Luma style at 0–100 intensity; leave the style empty to auto-match — and use **Match Rank** to develop with the nth-best match instead of the best. Returns the styled image file for chaining. |
+| **Apply Style** | Develops a photo (library photo or image file) in a chosen Luma style at 0–100 intensity; leave the style empty to auto-match — and use **Match Rank** to develop with the nth-best match instead of the best. Returns the styled image file for chaining. Invoked without a photo (Siri voice / Spotlight, where no picker can be shown), it offers your most recent photo behind a confirmation, and falls back to opening Luma's photo picker (style pre-selected) when Photos access or photos are unavailable. |
 | **List Styles** | Returns all saved Luma styles (with thumbnails and descriptive names). |
 | **List Style Matches** | Ranks all saved styles against a photo, best first, each with its similarity score (optional limit). |
 | **Get Setting / Set Setting** | Read/change Default Intensity and Update Original Photos. |
