@@ -15,7 +15,7 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isConfigurationPresented = false
-    @AppStorage("defaultIntesnity") private var defaultIntensity: Double = 50.0
+    @AppStorage("defaultIntesnity") private var defaultIntensity: Double = 70.0
     @AppStorage("updateOriginals") private var updateOriginals: Bool = true
     @State private var isRefsPickerPresented = false
     @State private var isEditsPickerPresented = false
@@ -35,7 +35,7 @@ struct ContentView: View {
     @State private var isDevelopedPickerPresented = false
     @State private var isStylesManagerPresented = false
     @State private var savingToLibrary = false
-    @State private var intensitySlider: Float = 50.0
+    @State private var intensitySlider: Float = 70.0
     @State var showAlert: Bool = false
     @State var alertMessage: String?
     

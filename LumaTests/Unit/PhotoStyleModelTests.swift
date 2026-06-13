@@ -421,10 +421,10 @@ final class PhotoStyleModelTests: XCTestCase {
 
     // MARK: - PhotoStyle Struct Tests
 
-    func testPhotoStyle_defaultIntensityIs50() {
+    func testPhotoStyle_defaultIntensityIs70() {
         let style = PhotoStyle()
 
-        XCTAssertEqual(style.intensity, 50.0)
+        XCTAssertEqual(style.intensity, 70.0)
     }
 
     func testPhotoStyle_defaultCantRefIsFalse() {

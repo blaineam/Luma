@@ -35,7 +35,7 @@ struct PhotoStyle: Identifiable, Equatable, Hashable {
     var edit: UIImage?
     var matched: UIImage?
     var developed: UIImage?
-    var intensity: Float = 50.0
+    var intensity: Float = 70.0
     var cantRef: Bool = false
     var cantDevelop: Bool = false
     func hash(into hasher: inout Hasher) {
@@ -138,7 +138,7 @@ class PhotoStyleModel: ObservableObject {
                     let developed = PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 640, height: 640))
                     var edit: (String?, UIImage?)? = (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 256, height: 256)))
                     var ref : (String?, UIImage?)?
-                    var intensity: Float = 50.0
+                    var intensity: Float = 70.0
                     guard let metadata = PhotoLibraryManager.shared.getImageMetadata(for: asset) else {
                         return
                     }

@@ -913,13 +913,13 @@ final class AppIntentsTests: XCTestCase {
 
     // MARK: Settings intents
 
-    func testGetSetting_defaultIntensity_defaultsTo50() async throws {
+    func testGetSetting_defaultIntensity_defaultsTo70() async throws {
         let result = try await {
             let intent = GetLumaSettingIntent()
             intent.setting = .defaultIntensity
             return try await intent.perform()
         }()
-        XCTAssertEqual(result.value, "50")
+        XCTAssertEqual(result.value, "70")
     }
 
     func testSetThenGetSetting_defaultIntensity_roundTrips() async throws {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 (build 13) — 2026-06-12
+
+### Changed
+- **Default develop intensity raised 50 → 70.** The Siri/Shortcuts default (and the in-app default for new styles) was 50, which produced an edit so subtle it was hard to tell anything had been applied. 70 makes the style clearly visible without looking overprocessed; users can still set any value 0–100 in Settings or per-intent.
+
 ## 1.5.0 (build 12) — 2026-06-12
 
 ### Fixed

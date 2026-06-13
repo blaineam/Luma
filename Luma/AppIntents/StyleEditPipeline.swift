@@ -159,7 +159,7 @@ enum LumaSettings {
     static let updateOriginalsKey = "updateOriginals"
 
     static var defaultIntensity: Double {
-        get { defaults.object(forKey: defaultIntensityKey) as? Double ?? 50.0 }
+        get { defaults.object(forKey: defaultIntensityKey) as? Double ?? 70.0 }
         set { defaults.set(min(max(newValue, 0), 100), forKey: defaultIntensityKey) }
     }
 
