@@ -36,25 +36,16 @@ export default {
     //    so it is deliberately not wrapped: it would fail for reasons unrelated to
     //    the code under test.
     //
-    //    ⚠️ LumaTests/PhotoLibraryManagerIntegrationTests IS SKIPPED, and this is a
-    //    REPORTED DEFECT, not a convenience. Those tests HANG FOREVER on the
-    //    simulator — not fail, hang: a single-test run of
-    //    testCloudId2LocalId_filtersEmptyStrings was still sitting in "started"
-    //    after 280s with no verdict, and the suite never terminates.
-    //
-    //    Root cause: PhotoLibraryManager.cloudId2LocalId (Luma/Utilities/
-    //    PhotoLibraryManager.swift:333) filters its input and then calls
-    //    PHPhotoLibrary.shared().localIdentifierMappings(for:) unconditionally —
-    //    with an EMPTY array when every id was filtered out. That synchronous
-    //    Photos XPC round-trip never returns on a simulator with no Photos
-    //    authorization. Only two tests in the class call skipUnlessPhotosAuthorized();
-    //    the ones that reach cloudId2LocalId with empty or all-empty input do not.
-    //
-    //    The fix is one line in the app — an early `guard !assetCloudIdentifiers
-    //    .isEmpty else { return [] }` — which also removes a pointless blocking IPC
-    //    from the real app. Once that lands, DELETE the -skip-testing line below and
-    //    the whole class comes back into the gate. Skipping is the lesser evil only
-    //    because a suite that never terminates cannot gate anything at all.
+    //    HISTORICAL NOTE: LumaTests/PhotoLibraryManagerIntegrationTests used to be
+    //    skipped here because it HUNG FOREVER on the simulator — not failed, hung.
+    //    PhotoLibraryManager's id-mapping helpers filtered their input and then
+    //    called PHPhotoLibrary's mapping APIs unconditionally, including with an
+    //    EMPTY array once every id had been filtered out; that synchronous Photos
+    //    XPC round-trip never returns on a simulator with no Photos authorization.
+    //    Fixed by early `guard !…isEmpty else { return [] }` in both localId2CloudId
+    //    and cloudId2LocalId (which also removes a pointless blocking IPC from the
+    //    shipping app), plus skipUnlessPhotosAuthorized() on the remaining tests that
+    //    reach a mapping API with non-empty input. The class is back in the gate.
     unit: {
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
@@ -62,10 +53,9 @@ export default {
       destination: 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest',
       extraArgs: [
         '-only-testing:LumaTests',
-        '-skip-testing:LumaTests/PhotoLibraryManagerIntegrationTests', // see the hang note above
         '-parallel-testing-enabled', 'NO',
       ],
-      description: 'LumaTests unit + integration (Photos integration class skipped — hangs)',
+      description: 'LumaTests unit + integration',
     },
 
     // ── The UI suite: real XCUITest assertions over the welcome screen, the tools

@@ -94,7 +94,9 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
         XCTAssertTrue(result.isEmpty, "Should filter out empty strings")
     }
 
-    func testLocalId2CloudId_handlesInvalidIds() {
+    func testLocalId2CloudId_handlesInvalidIds() throws {
+        // PHPhotoLibrary.cloudIdentifierMappings requires Photos authorization.
+        try skipUnlessPhotosAuthorized()
         let result = sut.localId2CloudId(["invalid-id-1", "invalid-id-2"])
 
         // Should not crash, may return empty or same IDs depending on implementation
@@ -176,7 +178,9 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
 
     // MARK: - Edge Cases
 
-    func testLocalId2CloudId_handlesMixedValidInvalidIds() {
+    func testLocalId2CloudId_handlesMixedValidInvalidIds() throws {
+        // PHPhotoLibrary.cloudIdentifierMappings requires Photos authorization.
+        try skipUnlessPhotosAuthorized()
         let result = sut.localId2CloudId(["valid-looking-id", "", "another-id"])
 
         // Should process without crashing

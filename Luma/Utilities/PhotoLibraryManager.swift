@@ -306,6 +306,11 @@ class PhotoLibraryManager {
     func localId2CloudId(_ ids: [String]) -> [String] {
         var mappedIdentifiers = [String]()
         let localIdentifiers = ids.filter( { $0.count > 0})
+        // Nothing survived the filter: skip the mapping call entirely. It is a
+        // synchronous XPC round-trip into the Photos daemon that can block
+        // indefinitely when the process has no Photos authorization, and there
+        // is nothing to map anyway.
+        guard !localIdentifiers.isEmpty else { return [] }
         let library = PHPhotoLibrary.shared()
         // The mapping APIs raise NSException (not Error) on malformed
         // identifier strings — trap it so corrupt input degrades to "no
@@ -332,6 +337,11 @@ class PhotoLibraryManager {
 
    func cloudId2LocalId(_ ids: [String]) -> [String] {
        let assetCloudIdentifiers = ids.filter( { $0.count > 0}).map({ PHCloudIdentifier(stringValue: $0)})
+       // Nothing survived the filter: skip the mapping call entirely. It is a
+       // synchronous XPC round-trip into the Photos daemon that can block
+       // indefinitely when the process has no Photos authorization, and there
+       // is nothing to map anyway.
+       guard !assetCloudIdentifiers.isEmpty else { return [] }
        var localIDs = [String]()
        // localIdentifierMappings raises NSInvalidArgumentException ("key
        // cannot be nil") for malformed cloud-identifier strings instead of
