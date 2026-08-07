@@ -7,6 +7,7 @@
 
 import UIKit
 import SwiftUI
+import MillerKit
 import Photos
 import os
 
@@ -73,6 +74,9 @@ struct ConfigurationView: View {
                 }.padding(8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+
+            SupportSection(app: .lumaEditor)
+            LoveThisAppSection(app: .lumaEditor)
         }.alert(isPresented: $showAlert) {
             Alert(title: Text(
                 alertMessage ?? "Could not determine Photo Library Access"

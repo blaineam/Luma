@@ -137,6 +137,7 @@
 			);
 			name = Luma;
 			packageProductDependencies = (
+				MK0000000000000000000002 /* MillerKit */,
 			);
 			productName = Luma;
 			productReference = 0D087A582D44A4FA007B605A /* Luma.app */;
@@ -219,6 +220,9 @@
 				Base,
 			);
 			mainGroup = 0D087A4F2D44A4FA007B605A;
+			packageReferences = (
+				MK0000000000000000000001 /* XCLocalSwiftPackageReference "../../Libraries/MillerKit" */,
+			);
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0D087A592D44A4FA007B605A /* Products */;
@@ -629,6 +633,21 @@
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		MK0000000000000000000001 /* XCLocalSwiftPackageReference "../../Libraries/MillerKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Libraries/MillerKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		MK0000000000000000000002 /* MillerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = MK0000000000000000000001 /* XCLocalSwiftPackageReference "../../Libraries/MillerKit" */;
+			productName = MillerKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCConfigurationList section */
 		0D087A532D44A4FA007B605A /* Build configuration list for PBXProject "Luma" */ = {
