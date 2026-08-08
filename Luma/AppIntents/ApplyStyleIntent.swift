@@ -155,9 +155,9 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
     /// style, or the auto-match behavior when none was chosen.
     static func savedDialogMessage(styleName: String?) -> String {
         if let styleName {
-            return "Developed with \(styleName) and saved to your Photos."
+            return String(localized: "Developed with \(styleName) and saved to your Photos.")
         }
-        return "Developed with the best-matching style and saved to your Photos."
+        return String(localized: "Developed with the best-matching style and saved to your Photos.")
     }
 
     /// Small JPEG of the developed image for the result snippet (nil when it
@@ -198,9 +198,9 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
     /// the auto-match behavior when none was chosen.
     static func latestPhotoConfirmationMessage(styleName: String?) -> String {
         if let styleName {
-            return "Edit your latest photo with \(styleName)?"
+            return String(localized: "Edit your latest photo with \(styleName)?")
         }
-        return "Edit your latest photo with the best-matching style?"
+        return String(localized: "Edit your latest photo with the best-matching style?")
     }
 }
 

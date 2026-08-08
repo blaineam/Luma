@@ -278,26 +278,26 @@ struct EditCard: View {
             
             DispatchQueue.main.async {
                 // Create the export options
-                let alert = UIAlertController(title: "Export Color Grading", message: "Choose export format:", preferredStyle: .actionSheet)
+                let alert = UIAlertController(title: String(localized: "Export Color Grading"), message: String(localized: "Choose export format:"), preferredStyle: .actionSheet)
                 
-                alert.addAction(UIAlertAction(title: "Adobe Lightroom (XMP)", style: .default) { _ in
+                alert.addAction(UIAlertAction(title: String(localized: "Adobe Lightroom (XMP)"), style: .default) { _ in
                     let xmpData = parameters.toLightroomXMP()
                     self.shareText(xmpData, filename: "luma-adjustments.xmp")
                 })
                 
-                alert.addAction(UIAlertAction(title: "Final Cut Pro (XML)", style: .default) { _ in
+                alert.addAction(UIAlertAction(title: String(localized: "Final Cut Pro (XML)"), style: .default) { _ in
                     let xmlData = parameters.toFinalCutProXML()
                     self.shareText(xmlData, filename: "luma-adjustments.fcpxml")
                 })
                 
-                alert.addAction(UIAlertAction(title: "JSON Parameters", style: .default) { _ in
+                alert.addAction(UIAlertAction(title: String(localized: "JSON Parameters"), style: .default) { _ in
                     if let jsonData = parameters.toJSON(),
                        let jsonString = String(data: jsonData, encoding: .utf8) {
                         self.shareText(jsonString, filename: "luma-parameters.json")
                     }
                 })
                 
-                alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+                alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
                 
                 // Present the alert
                 if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,

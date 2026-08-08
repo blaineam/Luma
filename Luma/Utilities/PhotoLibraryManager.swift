@@ -224,7 +224,7 @@ class PhotoLibraryManager {
             }
             
             guard let album = album else {
-                completion(false, NSError(domain: "com.blainemiller.luma.error", code: -1, userInfo: [NSLocalizedDescriptionKey: "Album not found."]), nil)
+                completion(false, NSError(domain: "com.blainemiller.luma.error", code: -1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Album not found.")]), nil)
                 return
             }
             var localIdentifier: String?

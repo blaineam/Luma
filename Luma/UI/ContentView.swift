@@ -52,7 +52,7 @@ struct ContentView: View {
                                 if authorized{
                                     isRefsPickerPresented = true
                                 } else {
-                                    alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                                    alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
                                     showAlert = true
                                 }
                             }
@@ -95,7 +95,7 @@ struct ContentView: View {
                                 if authorized{
                                     isEditsPickerPresented = true
                                 } else {
-                                    alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                                    alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
                                     showAlert = true
                                 }
                             }
@@ -157,13 +157,13 @@ struct ContentView: View {
                                                 // Track successful save for app store rating
                                                 AppStoreRatingManager.shared.incrementSignificantActionCount()
                                                 AppStoreRatingManager.shared.requestReviewIfAppropriate()
-                                                alertMessage = "Your style edits have been saved to your Photos Library in the Luma Edits Album."
+                                                alertMessage = String(localized: "Your style edits have been saved to your Photos Library in the Luma Edits Album.")
                                                 showAlert = true
                                                 resultsModel.results.removeAll()
                                             }
                                         }
                                     } else {
-                                        alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                                        alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
                                         showAlert = true
                                     }
                                 }
@@ -382,7 +382,7 @@ struct ContentView: View {
                 isEditsPickerPresented = true
             } else {
                 _ = editPickerRouter.consumePendingStyle()
-                alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
                 showAlert = true
             }
         }
@@ -432,7 +432,7 @@ struct ContentView: View {
         let metadata = ImageManager.styleMetadata(folderName: "refs")
         let sortedIds = refImages.keys.sorted()
         return refs.map { id, image, score in
-            let fallback = "Style \((sortedIds.firstIndex(of: id) ?? 0) + 1)"
+            let fallback = String(localized: "Style \((sortedIds.firstIndex(of: id) ?? 0) + 1)")
             return StylePickerItem(id: id, image: image, score: score, title: metadata[id]?.title ?? fallback)
         }
     }

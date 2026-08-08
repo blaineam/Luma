@@ -27,9 +27,9 @@ struct ConfigurationView: View {
                 Button("Request Authorization") {
                     PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
                         if authorized{
-                            alertMessage = "Luma can access your Photos Library."
+                            alertMessage = String(localized: "Luma can access your Photos Library.")
                         } else {
-                            alertMessage = "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos."
+                            alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
                         }
                         showAlert = true
                         logger.debug("Photo Library Authorization updated")
