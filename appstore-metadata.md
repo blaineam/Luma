@@ -36,13 +36,18 @@ Luma,Photo Editor, our Style,Develop,Edit,Automatic,Magic,Color Match,Visual Sim
 Auto edit your photos in your own style!
 
 ## whats_new
-* Describable styles: Luma now names every style for you — like "Sunset · Beach · Warm tones" — using on-device scene and color analysis. Rename any style to whatever you like; your name always wins.
-* New My Styles screen: tap Styles to see, rename, delete, or update your styles, complete with thumbnails and their new names.
-* Smart match ranking: the new List Style Matches Shortcut ranks your styles against any photo, and Apply Style's Match Rank lets you develop with the 2nd or 3rd best match — not just the closest one.
-* Find styles by name in Shortcuts and Spotlight ("sunset" finds your sunset style).
-* Shortcuts & Siri support: Apply Style develops any photo in one of your styles (or auto-matches the closest one) right from the Shortcuts app, with adjustable intensity — and returns the styled image for chaining.
-* List Styles and Get/Set Setting actions let you build fully automated editing workflows.
-* "Edit with Luma" App Shortcut works from Spotlight and Siri with no setup.
+Now fully localized in 8 languages: Simplified Chinese, Japanese, German, French, Spanish, Korean, Brazilian Portuguese, and Italian. Styles, Shortcuts, and every screen now read naturally in your language.
+
+New Feedback & Support:
+- Contact the developer directly from the app to ask a question or report an issue.
+- Spotted an awkward translation? Send translation feedback in one tap and help make Luma better in your language.
+
+Rating improvements:
+- The rate-Luma prompt now appears at a sensible moment and no longer disables itself forever after one dismissal.
+
+Also in this release:
+- Fixed a hang in the photo library when applying styles to empty photo selections.
+- Stability and reliability improvements throughout.
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/
