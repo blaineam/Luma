@@ -77,6 +77,9 @@ struct ConfigurationView: View {
 
             SupportSection(app: .lumaEditor)
             LoveThisAppSection(app: .lumaEditor)
+            // Luma had no version or privacy row anywhere. AboutSection reads
+            // the version from the app bundle and links the one policy URL.
+            AboutSection(app: .lumaEditor)
         }.alert(isPresented: $showAlert) {
             Alert(title: Text(
                 alertMessage ?? "Could not determine Photo Library Access"
