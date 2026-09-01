@@ -26,6 +26,12 @@ done
 source "$SHARED/screenshots/capture-lib.sh"
 
 BUNDLE_ID="com.blainemiller.Luma"
+# iPadOS prints the FOREGROUND app's own name in the status bar — name it so
+# the OCR leak guard only rejects OTHER apps' names (Luma iPad legs were
+# false-positiving on their own name).
+export CAP_APP_NAME="Luma"
+# Narrow the OCR leak-guard band (Kern precedent): its editor's "Styles" label sits high enough to enter the default 6% strip on iPad.
+export CAP_STATUSBAR_STRIP=0.032
 SCHEME="Luma"
 PROJECT="Luma.xcodeproj"
 
@@ -47,7 +53,9 @@ luma_launch() {
     local udid="$1" scene="$2"
     xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
     sleep 0.4
-    xcrun simctl launch "$udid" "$BUNDLE_ID" -LumaScreenshotMode 1 -LumaScreenshotScene "$scene" >/dev/null
+    # shellcheck disable=SC2206
+    local extra=(${CAP_EXTRA_LAUNCH_ARGS:-})
+    xcrun simctl launch "$udid" "$BUNDLE_ID" -LumaScreenshotMode 1 -LumaScreenshotScene "$scene" ${extra[@]+"${extra[@]}"} >/dev/null
 }
 
 for entry in "${DEVICES[@]}"; do
@@ -72,6 +80,21 @@ for entry in "${DEVICES[@]}"; do
         luma_launch "$UDID" "$scene"
         cap_screenshot "$UDID" "$DEVICE_OUT/$name.png" 4.0
     done
+
+
+    # Localized hero captures (CAP_LOCALES=big8) → <rawKey>/<locale>/
+    if [[ "$OUTPUT_KEY" == iphone* ]] && [ -n "$(cap_locales)" ]; then
+        for LOCALE in $(cap_locales); do
+            echo "  — locale $LOCALE"
+            mkdir -p "$DEVICE_OUT/$LOCALE"
+            export CAP_EXTRA_LAUNCH_ARGS="$(cap_locale_args "$LOCALE")"
+            luma_launch "$UDID" "welcome"
+            cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/01-welcome.png" 4.0
+            luma_launch "$UDID" "editor"
+            cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/02-editor.png" 4.0
+            unset CAP_EXTRA_LAUNCH_ARGS
+        done
+    fi
 
     cap_teardown "$UDID" "$BUNDLE_ID"
 done
