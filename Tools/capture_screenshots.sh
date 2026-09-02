@@ -73,7 +73,7 @@ for entry in "${DEVICES[@]}"; do
 
     echo "  Building…"
     cap_build_install "$UDID" "$PROJECT" "$SCHEME" "$BUNDLE_ID" \
-        "$PROJECT_ROOT/.build-screenshots-$OUTPUT_KEY"
+        "/tmp/luma-shots-dd-$OUTPUT_KEY"
 
     for sc in "${SCENES[@]}"; do
         name="${sc%%:*}"; scene="${sc##*:}"
@@ -83,15 +83,16 @@ for entry in "${DEVICES[@]}"; do
 
 
     # Localized hero captures (CAP_LOCALES=big8) → <rawKey>/<locale>/
-    if [[ "$OUTPUT_KEY" == iphone* ]] && [ -n "$(cap_locales)" ]; then
+    if [ -n "$(cap_locales)" ]; then
         for LOCALE in $(cap_locales); do
             echo "  — locale $LOCALE"
             mkdir -p "$DEVICE_OUT/$LOCALE"
             export CAP_EXTRA_LAUNCH_ARGS="$(cap_locale_args "$LOCALE")"
-            luma_launch "$UDID" "welcome"
-            cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/01-welcome.png" 4.0
-            luma_launch "$UDID" "editor"
-            cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/02-editor.png" 4.0
+            for sc in "${SCENES[@]}"; do
+                lname="${sc%%:*}"; lscene="${sc##*:}"
+                luma_launch "$UDID" "$lscene"
+                cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/$lname.png" 4.0
+            done
             unset CAP_EXTRA_LAUNCH_ARGS
         done
     fi
