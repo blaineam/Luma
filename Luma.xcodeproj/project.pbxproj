@@ -309,6 +309,8 @@
 		0D087A652D44A4FB007B605A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ARCHS[sdk=macosx*]" = arm64;
+				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -375,6 +377,8 @@
 		0D087A662D44A4FB007B605A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ARCHS[sdk=macosx*]" = arm64;
+				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				ALWAYS_SEARCH_USER_PATHS = NO;

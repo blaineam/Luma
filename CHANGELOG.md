@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Mac app is Apple silicon only** — the Mac Catalyst build now compiles arm64 only (project-level `ARCHS[sdk=macosx*] = arm64`, `EXCLUDED_ARCHS[sdk=macosx*] = x86_64`). Apple's September 2026 guidance lets apps that require macOS 13+ drop Intel, and macOS 27 runs only on Apple silicon. iPhone/iPad builds are unchanged.
+
 ## 1.5.0 (build 13) — 2026-06-12
 
 ### Changed
