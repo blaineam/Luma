@@ -35,7 +35,32 @@ struct EditCard: View {
     @State private var saveFailure: String?
     
     var body: some View {
-        if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
+        // The row modifiers sit on the outside, applying to both branches.
+        //
+        // They used to be inside the `if let`, and the empty branch was a
+        // bare Spacer() carrying none of them. A row whose style is not
+        // resolved on the first layout pass rendered that Spacer, the list
+        // recorded its (zero) insets, and swapping in the real card later
+        // did not re-record them — so the first card sat ~45pt left of
+        // every other one and hung off both edges, permanently.
+        Group {
+            if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
+                card(for: selectedPhotoStyle)
+            } else {
+                Color.clear.frame(height: Self.minimumRowHeight)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: LumaDesign.Space.tight,
+                                  leading: LumaDesign.Space.snug,
+                                  bottom: LumaDesign.Space.tight,
+                                  trailing: LumaDesign.Space.snug))
+        .selectionDisabled()
+        .listRowBackground(Color.clear)
+    }
+
+    private func card(for selectedPhotoStyle: PhotoStyle) -> some View {
             VStack(spacing: 0) {
             // Outside the card's own button: "Adjust" reads as an action, so
             // it has to be one. Nested inside, every tap on it would have
@@ -46,64 +71,38 @@ struct EditCard: View {
                     showTools.toggle()
                 }
             } label: {
-                GeometryReader { geometry in
-                    VStack(spacing: 0) {
-                        HStack(spacing: 12) {
-                            VStack(spacing: 12) {
-                                Image(uiImage: selectedPhotoStyle.edit ?? UIImage()).resizable()
-                                    .scaledToFill()
-                                    .frame(width: geometry.size.width * 1 / 3 - 20, height: 138)
-                                    .clipped()
-                                    .cornerRadius(8)
-                                    .opacity(isVisible ? 1 : 0)
-                                    .animation(.easeIn(duration: 0.3), value: isVisible)
-                                if selectedPhotoStyle.cantRef == false && selectedPhotoStyle.ref == nil {
-                                    Image(systemName: "magnifyingglass").imageScale(.large).symbolEffect(.breathe, options: .speed(2).repeat(.continuous))
-                                        .symbolEffect(.breathe.plain.byLayer, options: .repeat(.continuous))
-                                        .frame(width: geometry.size.width * 1 / 3 - 20, height: 138)
-                                        .clipped()
-                                        .cornerRadius(8)
-                                    
-                                } else if selectedPhotoStyle.cantRef == true {
-                                    Image(systemName: "x.square.fill").imageScale(.large).symbolEffect(.wiggle.left, options: .nonRepeating)
-                                        .frame(width: geometry.size.width * 1 / 3 - 20, height: 138)
-                                        .clipped()
-                                        .cornerRadius(8)
-                                } else {
-                                    Image(uiImage: selectedPhotoStyle.ref ?? UIImage())
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: geometry.size.width * 1 / 3 - 20, height: 138)
-                                        .clipped()
-                                        .cornerRadius(8)
-                                        .opacity(isVisible ? 1 : 0)
-                                        .animation(.easeInOut(duration: 0.3).delay(0.3), value: isVisible)
-                                }
+                VStack(spacing: 0) {
+                    // Original and style on the left, the result on the
+                    // right — the app's whole proposition in one row. It
+                    // survives from the old card; what changes is that the
+                    // three are now labelled, sized from the scale rather
+                    // than from `width * 1/3 - 20`, and the result is shown
+                    // whole instead of centre-cropped to a fixed box.
+                    // Measured rather than flexible. A resizable image
+                    // proposes its own (very large) ideal size, and
+                    // `maxWidth: .infinity` cannot clamp a proposal that is
+                    // unbounded — so the list sized each row to its content
+                    // and the first card came out 418pt wide on a 393pt
+                    // screen, starting at x-8. GeometryReader hands down a
+                    // definite width, which leaves nothing to negotiate.
+                    GeometryReader { geometry in
+                        let paneWidth = max(geometry.size.width - Self.chipWidth
+                                            - LumaDesign.Space.snug, 0)
+                        HStack(spacing: LumaDesign.Space.snug) {
+                            VStack(spacing: LumaDesign.Space.snug) {
+                                sourceChip(selectedPhotoStyle)
+                                styleChip(selectedPhotoStyle)
                             }
-                            if selectedPhotoStyle.cantDevelop == false && selectedPhotoStyle.developed == nil {
-                                Image(systemName:"gearshape.fill").imageScale(.large).symbolEffect(.rotate.clockwise.wholeSymbol, options: .repeat(.continuous))
-                                    .frame(width: geometry.size.width * 2 / 3 - 16, height: 288)
-                                    .clipped()
-                                    .cornerRadius(8)
-                            } else if selectedPhotoStyle.cantDevelop == true {
-                                Image(systemName: "x.square.fill").imageScale(.large).symbolEffect(.wiggle.left, options: .nonRepeating)
-                                    .frame(width: geometry.size.width * 2 / 3 - 16, height: 288)
-                                    .clipped()
-                                    .cornerRadius(8)
-                            } else {
-                                Image(uiImage: selectedPhotoStyle.developed ?? UIImage())
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: geometry.size.width * 2 / 3 - 16, height: 288)
-                                    .clipped()
-                                    .cornerRadius(8)
-                                    .opacity(isVisible ? 1 : 0) // Control opacity
-                                    .animation(.easeInOut(duration: 0.3).delay(0.6), value: isVisible)
-                            }
+                            .frame(width: Self.chipWidth)
+                            .clipped()
+
+                            resultPane(selectedPhotoStyle)
+                                .frame(width: paneWidth)
                         }
-                        .frame(width: geometry.size.width, height: 300)
-                        
-                        if showTools {
+                    }
+                    .frame(height: rowHeight(for: selectedPhotoStyle))
+
+                    if showTools {
                             VStack(spacing: 0) {
                                 HStack(spacing: 0) {
                                     Button(action: {
@@ -230,19 +229,14 @@ struct EditCard: View {
                             }
                             .padding(.init(top: 6, leading: 12, bottom: 6, trailing: 12))
                             //.background(Color(UIColor.secondarySystemBackground))
-                            .frame(width: geometry.size.width, height: 140, alignment: .bottom)
-                            .cornerRadius(8)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Self.toolStripHeight, alignment: .bottom)
                         }
                     }
                 }
+                .buttonStyle(.plain)
+                .frame(height: rowHeight(for: selectedPhotoStyle) + (showTools ? Self.toolStripHeight : 0))
             }
-            .cornerRadius(12)
-            .frame(height: 300 + (showTools ? 140 : 0))
-            }
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets())
-            .selectionDisabled()
-            .listRowBackground(Color.clear)
             .onAppear {
                 isVisible = true
             }
@@ -262,11 +256,136 @@ struct EditCard: View {
                                       payload: request.payload,
                                       onSave: { saved in applyEditorResult(saved) })
             }
-        }else {
-            Spacer()
-        }
     }
     
+
+    /// The card's fixed sizes, in one place rather than derived from the
+    /// screen width by arithmetic. `geometry.size.width * 1 / 3 - 20` was
+    /// three numbers nobody could justify and a layout that changed shape
+    /// on every device.
+    static let chipWidth: CGFloat = 92
+    static let toolStripHeight: CGFloat = 140
+    /// Bounds on how tall a row may get. A panorama must not collapse to a
+    /// slot and a tall portrait must not take the whole screen.
+    private static let minimumRowHeight: CGFloat = 210
+    private static let maximumRowHeight: CGFloat = 360
+
+    /// The row is as tall as the photo needs.
+    ///
+    /// A fixed height cannot be right for both a 3:2 landscape and a 4:5
+    /// portrait: locking it meant either cropping the result — the one thing
+    /// the card exists to show — or letterboxing it into bands of dead black
+    /// taller than the photo itself. Neither is acceptable for a picture you
+    /// are being asked to judge, so the row gives way instead.
+    private func rowHeight(for style: PhotoStyle) -> CGFloat {
+        guard let size = style.developed?.size, size.width > 0, size.height > 0 else {
+            return Self.minimumRowHeight
+        }
+        // The pane's width is whatever is left beside the chip column, which
+        // is not known here; the screen's width is close enough to pick a
+        // height from, and the clamp covers the error either way.
+        let paneWidth = UIScreen.main.bounds.width
+            - Self.chipWidth - LumaDesign.Space.snug * 3
+        let height = paneWidth * (size.height / size.width)
+        return min(max(height, Self.minimumRowHeight), Self.maximumRowHeight)
+    }
+
+    private func chipHeight(for style: PhotoStyle) -> CGFloat {
+        (rowHeight(for: style) - LumaDesign.Space.snug) / 2
+    }
+
+    /// The photo as shot.
+    private func sourceChip(_ style: PhotoStyle) -> some View {
+        labelledChip(String(localized: "Original"), height: chipHeight(for: style)) {
+            Image(uiImage: style.edit ?? UIImage())
+                .resizable()
+                .scaledToFill()
+                .opacity(isVisible ? 1 : 0)
+                .animation(.easeIn(duration: 0.3), value: isVisible)
+        }
+    }
+
+    /// The reference its look was fitted from.
+    @ViewBuilder
+    private func styleChip(_ style: PhotoStyle) -> some View {
+        if style.cantRef {
+            labelledChip(String(localized: "Style"), height: chipHeight(for: style)) {
+                placeholder("exclamationmark.triangle", spinning: false)
+            }
+        } else if style.ref == nil {
+            labelledChip(String(localized: "Style"), height: chipHeight(for: style)) {
+                placeholder("magnifyingglass", spinning: true)
+            }
+        } else {
+            labelledChip(String(localized: "Style"), height: chipHeight(for: style)) {
+                Image(uiImage: style.ref ?? UIImage())
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(isVisible ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.3).delay(0.3), value: isVisible)
+            }
+        }
+    }
+
+    /// The developed photo.
+    ///
+    /// Shown whole rather than centre-cropped: this is the thing the card
+    /// exists to show, and a portrait photo squeezed into a landscape box
+    /// misrepresents the edit being judged.
+    @ViewBuilder
+    private func resultPane(_ style: PhotoStyle) -> some View {
+        Group {
+            if style.cantDevelop {
+                placeholder("exclamationmark.triangle", spinning: false)
+            } else if style.developed == nil {
+                placeholder("gearshape.fill", spinning: true)
+            } else {
+                Image(uiImage: style.developed ?? UIImage())
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(isVisible ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.3).delay(0.6), value: isVisible)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // clipShape alone clips the drawing but not the layout: a
+        // scaledToFill image still proposes its overflowing size, and the
+        // row grew wider than the screen with the card hanging off both
+        // edges. .clipped() is what stops it participating in layout.
+        .clipped()
+        .lumaPhotoGround()
+        .clipShape(RoundedRectangle(cornerRadius: LumaDesign.Radius.medium))
+    }
+
+    /// A small tile that says what it is.
+    ///
+    /// Without the label the two chips are simply two pictures, and which
+    /// one is the photo and which is the look being copied is exactly what
+    /// a first-time reader cannot work out.
+    private func labelledChip(_ title: String, height: CGFloat,
+                              @ViewBuilder content: () -> some View) -> some View {
+        content()
+            .frame(width: Self.chipWidth, height: height)
+            .clipped()
+            .overlay(alignment: .bottomLeading) {
+                Text(title)
+                    .font(.caption2.weight(.medium))
+                    .padding(.horizontal, LumaDesign.Space.hairline + 2)
+                    .padding(.vertical, 2)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(LumaDesign.Space.hairline)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: LumaDesign.Radius.small))
+    }
+
+    private func placeholder(_ symbol: String, spinning: Bool) -> some View {
+        Image(systemName: symbol)
+            .imageScale(.large)
+            .foregroundStyle(.secondary)
+            .symbolEffect(.rotate.clockwise.wholeSymbol, options: .repeat(.continuous), isActive: spinning)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(UIColor.secondarySystemBackground))
+    }
 
     /// Height of the caption row, so the card's fixed frame can account for
     /// it in one place rather than two numbers drifting apart.
@@ -318,7 +437,6 @@ struct EditCard: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, LumaDesign.Space.snug)
         .frame(height: Self.captionHeight)
     }
 

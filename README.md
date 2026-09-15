@@ -47,6 +47,12 @@ An edit is a `LumaRecipe`: reframing, global `LumaAdjustments`, an ordered list 
 
 **Do not pair `lumaPhotoGround()` with `.environment(\.colorScheme, .dark)`.** It reads as the obvious companion and it does not stay where it is put: applied to the editor's preview it darkened the navigation bar, the slider panel and the section strip as well, turning the whole editor dark in light mode. Only the ground behind the photo is fixed.
 
+### A SwiftUI layout trap worth knowing
+
+A `.resizable()` image proposes its own (very large) ideal size, and **`.frame(maxWidth: .infinity)` cannot clamp a proposal that is unbounded** — the list then sizes each row to its content. In `EditCard` the first row came out **418pt wide at x −8 on a 393pt screen** while later rows settled at 384 and 378: the card hung off both edges, permanently, and only the first one.
+
+Four plausible fixes changed nothing (`.clipped()`, brace nesting, row insets, pinning the outer frame) because none addressed the proposal. A `GeometryReader` handing down a definite width fixed it immediately. The lesson is the one this repo keeps relearning: **measure before theorising.** A temporary `GeometryReader` overlay printing `frame(in: .global)` gave the numbers in one screenshot and ended the guessing.
+
 ### Judging a photo
 
 `PhotoQuality.factors` is the design: a list of `(name, value, weight)` for **whatever could actually be measured**, and `score` is their weighted mean, renormalized over what is present.

@@ -360,27 +360,33 @@ struct AdjustmentsEditorContent: View {
                 }
 
                 if !styles.isEmpty {
+                    // Icon-only. As a labelled pill it truncated to "Match a
+                    // St…", which is worse than no words at all.
                     Button {
                         styleTarget = .wholePhoto
                         isStylePickerPresented = true
                     } label: {
-                        Label(session.styleTitle == nil ? String(localized: "Match a Style") : String(localized: "Change Style"),
-                              systemImage: "photo.artframe")
-                            .font(.footnote)
-                            .lineLimit(1)
+                        Image(systemName: "photo.artframe")
                     }
-                    .buttonStyle(.bordered)
                     .disabled(session.isSolving)
+                    .accessibilityLabel(session.styleTitle == nil
+                                        ? Text("Match a style")
+                                        : Text("Change style"))
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: LumaDesign.Space.hairline)
 
                 Text(changeSummary)
-                    .font(.footnote)
+                    .font(LumaDesign.Face.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
-                Button(role: .destructive) {
+                // Not `role: .destructive`. Nothing here is destroyed —
+                // every adjustment is a parameter and the photo underneath
+                // was never touched — and painting the one control that
+                // undoes an experiment bright red discourages experimenting,
+                // which is the opposite of what an editor wants.
+                Button {
                     session.resetAll()
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
@@ -390,15 +396,15 @@ struct AdjustmentsEditorContent: View {
             }
 
             if session.styleTitle != nil {
-                HStack(spacing: 10) {
-                    Text("Intensity").font(.footnote)
+                HStack(spacing: LumaDesign.Space.snug) {
+                    Text("Intensity").font(LumaDesign.Face.caption)
                     Slider(value: Binding(get: { Double(session.intensity) },
                                           set: { session.intensity = Float($0) }), in: 0...100,
                            onEditingChanged: { editing in
                                editing ? session.beginInteraction() : session.endInteraction()
                            })
                     Text(verbatim: "\(Int(session.intensity))%")
-                        .font(.footnote.monospacedDigit())
+                        .font(LumaDesign.Face.value)
                         .frame(width: 40, alignment: .trailing)
                 }
             }
