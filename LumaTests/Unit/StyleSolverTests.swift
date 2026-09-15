@@ -132,6 +132,32 @@ final class StyleSolverTests: XCTestCase {
 
     // MARK: - Full solve
 
+    /// Regression: with two near-achromatic images the chroma ratio was
+    /// zero over a floored denominator, which read as "desaturate
+    /// completely" — and nothing downstream corrected it, because the
+    /// refinement scores chroma difference and between two greys there is
+    /// none. A black-and-white match came back with Saturation at −100.
+    func testMatchingBlackAndWhiteDoesNotSlamSaturation() {
+        let grey = UIGraphicsImageRenderer(size: CGSize(width: 160, height: 120)).image { context in
+            UIColor(white: 0.2, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 80, height: 120))
+            UIColor(white: 0.75, alpha: 1).setFill()
+            context.fill(CGRect(x: 80, y: 0, width: 80, height: 120))
+        }
+        let solved = StyleSolver.solve(reference: grey, target: grey)
+        XCTAssertEqual(solved.saturation, 0, accuracy: 0.15)
+        XCTAssertEqual(solved.vibrance, 0, accuracy: 0.15)
+    }
+
+    func testDesaturatingAColourfulTargetIsStillFitted() {
+        let image = sampleImage()
+        let grey = render({ $0.saturation = -1 }, on: image)
+        // The reference has colour, the target does not: asking for more
+        // saturation is right, and must survive the achromatic guard.
+        let solved = StyleSolver.solve(reference: image, target: grey)
+        XCTAssertGreaterThan(solved.saturation, 0.2)
+    }
+
     func testSolvingIdenticalImagesBarelyMovesAnything() {
         let image = sampleImage()
         let solved = StyleSolver.solve(reference: image, target: image)

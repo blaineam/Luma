@@ -92,8 +92,15 @@ struct ImageSignature: Equatable {
     }
 
     /// The analysis proper, kept separate so tests can feed synthetic pixels.
-    static func make(rgba: [UInt8], pixelCount: Int) -> ImageSignature? {
+    ///
+    /// `weights` restricts the analysis to part of the photo: each pixel
+    /// contributes in proportion to its mask value, so a signature can
+    /// describe "the subject" or "the sky" rather than the whole frame.
+    /// Weighting rather than cropping is what keeps a soft mask soft — a
+    /// half-masked pixel counts half, instead of being in or out.
+    static func make(rgba: [UInt8], pixelCount: Int, weights: [Float]? = nil) -> ImageSignature? {
         guard pixelCount > 0, rgba.count >= pixelCount * 4 else { return nil }
+        if let weights, weights.count < pixelCount { return nil }
 
         var lumHistogram = [Float](repeating: 0, count: binCount)
         var rHistogram = [Float](repeating: 0, count: binCount)
@@ -103,7 +110,8 @@ struct ImageSignature: Equatable {
         var sumRGB = SIMD3<Float>(repeating: 0)
         var sumLuminance: Float = 0
         var sumLuminanceSquared: Float = 0
-        var chromas = [Float]()
+        var totalWeight: Float = 0
+        var chromas = [(value: Float, weight: Float)]()
         chromas.reserveCapacity(pixelCount)
 
         var bandWeight = [Float](repeating: 0, count: HueBand.allCases.count)
@@ -121,28 +129,34 @@ struct ImageSignature: Equatable {
 
         let scale = Float(binCount - 1)
         for i in 0..<pixelCount {
+            let weight = weights?[i] ?? 1
+            // Below this a pixel contributes nothing measurable and the HSL
+            // conversion is wasted work — masks are mostly empty.
+            guard weight > 0.004 else { continue }
+
             let o = i * 4
             let r = Float(rgba[o]) / 255
             let g = Float(rgba[o + 1]) / 255
             let b = Float(rgba[o + 2]) / 255
             let l = LumaToneMap.luminance(r, g, b)
 
-            sumRGB += SIMD3<Float>(r, g, b)
-            sumLuminance += l
-            sumLuminanceSquared += l * l
+            totalWeight += weight
+            sumRGB += SIMD3<Float>(r, g, b) * weight
+            sumLuminance += l * weight
+            sumLuminanceSquared += l * l * weight
 
-            lumHistogram[Int(l * scale + 0.5)] += 1
-            rHistogram[Int(r * scale + 0.5)] += 1
-            gHistogram[Int(g * scale + 0.5)] += 1
-            bHistogram[Int(b * scale + 0.5)] += 1
+            lumHistogram[Int(l * scale + 0.5)] += weight
+            rHistogram[Int(r * scale + 0.5)] += weight
+            gHistogram[Int(g * scale + 0.5)] += weight
+            bHistogram[Int(b * scale + 0.5)] += weight
 
             let (hue, saturation, lightness) = LumaColorCube.rgbToHSL(r, g, b)
-            chromas.append(saturation)
+            chromas.append((saturation, weight))
 
             if saturation > 0.08 {
-                let weights = LumaColorCube.bandWeights(forHueDegrees: hue)
-                for k in weights.indices where weights[k] > 0 {
-                    let w = weights[k] * saturation
+                let bandWeights = LumaColorCube.bandWeights(forHueDegrees: hue)
+                for k in bandWeights.indices where bandWeights[k] > 0 {
+                    let w = bandWeights[k] * saturation * weight
                     bandWeight[k] += w
                     bandSaturation[k] += w * saturation
                     bandLuminance[k] += w * lightness
@@ -154,24 +168,48 @@ struct ImageSignature: Equatable {
             }
 
             if l < 0.2 {
-                shadowSum += SIMD3<Float>(r, g, b)
-                shadowCount += 1
+                shadowSum += SIMD3<Float>(r, g, b) * weight
+                shadowCount += weight
             } else if l > 0.8 {
-                highlightSum += SIMD3<Float>(r, g, b)
-                highlightCount += 1
+                highlightSum += SIMD3<Float>(r, g, b) * weight
+                highlightCount += weight
             }
         }
 
-        let count = Float(pixelCount)
+        // A mask that covers almost nothing cannot describe a look; saying
+        // so beats returning statistics drawn from a handful of pixels.
+        guard totalWeight >= 8 else { return nil }
+
+        let count = totalWeight
         let mean = sumRGB / count
         let meanLuminance = sumLuminance / count
         let variance = max(sumLuminanceSquared / count - meanLuminance * meanLuminance, 0)
 
-        chromas.sort()
-        let third = max(chromas.count / 3, 1)
-        let lowChroma = chromas.prefix(third).reduce(0, +) / Float(third)
-        let highChroma = chromas.suffix(third).reduce(0, +) / Float(third)
-        let meanChroma = chromas.reduce(0, +) / count
+        // Weighted thirds: split by mass, not by pixel count, so a soft mask
+        // does not let barely-included pixels swing the ends.
+        chromas.sort { $0.value < $1.value }
+        let thirdMass = count / 3
+        var lowSum: Float = 0, lowMass: Float = 0
+        var running: Float = 0
+        for entry in chromas {
+            if running >= thirdMass { break }
+            let used = min(entry.weight, thirdMass - running)
+            lowSum += entry.value * used
+            lowMass += used
+            running += used
+        }
+        var highSum: Float = 0, highMass: Float = 0
+        running = 0
+        for entry in chromas.reversed() {
+            if running >= thirdMass { break }
+            let used = min(entry.weight, thirdMass - running)
+            highSum += entry.value * used
+            highMass += used
+            running += used
+        }
+        let lowChroma = lowMass > 0 ? lowSum / lowMass : 0
+        let highChroma = highMass > 0 ? highSum / highMass : 0
+        let meanChroma = chromas.reduce(Float(0)) { $0 + $1.value * $1.weight } / count
 
         var bands = [HueBandStatistics](repeating: HueBandStatistics(), count: HueBand.allCases.count)
         let totalBandWeight = max(bandWeight.reduce(0, +), 1e-6)
@@ -207,7 +245,7 @@ struct ImageSignature: Equatable {
     /// colour *cast*, independent of how bright that tonal slice happens to
     /// be. Returns neutral when the slice was empty.
     private static func normalizeCast(_ sum: SIMD3<Float>, count: Float) -> SIMD3<Float> {
-        guard count > 0 else { return SIMD3<Float>(1, 1, 1) }
+        guard count > 1e-4 else { return SIMD3<Float>(1, 1, 1) }
         let mean = sum / count
         let luminance = LumaToneMap.luminance(mean.x, mean.y, mean.z)
         guard luminance > 1e-4 else { return SIMD3<Float>(1, 1, 1) }

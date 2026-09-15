@@ -13,6 +13,8 @@ import SwiftUI
 struct MasksSection: View {
     @ObservedObject var session: EditSession
     var interaction: EditInteraction = .none
+    /// Asks the editor to present the style picker aimed at this mask.
+    var onMatchStyleHere: (() -> Void)?
 
     @State private var renamingID: UUID?
     @State private var renameText = ""
@@ -173,6 +175,19 @@ struct MasksSection: View {
             MaskParameterControls(mask: Binding(get: { session.selectedMask },
                                                 set: { session.selectedMask = $0 }),
                                   interaction: interaction)
+
+            if let onMatchStyleHere {
+                Button(action: onMatchStyleHere) {
+                    Label("Match a Style Here", systemImage: "photo.artframe")
+                        .font(.footnote)
+                }
+                .buttonStyle(.bordered)
+                .disabled(session.isSolving)
+                Text("Fits a style to this area alone. For a mask that finds something — the subject, the shadows, a colour — the same area of the style photo is what it matches against.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             labelledSlider(String(localized: "Mask Opacity"),
                            value: Binding(get: { session.selectedLayerOpacity },

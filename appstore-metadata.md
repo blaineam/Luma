@@ -6,48 +6,99 @@
 Luma Editor
 
 ## subtitle
-Auto edit images in your style
+Style matching, full controls
 
 ## description
-Welcome to Luma Editor!
-An easy to use app that lets you edit your photos in your own style.
+Luma turns a look you like into adjustments you can actually edit.
 
-Its as easy as:
+Pick a few photos whose look you love. Luma studies one, works out how to get your photo there, and hands you the result as real adjustments — not a filter you can only turn up or down.
 
-1. Choose photos that have your unique style in them.
+HOW IT WORKS
 
-2. Choose photos you want to edit with those styles.
+1. Choose photos that have the look you want. These become your styles.
+2. Choose photos to develop. Luma matches each one to the closest style.
+3. Open Adjust and change anything you like, then save.
 
-3. Apply final adjustments to the style intensity and Save back to your photos library
+A REAL EDITOR UNDERNEATH
 
-Luma Editor also works with Shortcuts and Siri:
+Every match arrives as a set of sliders you own:
 
-- Apply any of your styles to a photo straight from the Shortcuts app — or let Luma auto-match the closest style — and chain the result into other actions.
-- List your styles, and read or change settings like Default Intensity, all from Shortcuts.
-- Your styles show up in Spotlight, so "Edit with Luma" is never more than a search away.
+- Light: Exposure, Brilliance, Highlights, Shadows, Contrast, Brightness, Black Point, White Point
+- Color: Saturation, Vibrance, Warmth, Tint
+- Detail: Sharpness, Definition, Noise Reduction
+- Effects: Vignette, Grain
+- Tone curves for RGB and each channel
+- An eight-band colour mixer — hue, saturation and luminance per colour family
+- Split toning for the shadows and highlights
 
-Note:
-Luma Editor applies all edits on device, does not rely on any third party libraries, No User Data is collected.
+Pinch to zoom, drag to pan, and tap once to compare with the original at any zoom. Undo and redo step through your edits one at a time.
+
+MASKS
+
+Apply an adjustment to part of the photo instead of all of it:
+
+- Linear and radial gradients you place by dragging on the image
+- Luminance range — only the shadows, only the highlights
+- Colour range — only the blues, only the greens
+- Subject, Background and People, found on device
+
+Each mask gets its own complete set of adjustments, and you can match a style to a mask alone — your subject against their subject.
+
+NON-DESTRUCTIVE IN PHOTOS
+
+Luma edits in place the way Photos does. Your original is never touched, Revert to Original always works, edits sync through iCloud Photos, and reopening a photo brings back every slider exactly where you left it.
+
+Luma also adds itself to the Photos editing screen: tap Edit, then the extensions button, then Luma, and the whole editor is there on that photo.
+
+TAKE IT ELSEWHERE
+
+Export any look as Adobe Camera Raw settings for Lightroom, as a 3D LUT (.cube) for video work, or as JSON.
+
+SHORTCUTS AND SIRI
+
+- Apply any style to a photo from the Shortcuts app, or let Luma auto-match
+- List your styles, read and change settings
+- Your styles appear in Spotlight, so "Edit with Luma" is a search away
+
+RAW
+
+RAW captures develop through the full sensor data, so the sliders work with all the highlight headroom your camera recorded.
+
+Everything happens on device. No accounts, no third-party libraries, no data collected.
 
 ## keywords
-Luma,Photo Editor, our Style,Develop,Edit,Automatic,Magic,Color Match,Visual Similarity,edit images
+photo editor,curves,masks,color grading,style match,raw,subject,adjustments,LUT,develop
 
 ## promotional_text
-Auto edit your photos in your own style!
+Match a look you love — then keep every slider. Curves, colour mixer, masks, and edits that stay editable in Photos.
 
 ## whats_new
-Now fully localized in 8 languages: Simplified Chinese, Japanese, German, French, Spanish, Korean, Brazilian Portuguese, and Italian. Styles, Shortcuts, and every screen now read naturally in your language.
+Luma is a real editor now.
 
-New Feedback & Support:
-- Contact the developer directly from the app to ask a question or report an issue.
-- Spotted an awkward translation? Send translation feedback in one tap and help make Luma better in your language.
+A style match used to end in pixels — the only thing left to change was how much of it you wanted. Now it arrives as adjustments you own.
 
-Rating improvements:
-- The rate-Luma prompt now appears at a sensible moment and no longer disables itself forever after one dismissal.
+THE EDITOR
+- Every match becomes real sliders: Exposure, Brilliance, Highlights, Shadows, Contrast, Brightness, Black Point, White Point, Saturation, Vibrance, Warmth, Tint, Sharpness, Definition, Noise Reduction, Vignette and Grain
+- Tone curves for RGB and each channel, an eight-band colour mixer, and split toning
+- Pinch to zoom, drag to pan, and a compare button that works at any zoom
+- Undo and redo, one step at a time
+- Intensity now scales the adjustments themselves, so every slider stays meaningful at any setting
 
-Also in this release:
-- Fixed a hang in the photo library when applying styles to empty photo selections.
-- Stability and reliability improvements throughout.
+MASKS
+- Linear and radial gradients placed by dragging on the photo
+- Luminance range and colour range
+- Subject, Background and People, found on device
+- Each mask has its own full set of adjustments, and a style can be matched to one mask alone
+
+IN THE PHOTOS APP
+- Luma now appears in the Photos editing screen: Edit, then the extensions button, then Luma
+- Edits are non-destructive: your original is untouched, Revert to Original works, and reopening a photo restores every slider
+
+ALSO
+- RAW files develop through the full sensor data
+- Export a look as Lightroom (XMP) settings, a 3D LUT (.cube), or JSON
+- Fixed saved edits coming back rotated
+- Faster launch
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/

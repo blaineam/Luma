@@ -75,9 +75,13 @@ struct AdjustmentsEditorContent: View {
     private static let sidePanelThreshold: CGFloat = 640
     private static let sidePanelWidth: CGFloat = 360
 
+    /// Where a picked style should land.
+    private enum StyleTarget { case wholePhoto, selectedMask }
+
     @State private var section: Section = .light
     @State private var isComparing = false
     @State private var isStylePickerPresented = false
+    @State private var styleTarget: StyleTarget = .wholePhoto
 
     /// True while a gradient mask is selected in the Masks section — the
     /// only time the photo is a drawing surface rather than a viewer.
@@ -114,8 +118,20 @@ struct AdjustmentsEditorContent: View {
         }
         .sheet(isPresented: $isStylePickerPresented) {
             StyleGridPicker(items: styles) { item in
-                session.matchStyle(item.image, identifier: item.id, title: item.title)
+                switch styleTarget {
+                case .wholePhoto:
+                    session.matchStyle(item.image, identifier: item.id, title: item.title)
+                case .selectedMask:
+                    session.matchStyleInSelectedLayer(item.image, title: item.title)
+                }
             }
+        }
+        .alert("Couldn't Match That Area",
+               isPresented: Binding(get: { session.matchFailure != nil },
+                                    set: { if !$0 { session.matchFailure = nil } })) {
+            Button("OK", role: .cancel) { session.matchFailure = nil }
+        } message: {
+            Text(session.matchFailure ?? "")
         }
         .task { styleLibrary.load() }
     }
@@ -205,7 +221,12 @@ struct AdjustmentsEditorContent: View {
                     case .toning:
                         SplitToningEditor(toning: $session.adjustments.splitToning, interaction: interaction)
                     case .masks:
-                        MasksSection(session: session, interaction: interaction)
+                        MasksSection(session: session,
+                                     interaction: interaction,
+                                     onMatchStyleHere: styles.isEmpty ? nil : {
+                                         styleTarget = .selectedMask
+                                         isStylePickerPresented = true
+                                     })
                     default:
                         if let group = section.group {
                             ForEach(LumaAdjustments.sliders(in: group)) { slider in
@@ -249,6 +270,7 @@ struct AdjustmentsEditorContent: View {
 
                 if !styles.isEmpty {
                     Button {
+                        styleTarget = .wholePhoto
                         isStylePickerPresented = true
                     } label: {
                         Label(session.styleTitle == nil ? String(localized: "Match a Style") : String(localized: "Change Style"),

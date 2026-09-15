@@ -45,6 +45,9 @@ enum StyleSolver {
     /// set of small, mutually-cancelling adjustments.
     static let convergedDistance: Float = 0.02
 
+    /// Below this mean chroma an image has no colour worth comparing.
+    private static let chromaFloor: Float = 0.02
+
     /// Long edge both images are analysed at. Style is a global property, so
     /// this is plenty of detail, and it keeps a full solve — which renders
     /// the photo a hundred-odd times — down to about a second.
@@ -54,16 +57,33 @@ enum StyleSolver {
 
     /// Fits an adjustment recipe that makes `target` read like `reference`.
     static func solve(reference: UIImage, target: UIImage) -> LumaAdjustments {
+        solve(reference: reference, target: target, region: nil) ?? .identity
+    }
+
+    /// Fits a recipe that makes `target` read like `reference` **inside a
+    /// region**.
+    ///
+    /// For a mask that describes content — the subject, the shadows, the
+    /// blues — the same mask is applied to the reference too, so the fit is
+    /// region against region: your subject against their subject. A gradient
+    /// has no such meaning on someone else's photo, so a geometric mask
+    /// measures your region against their whole frame.
+    ///
+    /// Returns nil when the region cannot be measured — no subject found, a
+    /// mask that covers almost nothing — rather than quietly fitting to a
+    /// handful of pixels.
+    static func solve(reference: UIImage, target: UIImage, region: LumaMask?) -> LumaAdjustments? {
         // Both signatures are taken through the *same* probe — same scale,
         // same resampler, same readback format. Measuring the reference one
         // way and the render another leaves a constant bias that the
         // refinement then "corrects" with real slider movement, so solving a
         // photo against itself would drift instead of returning nothing.
-        guard let referenceProbe = SolverProbe(image: reference, size: analysisSize),
+        let referenceRegion = (region?.kind.isGeometric ?? true) ? nil : region
+        guard let referenceProbe = SolverProbe(image: reference, size: analysisSize, mask: referenceRegion),
               let referenceSignature = referenceProbe.signature(for: .identity),
-              let probe = SolverProbe(image: target, size: analysisSize),
+              let probe = SolverProbe(image: target, size: analysisSize, mask: region),
               let targetSignature = probe.signature(for: .identity) else {
-            return .identity
+            return nil
         }
 
         var adjustments = tonalSeed(reference: referenceSignature, target: targetSignature)
@@ -190,12 +210,25 @@ enum StyleSolver {
         // Saturation moves the whole chroma distribution; vibrance is what is
         // left once you account for the least-saturated pixels moving more
         // than the most-saturated ones.
-        let chromaRatio = reference.meanChroma / max(target.meanChroma, 1e-3)
-        a.saturation = LumaAdjustments.clamp(chromaRatio - 1, -1, 1)
+        //
+        // Both ratios are only meaningful when there is chroma on at least
+        // one side. With two near-achromatic images — a black-and-white
+        // photo matched to a black-and-white style, or a mask over a grey
+        // region — the numerator and the floored denominator produce a
+        // ratio of zero, which reads as "desaturate completely". Nothing
+        // downstream corrects it either: the refinement scores chroma
+        // difference, and between two greys there is none. The result was a
+        // recipe that looked right but showed Saturation pinned at −100.
+        if reference.meanChroma > Self.chromaFloor || target.meanChroma > Self.chromaFloor {
+            let chromaRatio = reference.meanChroma / max(target.meanChroma, Self.chromaFloor)
+            a.saturation = LumaAdjustments.clamp(chromaRatio - 1, -1, 1)
+        }
 
-        let lowRatio = reference.lowChromaMean / max(target.lowChromaMean, 1e-3)
-        let highRatio = reference.highChromaMean / max(target.highChromaMean, 1e-3)
-        a.vibrance = LumaAdjustments.clamp((lowRatio - highRatio) * 0.8, -1, 1)
+        if reference.highChromaMean > Self.chromaFloor || target.highChromaMean > Self.chromaFloor {
+            let lowRatio = reference.lowChromaMean / max(target.lowChromaMean, Self.chromaFloor)
+            let highRatio = reference.highChromaMean / max(target.highChromaMean, Self.chromaFloor)
+            a.vibrance = LumaAdjustments.clamp((lowRatio - highRatio) * 0.8, -1, 1)
+        }
 
         adjustments = a
         return a
@@ -400,8 +433,12 @@ final class SolverProbe {
     private let width: Int
     private let height: Int
     private var buffer: [UInt8]
+    /// Per-pixel mask weight, or nil for the whole frame.
+    private let weights: [Float]?
 
-    init?(image source: UIImage, size: Int = StyleSolver.analysisSize) {
+    /// Fails when the photo cannot be read, or when `mask` is given and
+    /// produces nothing to measure.
+    init?(image source: UIImage, size: Int = StyleSolver.analysisSize, mask: LumaMask? = nil) {
         guard let scaled = source.scaleImage(toLongEdge: CGFloat(size)),
               let cgImage = scaled.fixOrientation().cgImage else { return nil }
         self.width = cgImage.width
@@ -414,6 +451,57 @@ final class SolverProbe {
             .cacheIntermediates: false,
         ])
         self.renderer = LumaRenderer(context: context)
+
+        if let mask {
+            // Measured once, on the untouched photo. Recomputing the region
+            // as the sliders move would let the thing being optimized move
+            // underneath the optimizer — a luminance mask would slide up the
+            // tone range every time exposure was raised.
+            guard let weights = Self.weights(for: mask,
+                                             image: image,
+                                             context: context,
+                                             width: width,
+                                             height: height) else { return nil }
+            self.weights = weights
+        } else {
+            self.weights = nil
+        }
+    }
+
+    private static func weights(for mask: LumaMask,
+                                image: CIImage,
+                                context: CIContext,
+                                width: Int,
+                                height: Int) -> [Float]? {
+        let layer = MaskedLayer(mask: mask)
+        guard let maskImage = MaskRenderer.mask(for: layer,
+                                                source: image,
+                                                current: image,
+                                                extent: image.extent,
+                                                cache: MaskCache()) else { return nil }
+
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        pixels.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            context.render(maskImage,
+                           toBitmap: base,
+                           rowBytes: width * 4,
+                           bounds: CGRect(x: 0, y: 0, width: width, height: height),
+                           format: .RGBA8,
+                           colorSpace: space)
+        }
+
+        var weights = [Float](repeating: 0, count: width * height)
+        var total: Float = 0
+        for i in 0..<(width * height) {
+            let weight = Float(pixels[i * 4 + 3]) / 255
+            weights[i] = weight
+            total += weight
+        }
+        // Too little coverage to describe a look with.
+        guard total >= 8 else { return nil }
+        return weights
     }
 
     func signature(for adjustments: LumaAdjustments) -> ImageSignature? {
@@ -429,7 +517,7 @@ final class SolverProbe {
                            format: .RGBA8,
                            colorSpace: space)
         }
-        return ImageSignature.make(rgba: buffer, pixelCount: width * height)
+        return ImageSignature.make(rgba: buffer, pixelCount: width * height, weights: weights)
     }
 }
 

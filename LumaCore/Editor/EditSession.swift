@@ -47,6 +47,8 @@ final class EditSession: ObservableObject {
     }
     @Published private(set) var isRendering = false
     @Published private(set) var isSolving = false
+    /// Why the last style match produced nothing, when it did.
+    @Published var matchFailure: String?
     /// Name of the style the current recipe was fitted from, when there is one.
     @Published var styleTitle: String?
     @Published var styleIdentifier: String?
@@ -343,23 +345,58 @@ final class EditSession: ObservableObject {
     /// Fits a fresh recipe from a style photo. Runs off the main actor: a
     /// solve renders the photo a hundred-odd times at thumbnail size.
     ///
-    /// The fit is global by design — it replaces the base adjustments and
-    /// leaves any masked layers alone, so a local correction survives trying
-    /// a different look underneath it.
+    /// The global fit replaces the base adjustments and leaves any masked
+    /// layers alone, so a local correction survives trying a different look
+    /// underneath it.
     func matchStyle(_ style: UIImage, identifier: String?, title: String?) {
+        solve(style: style, region: nil) { [weak self] solved in
+            guard let self, let solved else { return }
+            self.commit {
+                self.styleIdentifier = identifier
+                self.styleTitle = title
+                self.recipe.base = solved
+            }
+        }
+    }
+
+    /// Fits a style **into the selected mask**.
+    ///
+    /// For a mask that describes content, the same mask is applied to the
+    /// style photo too, so the fit is region against region — your subject
+    /// against their subject, your shadows against their shadows. The base
+    /// recipe and the other layers are untouched.
+    func matchStyleInSelectedLayer(_ style: UIImage, title: String?) {
+        guard let index = selectedLayerIndex else { return }
+        let region = recipe.layers[index].mask
+        let layerID = recipe.layers[index].id
+        solve(style: style, region: region) { [weak self] solved in
+            guard let self else { return }
+            guard let solved else {
+                self.matchFailure = String(localized: "There wasn't enough of this mask to match a style against — try a larger area, or a mask that finds something in this photo.")
+                return
+            }
+            guard let current = self.recipe.layers.firstIndex(where: { $0.id == layerID }) else { return }
+            self.commit {
+                self.recipe.layers[current].adjustments = solved
+                if self.recipe.layers[current].name == nil, let title {
+                    self.recipe.layers[current].name = title
+                }
+            }
+        }
+    }
+
+    private func solve(style: UIImage,
+                       region: LumaMask?,
+                       completion: @escaping (LumaAdjustments?) -> Void) {
         guard !isSolving else { return }
         isSolving = true
+        matchFailure = nil
         let source = original
         Task.detached(priority: .userInitiated) {
-            let solved = StyleSolver.solve(reference: style, target: source)
+            let solved = StyleSolver.solve(reference: style, target: source, region: region)
             await MainActor.run { [weak self] in
-                guard let self else { return }
-                self.commit {
-                    self.styleIdentifier = identifier
-                    self.styleTitle = title
-                    self.recipe.base = solved
-                }
-                self.isSolving = false
+                completion(solved)
+                self?.isSolving = false
             }
         }
     }
