@@ -123,15 +123,17 @@ enum LumaPhotoEditor {
         let output = PHContentEditingOutput(contentEditingInput: loaded.input)
         output.adjustmentData = adjustmentData
 
-        let preferHEIF = loaded.input.uniformTypeIdentifier.map { $0.contains("heic") || $0.contains("heif") } ?? false
-        guard let data = renderedData(payload, using: loaded, preferHEIF: preferHEIF) else {
+        guard let data = renderedData(payload, using: loaded, destination: output.renderedContentURL) else {
+            LumaDiagnostics.log("app: render produced no data")
             completion(.failure(LumaPhotoEditorError.renderFailed))
             return
         }
 
         do {
-            try data.write(to: output.renderedContentURL, options: .atomic)
+            try write(data, to: output.renderedContentURL)
+            LumaDiagnostics.log("app: wrote \(data.count) bytes to \(output.renderedContentURL.lastPathComponent)")
         } catch {
+            LumaDiagnostics.log("app: write failed — \(error.localizedDescription)")
             completion(.failure(LumaPhotoEditorError.writeFailed(error.localizedDescription)))
             return
         }
@@ -168,15 +170,32 @@ enum LumaPhotoEditor {
     /// with the tag cleared.
     static func renderedData(_ payload: LumaEditPayload,
                              using loaded: LoadedEdit,
-                             preferHEIF: Bool) -> Data? {
+                             destination: URL) -> Data? {
         let rendered = LumaRenderer.shared.apply(payload.effectiveRecipe,
                                                  to: loaded.baseImage,
                                                  masks: MaskCache())
         let orientation = loaded.input.fullSizeImageOrientation
         let stored = rendered.oriented(forExifOrientation: inverseOrientation(orientation))
+
+        // The format follows the URL Photos handed us, not the original's
+        // type. Photos names that file, and writing HEIF bytes into a path
+        // it called ".jpeg" is a file it cannot read back.
+        let preferHEIF = ["heic", "heif"].contains(destination.pathExtension.lowercased())
         return LumaRenderer.shared.encode(stored,
                                           orientation: CGImagePropertyOrientation(rawValue: UInt32(max(orientation, 1))) ?? .up,
                                           preferHEIF: preferHEIF)
+    }
+
+    /// Writes the rendered photo where Photos asked for it.
+    ///
+    /// Deliberately **not** an atomic write. An atomic write creates a
+    /// temporary sibling and renames it, which needs write access to the
+    /// containing directory — and inside a Photos editing extension the
+    /// sandbox extension grants that *file*, not the folder around it. The
+    /// write then fails, the extension hands back nil, and Photos reports
+    /// only that it could not save the image.
+    static func write(_ data: Data, to destination: URL) throws {
+        try data.write(to: destination)
     }
 
     /// The EXIF orientation that undoes another.

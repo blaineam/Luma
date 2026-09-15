@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.0 (build 16) — unreleased
+## 2.0.0 — unreleased
 
 ### Added
 - **Luma is a real editor now, not a look matcher.** A style match used to end in pixels: the reference photo's colour distribution was moved onto yours and the result alpha-blended back, so the only thing left to tune was "how much of it". Matching now produces a **recipe** — a set of adjustments you own and can keep editing.
@@ -30,6 +30,8 @@
 - **The editor lays out for the screen it's on.** Once there's width to spare — landscape, iPad, a Mac window — the controls move into a panel beside the photo instead of squeezing it from below.
 
 ### Fixed
+- **The Photos extension could not save.** Two causes in the handover back to Photos. The rendered file was written with an *atomic* write, which creates a temporary sibling and renames it — that needs write access to the containing directory, and inside an editing extension the sandbox grants the *file*, not the folder around it. And the format was chosen from the original's type rather than from the path Photos actually handed over, so a HEIF payload could land in a file Photos had named `.jpeg`. The write is now direct, and the format follows the destination URL.
+- **The Mac Catalyst extension was rejected at upload (ITMS-90296).** Every executable in a Mac App Store submission must declare `com.apple.security.app-sandbox`, appex included. The app got it by default; the extension's own entitlements file overrode that default without re-declaring it.
 - **Matching a black-and-white photo pinned Saturation at −100.** With no colour on either side, the chroma ratio was zero over a floored denominator, which reads as "desaturate completely" — and nothing downstream corrected it, because the refinement scores chroma *difference* and between two greys there is none. The look was unaffected but the slider was visibly, wrongly at the end of its travel. The seed now leaves saturation and vibrance alone when neither image has colour to compare.
 - **The stored edit format is version 3** (masked layers). Version 2 payloads — every edit already saved by an earlier build — still decode, and still reopen with their sliders intact.
 - **Saved edits came back rotated 90°.** Two causes, found in that order. A `CIImage` loaded from a file keeps that file's metadata, and it survives `oriented(forExifOrientation:)` — which rotates the *pixels* but leaves the EXIF tag saying "rotate me" — and `CIContext`'s encoders wrote that tag straight into the output. Clearing the tag was not enough on device, which showed the second cause: Photos applies the **asset's** orientation to the file an editing extension hands back, so upright pixels get rotated again whatever their own tag says. The render now happens in display space (where a gradient was placed, and where a vignette belongs) and is then rotated back into the original's stored pixel layout and stamped with the original's orientation tag — so the rendered file describes itself exactly the way the original does, and is right whichever of the two Photos actually honours.
@@ -41,6 +43,7 @@
 - The photo picker button is labelled **Edit** rather than "Edits".
 
 ### Changed
+- **`[ci skip]` in a commit subject now stops an Xcode Cloud run.** Xcode Cloud has no built-in skip condition, so every source commit started a run — and every run that finishes uploads a build and consumes an App Store Connect build number. Iteration builds that go to a device by `devicectl` have no business doing that.
 - **Export says what it can't carry.** Neither Camera Raw settings nor a `.cube` LUT can express "only here", so exporting an edit that has masks now says up front how many masked adjustments are being left out, instead of handing over a file that quietly isn't the edit on screen.
 - App Intents (**Apply Style**, and the in-app batch) develop through the new solver and renderer, so a Shortcut produces the same edit as the app.
 - The in-app usage guide describes the Adjust editor in place of the old style-swap button (the style picker moved inside the editor).

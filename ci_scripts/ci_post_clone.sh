@@ -6,6 +6,29 @@
 # started in the first place.
 set -euo pipefail
 
+# ---- explicit skip marker -------------------------------------------------
+# Xcode Cloud has no built-in "skip this commit" condition, so a source commit
+# always starts a run — and every run that reaches the end UPLOADS A BUILD,
+# consuming an App Store Connect build number. During a local iteration loop
+# that is pure waste (and the daily upload cap is real), so `[ci skip]` in the
+# commit subject stops the run here.
+#
+# Use it for work that is going to the device via devicectl, not to TestFlight.
+__REPO_FOR_MSG="${CI_PRIMARY_REPOSITORY_PATH:-$(pwd)}"
+__MESSAGE="$(cd "$__REPO_FOR_MSG" && git log -1 --pretty=%B 2>/dev/null || true)"
+case "$__MESSAGE" in
+    *"[ci skip]"*|*"[skip ci]"*)
+        echo "=============================================================="
+        echo "  BUILD SKIPPED — this is NOT a failure."
+        echo "  The commit message asks for it:"
+        printf '%s\n' "$__MESSAGE" | head -3 | sed 's/^/    /'
+        echo "  Remove the marker to cut an App Store Connect build."
+        echo "=============================================================="
+        exit 1
+        ;;
+esac
+# ---- end explicit skip marker ---------------------------------------------
+
 # ---- docs-only guard ------------------------------------------------------
 # Mirrors the workflow's Files-and-Folders start condition in App Store Connect
 # (that filter is the real gate; this is belt-and-braces for what it misses).

@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Required on Mac Catalyst: every executable in a Mac App Store
+	     submission must declare the sandbox, appex included (ITMS-90296).
+	     iOS ignores it — iOS apps are always sandboxed — so one entitlements
+	     file serves both platforms. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.com.blainemiller.Luma</string>

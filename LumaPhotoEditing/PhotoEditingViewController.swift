@@ -125,28 +125,30 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
 
         DispatchQueue.global(qos: .userInitiated).async {
             guard let base = LumaPhotoEditor.baseImage(for: input) else {
-                logger.error("Original image unreadable at finish")
+                LumaDiagnostics.log("extension: original image unreadable")
                 completionHandler(nil)
                 return
             }
             let output = PHContentEditingOutput(contentEditingInput: input)
             output.adjustmentData = payload.adjustmentData()
+            let destination = output.renderedContentURL
+            LumaDiagnostics.log("extension: finishing into \(destination.lastPathComponent), source type \(input.uniformTypeIdentifier ?? "unknown"), orientation \(input.fullSizeImageOrientation), base \(Int(base.extent.width))x\(Int(base.extent.height))")
 
-            let preferHEIF = input.uniformTypeIdentifier.map { $0.contains("heic") || $0.contains("heif") } ?? false
             // Shares the app's save path, including the rotation back into
             // the original's stored layout — a second implementation here is
             // how the two would drift apart.
             let loaded = LoadedEdit(input: input, payload: nil, baseImage: base)
-            guard let data = LumaPhotoEditor.renderedData(payload, using: loaded, preferHEIF: preferHEIF) else {
-                logger.error("Render failed at finish")
+            guard let data = LumaPhotoEditor.renderedData(payload, using: loaded, destination: destination) else {
+                LumaDiagnostics.log("extension: render produced no data")
                 completionHandler(nil)
                 return
             }
             do {
-                try data.write(to: output.renderedContentURL, options: .atomic)
+                try LumaPhotoEditor.write(data, to: destination)
+                LumaDiagnostics.log("extension: wrote \(data.count) bytes, handing back to Photos")
                 completionHandler(output)
             } catch {
-                logger.error("Could not write the rendered photo: \(error.localizedDescription, privacy: .public)")
+                LumaDiagnostics.log("extension: write failed — \(error.localizedDescription)")
                 completionHandler(nil)
             }
         }
