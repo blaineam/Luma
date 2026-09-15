@@ -45,13 +45,58 @@ enum CullingAnalyzer {
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
 
         let luminance = luminanceBuffer(pixels, width: width, height: height)
+        let frameSharpness = sharpness(of: luminance, width: width, height: height)
+
+        // What is this a photo of? Everything below is judged against that
+        // answer rather than against the frame as a whole.
+        let subject = SubjectAnalysis.subject(in: cgImage)
         let faces = faceQuality(for: cgImage)
 
-        return PhotoQuality(sharpness: sharpness(of: luminance, width: width, height: height),
+        var subjectSharpness: Float?
+        var eyeSharpness: Float?
+        var motion: Float = 0
+        var composition: Float = 0.5
+
+        if let subject {
+            subjectSharpness = sharpness(of: luminance, width: width, height: height,
+                                         region: subject.bounds)
+            if let eyes = subject.eyes {
+                eyeSharpness = sharpness(of: luminance, width: width, height: height, region: eyes)
+            }
+            motion = directionalBlur(of: luminance, width: width, height: height,
+                                     region: subject.bounds)
+            composition = SubjectAnalysis.composition(subject: subject.bounds,
+                                                      coverage: subject.coverage)
+        } else {
+            // No subject: the frame is the subject. Directional blur still
+            // means something — a smeared landscape is a smeared landscape.
+            motion = directionalBlur(of: luminance, width: width, height: height,
+                                     region: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+
+        var expression: Float?
+        var gaze: Float?
+        if faces.count > 0 {
+            let reading = SubjectAnalysis.faceExpression(in: cgImage)
+            expression = SubjectAnalysis.expression(eyeOpenness: reading.eyeOpenness,
+                                                    smile: reading.smile)
+            gaze = SubjectAnalysis.gaze(yaw: reading.yaw, roll: reading.roll)
+        }
+
+        return PhotoQuality(sharpness: frameSharpness,
+                            subjectSharpness: subjectSharpness,
+                            eyeSharpness: eyeSharpness,
+                            motionBlur: motion,
                             faceQuality: faces.best,
+                            expression: expression,
+                            gaze: gaze,
+                            composition: composition,
+                            subjectCoverage: subject?.coverage ?? 0,
                             clipping: clipping(of: luminance),
                             contrast: contrast(of: luminance),
-                            faceCount: faces.count)
+                            faceCount: faces.count,
+                            animalCount: subject?.animalCount ?? 0,
+                            hasSubject: subject != nil)
     }
 
     private static func luminanceBuffer(_ pixels: [UInt8], width: Int, height: Int) -> [Float] {
@@ -97,6 +142,98 @@ enum CullingAnalyzer {
         // absolute number.
         let scaled = variance * 900
         return min(scaled / (scaled + 1), 1)
+    }
+
+    /// Sharpness inside a normalized region of the frame (origin top-left).
+    ///
+    /// The whole point of the subject work: a photo whose background is
+    /// crisp and whose subject is soft should lose to one where that is
+    /// reversed, and a measure over the whole frame cannot tell them apart.
+    static func sharpness(of luminance: [Float], width: Int, height: Int,
+                          region: CGRect) -> Float {
+        let box = pixelBox(region, width: width, height: height)
+        guard box.width > 2, box.height > 2 else {
+            // Too small to measure — fall back to the frame rather than
+            // reporting a confident zero.
+            return sharpness(of: luminance, width: width, height: height)
+        }
+        var sum: Float = 0, sumSquares: Float = 0, count: Float = 0
+        for y in max(box.minY, 1)..<min(box.maxY, height - 1) {
+            for x in max(box.minX, 1)..<min(box.maxX, width - 1) {
+                let i = y * width + x
+                let laplacian = 4 * luminance[i]
+                    - luminance[i - 1] - luminance[i + 1]
+                    - luminance[i - width] - luminance[i + width]
+                sum += laplacian
+                sumSquares += laplacian * laplacian
+                count += 1
+            }
+        }
+        guard count > 0 else { return sharpness(of: luminance, width: width, height: height) }
+        let mean = sum / count
+        let variance = max(sumSquares / count - mean * mean, 0)
+        let scaled = variance * 900
+        return min(scaled / (scaled + 1), 1)
+    }
+
+    /// How one-directional the blur is in a region, 0…1.
+    ///
+    /// Compares gradient energy along four orientations. Defocus is
+    /// isotropic — it softens every direction equally — while camera shake
+    /// and a moving subject smear along one axis and leave the perpendicular
+    /// one comparatively intact. The ratio between the weakest and strongest
+    /// orientation is therefore "did something move", separately from "is it
+    /// soft".
+    ///
+    /// Gated on there being real detail to judge: a smooth region (a sky, a
+    /// wall) has almost no gradient in any direction, and the ratio between
+    /// two near-zero numbers is noise, not motion.
+    static func directionalBlur(of luminance: [Float], width: Int, height: Int,
+                                region: CGRect) -> Float {
+        let box = pixelBox(region, width: width, height: height)
+        guard box.width > 4, box.height > 4 else { return 0 }
+
+        // Horizontal, vertical, and both diagonals.
+        let offsets: [(dx: Int, dy: Int)] = [(1, 0), (0, 1), (1, 1), (1, -1)]
+        var energy = [Float](repeating: 0, count: offsets.count)
+        var count: Float = 0
+
+        for y in max(box.minY, 1)..<min(box.maxY, height - 1) {
+            for x in max(box.minX, 1)..<min(box.maxX, width - 1) {
+                let i = y * width + x
+                for (index, offset) in offsets.enumerated() {
+                    let j = i + offset.dy * width + offset.dx
+                    let difference = luminance[i] - luminance[j]
+                    energy[index] += difference * difference
+                }
+                count += 1
+            }
+        }
+        guard count > 0 else { return 0 }
+        for index in energy.indices { energy[index] /= count }
+
+        guard let strongest = energy.max(), let weakest = energy.min() else { return 0 }
+        // Not enough detail anywhere to say anything.
+        guard strongest > 0.00002 else { return 0 }
+
+        let anisotropy = 1 - (weakest / strongest)
+        // Some anisotropy is normal — real scenes have horizons and edges —
+        // so only the strongly directional part counts as motion.
+        return min(max((anisotropy - 0.45) / 0.45, 0), 1)
+    }
+
+    /// A normalized rect (origin top-left) as pixel bounds, clamped.
+    private static func pixelBox(_ region: CGRect, width: Int, height: Int)
+        -> (minX: Int, minY: Int, maxX: Int, maxY: Int, width: Int, height: Int) {
+        // Scale first, then round. Rounding the normalized value up lands
+        // on 1.0 for anything above zero, which quietly expands every
+        // region to the whole frame — and a subject measure that is really
+        // a frame measure is the bug this file exists to fix.
+        let minX = max(0, min(width, Int((region.minX * CGFloat(width)).rounded(.down))))
+        let maxX = max(0, min(width, Int((region.maxX * CGFloat(width)).rounded(.up))))
+        let minY = max(0, min(height, Int((region.minY * CGFloat(height)).rounded(.down))))
+        let maxY = max(0, min(height, Int((region.maxY * CGFloat(height)).rounded(.up))))
+        return (minX, minY, maxX, maxY, max(0, maxX - minX), max(0, maxY - minY))
     }
 
     static func clipping(of luminance: [Float]) -> Float {
@@ -183,6 +320,40 @@ enum CullingAnalyzer {
         }
     }
 
+    /// How far apart in time two photos can be and still be the same moment.
+    ///
+    /// Appearance alone is not enough once the input is a whole day rather
+    /// than one burst: consecutive scenes in the same room, on the same
+    /// hillside, at the same table look alike, and single-link clustering
+    /// will happily chain them into one enormous group with a single
+    /// "keeper" standing for the afternoon. Time is what separates "three
+    /// frames of the same thing" from "the same place, an hour later".
+    ///
+    /// Two minutes is deliberately generous: it covers reframing, changing
+    /// a lens, waiting for someone to look up — and it is far short of the
+    /// gap between two things worth photographing separately.
+    static let sameMomentInterval: TimeInterval = 120
+
+    /// Groups by appearance *and* capture time.
+    ///
+    /// Both must agree. Photos that look alike but were taken an hour apart
+    /// are two photographs, not a burst, and picking one of them to keep is
+    /// not a decision anyone asked for.
+    static func group(prints: [VNFeaturePrintObservation?],
+                      dates: [Date?],
+                      threshold: Float = duplicateDistance,
+                      interval: TimeInterval = sameMomentInterval) -> [Int] {
+        guard prints.count == dates.count else { return group(prints: prints, threshold: threshold) }
+        return group(count: prints.count, threshold: threshold) { a, b in
+            guard let first = prints[a], let second = prints[b] else { return nil }
+            if let dateA = dates[a], let dateB = dates[b],
+               abs(dateA.timeIntervalSince(dateB)) > interval {
+                return nil
+            }
+            return distance(first, second)
+        }
+    }
+
     /// The clustering itself, over any notion of distance.
     ///
     /// Separated from Vision deliberately: this is the part with the logic
@@ -219,7 +390,8 @@ enum CullingAnalyzer {
     /// Groups the candidates and marks the best of each.
     static func cull(_ candidates: [CullCandidate], prints: [VNFeaturePrintObservation?]) -> [CullGroup] {
         guard candidates.count == prints.count else { return [] }
-        return cull(candidates, assignments: group(prints: prints))
+        return cull(candidates, assignments: group(prints: prints,
+                                                   dates: candidates.map(\.captureDate)))
     }
 
     static func cull(_ candidates: [CullCandidate], assignments: [Int]) -> [CullGroup] {
@@ -230,13 +402,20 @@ enum CullingAnalyzer {
             var copy = candidate
             copy.groupIndex = assignments[index]
             copy.isKeeper = false
+
             byGroup[assignments[index], default: []].append(copy)
         }
 
         return byGroup.keys.sorted().map { key in
             var members = byGroup[key] ?? []
             members.sort { $0.quality.score > $1.quality.score }
-            if !members.isEmpty { members[0].isKeeper = true }
+            // A pick someone made by hand outranks the score. Re-analysing
+            // should never quietly overrule a decision already taken.
+            if let manual = members.firstIndex(where: { $0.isManualPick }) {
+                members[manual].isKeeper = true
+            } else if !members.isEmpty {
+                members[0].isKeeper = true
+            }
             return CullGroup(id: key, candidates: members)
         }
     }

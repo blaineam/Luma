@@ -77,7 +77,9 @@ final class CullingModel: ObservableObject {
                 guard let image = PhotoLibraryManager.shared.fetchCurrent(
                     for: asset, targetSize: CGSize(width: 1024, height: 1024)) else { return }
                 guard let quality = CullingAnalyzer.quality(of: image) else { return }
-                candidates.append(CullCandidate(id: asset.localIdentifier, quality: quality))
+                candidates.append(CullCandidate(id: asset.localIdentifier,
+                                                quality: quality,
+                                                captureDate: asset.creationDate))
                 prints.append(CullingAnalyzer.featurePrint(of: image))
                 previews[asset.localIdentifier] = image.scaleImage(toLongEdge: 320)
             }
@@ -88,12 +90,25 @@ final class CullingModel: ObservableObject {
     }
 
     /// Moves the pick within a group.
+    ///
+    /// Marks it as chosen by hand, so a later re-analysis leaves it alone.
     func setKeeper(_ id: String, inGroup groupID: Int) {
         guard let groupIndex = groups.firstIndex(where: { $0.id == groupID }) else { return }
         for index in groups[groupIndex].candidates.indices {
-            groups[groupIndex].candidates[index].isKeeper = groups[groupIndex].candidates[index].id == id
+            let isPick = groups[groupIndex].candidates[index].id == id
+            groups[groupIndex].candidates[index].isKeeper = isPick
+            groups[groupIndex].candidates[index].isManualPick = isPick
         }
     }
+
+    /// Every keeper, best group first — what "open these in the editor"
+    /// means.
+    var keeperIDs: [String] {
+        groups.filter(\.isDecision).compactMap(\.keeper).map(\.id)
+    }
+
+    /// Groups whose top two were nearly tied: the ones worth your eyes.
+    var closeCalls: [CullGroup] { groups.filter(\.isCloseCall) }
 
     /// Files the result where Photos can show it.
     ///
@@ -161,6 +176,12 @@ struct CullingView: View {
 
     @State private var options = CullTagOptions.load()
     @State private var isShowingOptions = false
+    /// The group open in the full-size reviewer.
+    @State private var reviewingGroup: Int?
+    /// Asset the user asked to open in the editor.
+    var onEditAsset: ((String) -> Void)?
+    /// Every keeper, opened in the editor at once.
+    var onEditKeepers: (([String]) -> Void)?
 
     var body: some View {
         NavigationStack {
@@ -191,6 +212,19 @@ struct CullingView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { isPresented = false }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            onEditKeepers?(model.keeperIDs)
+                        } label: {
+                            Label("Edit the Picks", systemImage: "slider.horizontal.3")
+                        }
+                        .disabled(model.keeperIDs.isEmpty)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .disabled(model.decisions.isEmpty || model.isAnalyzing)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
                         options.save()
@@ -210,15 +244,35 @@ struct CullingView: View {
             } message: {
                 Text(model.message ?? "")
             }
+            .sheet(item: Binding(get: { reviewingGroup.map(ReviewRequest.init) },
+                                 set: { reviewingGroup = $0?.id })) { request in
+                CullReviewView(model: model, groupID: request.id, onEdit: onEditAsset)
+            }
         }
     }
+
+    /// Identifiable wrapper so the sheet binds to the value rather than to a
+    /// separate Bool — a `.sheet(isPresented:)` reading different state
+    /// races it and builds its body once with nothing selected.
+    private struct ReviewRequest: Identifiable { let id: Int }
 
     private var list: some View {
         List {
             Section {
-                Text("Luma suggests one keeper per set of near-duplicates. Tap another photo to change the pick.")
+                Text("Luma groups what looks like the same moment and suggests one keeper for each. Tap a set to look through it full size and change the pick.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+
+                if !model.closeCalls.isEmpty {
+                    // The groups whose top two were nearly tied are the ones
+                    // where the score is least entitled to the last word.
+                    Label(model.closeCalls.count == 1
+                          ? String(localized: "1 set was a close call — worth a look")
+                          : String(localized: "\(model.closeCalls.count) sets were close calls — worth a look"),
+                          systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
 
                 DisclosureGroup(isExpanded: $isShowingOptions) {
                     Toggle(isOn: $options.tagKeepers) {
@@ -248,14 +302,33 @@ struct CullingView: View {
                 .tint(.accentColor)
             }
             ForEach(model.decisions) { group in
-                Section(String(localized: "\(group.candidates.count) similar photos")) {
+                Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(group.candidates) { candidate in
+                            ForEach(group.ranked) { candidate in
                                 candidateTile(candidate, groupID: group.id)
                             }
                         }
                         .padding(.vertical, 4)
+                    }
+                } header: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(String(localized: "\(group.candidates.count) similar photos"))
+                            if group.isCloseCall {
+                                Text("Close call")
+                                    .font(.caption2)
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        Spacer()
+                        Button {
+                            reviewingGroup = group.id
+                        } label: {
+                            Label("Review", systemImage: "rectangle.and.text.magnifyingglass")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
                     }
                 }
             }
@@ -264,8 +337,12 @@ struct CullingView: View {
     }
 
     private func candidateTile(_ candidate: CullCandidate, groupID: Int) -> some View {
+        // Tapping opens the full-size reviewer rather than silently moving
+        // the pick: at 120 points you cannot see what you would be deciding,
+        // and a mis-tap that reassigns the keeper is worse than one that
+        // opens a screen you can close.
         Button {
-            model.setKeeper(candidate.id, inGroup: groupID)
+            reviewingGroup = groupID
         } label: {
             VStack(spacing: 4) {
                 ZStack(alignment: .topTrailing) {

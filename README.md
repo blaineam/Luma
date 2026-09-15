@@ -19,6 +19,7 @@ Luma learns the look of photos you've already developed ("styles" — reference 
 | `LumaCore/Adjustments/LensDistortion.ci.metal` + `LensDistortion.swift` | The radial lens-distortion warp, as a Core Image kernel. **Needs `MTL_COMPILER_FLAGS = -fcikernel`** — `OTHER_METAL_COMPILER_FLAGS` resolves in the build settings but never reaches the compiler under Xcode 27, and it must be set at **project** scope; at target scope it is ignored. The failure mode is silent: the library builds, and `CIWarpKernel` then reports *"Function does not exist in library data"*. `LensCorrectionTests.testTheDistortionKernelLoads` is the guard. |
 | `LumaCore/Adjustments/LumaGeometry.swift` + `GeometryRenderer.swift` | Reframing: crop, straighten, perspective, quarter turns, mirroring — all as normalized parameters, applied before every other stage. The covering zoom that keeps empty corners out of the frame is bisected against the real content quad, since with a projective transform in play there is no closed form. |
 | `LumaCore/Photos/LumaVideoRenderer.swift` | The same recipe applied to every frame, via `AVVideoComposition` + `AVAssetExportSession`. Content-aware masks are dropped from motion; the composition's render size is measured from the geometry rather than re-derived. |
+| `LumaCore/Culling/SubjectAnalysis.swift` | What a photo is *of*, and the judgement built on it: subject detection (faces → animals → foreground segmentation, in order of how specific an answer they give), composition, expression and gaze. Split into a Vision half and a pure-arithmetic half — all the judgement is in the arithmetic half and is testable, because Vision's detectors do not run on the simulator. |
 | `LumaCore/Culling/` | `PhotoQuality` (sharpness, face capture quality, clipping, contrast, and the score that orders a group) and `CullingAnalyzer` (the measures, feature prints, and the clustering). The clustering is a pure function over a distance closure, separate from Vision — it is the part with logic in it, and feature prints are unavailable on the simulator, so a Vision-coupled test would simply not run. |
 | `LumaCore/Adjustments/HealSpot.swift` + `HealRenderer.swift` | Retouching, kept parametric: a spot is a centre, a radius, a feather and where its replacement comes from, so a blemish removal is still re-editable a month later. Applied straight after reframing and *before* the grade, so the repair is graded along with everything around it. The automatic source search scores candidates on **flatness first** — a patch containing another blemish is exactly what must not be cloned in, and it shows up as spread within the patch whichever way its edge runs. |
 | `LumaCore/Masks/` | Masking: `LumaMask` / `MaskedLayer` / `LumaRecipe` (the model — masks are parameters, never stored pixels) and `MaskRenderer` (gradients from Core Image, range masks derived from the current render, subject/people from Vision, all delivered as alpha for `CIBlendWithMask`). |
@@ -37,6 +38,14 @@ An edit is a `LumaRecipe`: reframing, global `LumaAdjustments`, an ordered list 
 | Colour range | A generated colour cube mapping RGB to a hue-distance weight, gated by saturation so greys are excluded. |
 | Subject / Background | `VNGenerateForegroundInstanceMaskRequest`; Background is the same mask inverted. |
 | People | `VNGeneratePersonSegmentationRequest`. |
+
+### Judging a photo
+
+`PhotoQuality.factors` is the design: a list of `(name, value, weight)` for **whatever could actually be measured**, and `score` is their weighted mean, renormalized over what is present.
+
+That renormalization is the whole point. The previous version branched — `sharpness * 0.7 + exposure * 0.3` with no face, a different formula with one — so every photo without a human in it was silently judged on a different scale, and that scale was "most edge contrast anywhere in the frame". A blurred dog in front of a crisp fence won. Absent factors must be *absent*, not zero: scoring a missing face as zero would make every landscape lose to every portrait.
+
+Focus is measured inside the subject (`sharpness(of:width:height:region:)`), never only over the frame. **Scale coordinates before rounding them** — rounding a normalized coordinate up lands on 1.0 for anything above zero and quietly expands every region back to the whole frame, which turns the entire subject rework into a no-op that still compiles and still returns plausible numbers. `testRegionSharpnessSeesOnlyItsRegion` is the guard.
 
 ### Localization
 

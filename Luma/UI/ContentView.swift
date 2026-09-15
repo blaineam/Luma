@@ -341,7 +341,16 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $isCullingPresented) {
-            CullingView(isPresented: $isCullingPresented, assets: cullAssets)
+            CullingView(isPresented: $isCullingPresented,
+                        assets: cullAssets,
+                        onEditAsset: { identifier in
+                            isCullingPresented = false
+                            developFromCull([identifier])
+                        },
+                        onEditKeepers: { identifiers in
+                            isCullingPresented = false
+                            developFromCull(identifiers)
+                        })
         }
         .sheet(isPresented: $isDevelopedPickerPresented) {
             DevelopedPicker(resultsModel: resultsModel, selectedAssets: $selectedAssets, isPresented: $isDevelopedPickerPresented)
@@ -376,26 +385,7 @@ struct ContentView: View {
                     ImageManager.loadImagesFromDisk(folderName: "refs", ids: [$0]).first?.value
                 }
 
-                DispatchQueue.global(qos: .utility).async {
-                    if resultsModel.results.count == 0 {
-                        ImageManager.clearImagesOnDisk(folderName: "edits")
-                        ImageManager.clearImagesOnDisk(folderName: "developed")
-                    }
-                    for (idendifier, image) in images {
-                        isEditsLoading = false
-                        if let image = image {
-                            var result = PhotoStyle(assetId: idendifier, edit: image.scaleImage(toWidth: 256), intensity: Float(defaultIntensity))
-                            if let pendingStyleID, let pendingRef {
-                                result.refId = pendingStyleID
-                                result.ref = pendingRef.scaleImage(toWidth: 256)
-                            }
-                            DispatchQueue.main.async {
-                                resultsModel.append(result)
-                            }
-                            ImageManager.saveImagesToDisk([result.id.uuidString:image], folderName: "edits")
-                        }
-                    }
-                }
+                develop(images, styleID: pendingStyleID, ref: pendingRef)
             }
         }
         .task {
@@ -417,6 +407,54 @@ struct ContentView: View {
         }
     }
     
+    /// Develops a batch of photos into cards — the one path every entry
+    /// point uses, so picking from the library and handing over a cull
+    /// result cannot drift apart in behaviour.
+    func develop(_ images: [(String, UIImage?)], styleID: String? = nil, ref: UIImage? = nil) {
+        DispatchQueue.global(qos: .utility).async {
+            if resultsModel.results.count == 0 {
+                ImageManager.clearImagesOnDisk(folderName: "edits")
+                ImageManager.clearImagesOnDisk(folderName: "developed")
+            }
+            for (identifier, image) in images {
+                isEditsLoading = false
+                guard let image else { continue }
+                var result = PhotoStyle(assetId: identifier,
+                                        edit: image.scaleImage(toWidth: 256),
+                                        intensity: Float(defaultIntensity))
+                if let styleID, let ref {
+                    result.refId = styleID
+                    result.ref = ref.scaleImage(toWidth: 256)
+                }
+                DispatchQueue.main.async {
+                    resultsModel.append(result)
+                }
+                ImageManager.saveImagesToDisk([result.id.uuidString: image], folderName: "edits")
+            }
+        }
+    }
+
+    /// Brings photos out of the culling screen and into the editor.
+    ///
+    /// The point of culling is deciding what is worth working on, so the
+    /// step straight after it is working on them. Anything already on the
+    /// board is skipped rather than duplicated.
+    func developFromCull(_ identifiers: [String]) {
+        let existing = Set(resultsModel.results.compactMap(\.assetId))
+        let wanted = identifiers.filter { !existing.contains($0) }
+        guard !wanted.isEmpty else { return }
+        isEditsLoading = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let images = wanted.map { identifier -> (String, UIImage?) in
+                guard let asset = PhotoLibraryManager.shared.asset(id: identifier) else {
+                    return (identifier, nil)
+                }
+                return (identifier, PhotoLibraryManager.shared.fetchOriginal(for: asset))
+            }
+            develop(images)
+        }
+    }
+
     /// Presents the edits picker when an App Intent asked for it (Siri
     /// fallback). Runs the normal authorization flow first — the app is in
     /// the foreground here, so the permission prompt CAN show (unlike in the
