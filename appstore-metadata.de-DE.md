@@ -19,7 +19,7 @@ SO FUNKTIONIERT'S
 
 1. Wähle Fotos mit dem Look, den du willst. Sie werden zu deinen Stilen.
 2. Wähle Fotos zum Entwickeln. Luma ordnet jedem den passendsten Stil zu.
-3. Öffne „Anpassen", ändere, was du willst, und sichere.
+3. Öffne „Anpassen“, ändere, was du willst, und sichere.
 
 EIN ECHTER EDITOR DARUNTER
 
@@ -61,7 +61,7 @@ Jede Maske hat ihren eigenen kompletten Regler-Satz, und du kannst einen Stil au
 
 SERIEN SICHTEN
 
-Richte Luma auf eine Serie oder mehrere Bilder desselben Motivs. Luma gruppiert die Beinahe-Duplikate und schlägt vor, welches du behältst – anhand von Schärfe, offenen Augen und dem, was beschnitten oder flau ist. Die Favoriten landen im Album „Luma Keepers", das beste zuerst. Gelöscht wird nie etwas.
+Richte Luma auf eine Serie oder mehrere Bilder desselben Motivs. Luma gruppiert die Beinahe-Duplikate und schlägt vor, welches du behältst – anhand von Schärfe, offenen Augen und dem, was beschnitten oder flau ist. Die Favoriten landen im Album „Luma Keepers“, das beste zuerst. Gelöscht wird nie etwas.
 
 VIDEO
 
@@ -69,13 +69,13 @@ Bearbeite einen Clip in Fotos genau wie ein Foto. Bildausschnitt, Tonwerte, Farb
 
 PRESETS
 
-Sichere einen Look als Preset und wende ihn auf alles an, oder kopiere den Look eines Fotos auf das nächste. Für einen Startpunkt: ein Tipp auf „Auto-Verbesserung".
+Sichere einen Look als Preset und wende ihn auf alles an, oder kopiere den Look eines Fotos auf das nächste. Für einen Startpunkt: ein Tipp auf „Auto-Verbesserung“.
 
 NICHT-DESTRUKTIV IN FOTOS
 
-Luma bearbeitet direkt in Fotos. Dein Original bleibt unangetastet, „Auf Original zurücksetzen" geht immer, Bearbeitungen synchronisieren über iCloud-Fotos, und jeder Regler steht beim Öffnen dort, wo du ihn gelassen hast.
+Luma bearbeitet direkt in Fotos. Dein Original bleibt unangetastet, „Auf Original zurücksetzen“ geht immer, Bearbeitungen synchronisieren über iCloud-Fotos, und jeder Regler steht beim Öffnen dort, wo du ihn gelassen hast.
 
-Luma fügt sich auch in Fotos ein: „Bearbeiten", dann die Erweiterungen, dann Luma – der ganze Editor ist da.
+Luma fügt sich auch in Fotos ein: „Bearbeiten“, dann die Erweiterungen, dann Luma – der ganze Editor ist da.
 
 WEITERGEBEN
 
@@ -85,7 +85,7 @@ SHORTCUTS UND SIRI
 
 - Wende jeden Stil aus der Shortcuts App an, oder lass Luma automatisch zuordnen
 - Lass dir deine Stile auflisten, lies und ändere Einstellungen
-- Deine Stile erscheinen in Spotlight, „Edit with Luma" ist nur eine Suche entfernt
+- Deine Stile erscheinen in Spotlight, „Edit with Luma“ ist nur eine Suche entfernt
 
 RAW
 

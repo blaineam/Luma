@@ -206,6 +206,7 @@ struct ContentView: View {
             AdjustmentsEditorView(image: image,
                                   payload: LumaEditPayload(recipe: ScreenshotMode.editorRecipe),
                                   initialSection: section,
+                                  selectsFirstSpot: section == .retouch,
                                   onSave: { _ in })
         } else {
             mainContent

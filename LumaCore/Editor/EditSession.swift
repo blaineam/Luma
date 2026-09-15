@@ -40,6 +40,12 @@ final class EditSession: ObservableObject {
     @Published var selectedLayerID: UUID? {
         didSet { if selectedLayerID != oldValue && isShowingMask { scheduleRender() } }
     }
+    /// Whether the preview is showing the untouched photo. It lives on the
+    /// session rather than in the editor's own state because the control that
+    /// toggles it is not always inside the editor: in the app it is a
+    /// navigation-bar button, and in the Photos extension — which has no
+    /// navigation bar of its own — it sits beside undo and redo.
+    @Published var isComparing = false
     /// Shows the selected layer's mask as a red wash over the preview.
     @Published var isShowingMask = false {
         didSet { if isShowingMask != oldValue { scheduleRender() } }

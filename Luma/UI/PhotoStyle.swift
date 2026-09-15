@@ -44,9 +44,15 @@ enum ScreenshotMode {
         }
     }
 
-    /// The photo an editor scene opens on.
+    /// The photo an editor scene opens on — chosen so each scene's tool has
+    /// something real to do. The cliff shot is looking up at something tall,
+    /// which is what perspective correction is for, and its hard sky/rock
+    /// split is what a gradient mask is for.
     static var editorImage: UIImage? {
-        UIImage(named: scene == "retouch" || scene == "masks" ? "edit-2" : "edit-1")
+        switch scene {
+        case "crop", "masks": return UIImage(named: "edit-3")
+        default:              return UIImage(named: "edit-1")
+        }
     }
 
     /// A worked edit for each scene, so the sliders are somewhere
@@ -62,18 +68,22 @@ enum ScreenshotMode {
 
         switch scene {
         case "masks":
-            var layer = MaskedLayer(mask: LumaMask(kind: .linearGradient))
-            layer.name = String(localized: "Sky")
-            layer.adjustments.exposure = -0.3
-            layer.adjustments.saturation = 0.25
-            var subject = MaskedLayer(mask: LumaMask(kind: .subject))
-            subject.name = String(localized: "Subject")
-            subject.adjustments.brilliance = 0.3
-            subject.adjustments.sharpness = 0.3
-            return LumaRecipe(base: base, layers: [layer, subject])
+            // A gradient and a range mask, both of which mean something on a
+            // landscape. A Subject mask here would be a segmentation with no
+            // subject to find — a screenshot of the feature failing.
+            var sky = MaskedLayer(mask: LumaMask(kind: .linearGradient))
+            sky.name = String(localized: "Sky")
+            sky.adjustments.exposure = -0.3
+            sky.adjustments.saturation = 0.25
+            var shadows = MaskedLayer(mask: LumaMask(kind: .luminanceRange))
+            shadows.name = String(localized: "Rock Face")
+            shadows.adjustments.brilliance = 0.35
+            shadows.adjustments.sharpness = 0.3
+            return LumaRecipe(base: base, layers: [sky, shadows])
         case "crop":
             var geometry = LumaGeometry()
             geometry.straighten = -2.5
+            geometry.verticalPerspective = 0.35
             return LumaRecipe(geometry: geometry, base: base)
         case "retouch":
             return LumaRecipe(base: base, retouch: [

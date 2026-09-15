@@ -87,9 +87,16 @@ struct AdjustmentsEditorContent: View {
     /// Which section the editor opens on. Only the screenshot rig passes
     /// anything but the default.
     var initialSection: Section = .light
+    /// Selects the first retouch spot on appear. Only the screenshot rig sets
+    /// this: opening the tool with a spot already selected would point the
+    /// sliders at one the person did not choose.
+    var selectsFirstSpot = false
+    /// False when the host puts the compare control in its own chrome — the
+    /// app does, in the navigation bar. The Photos extension has no
+    /// navigation bar to put it in, so it keeps the inline control.
+    var showsInlineCompareControl = true
 
     @State private var section: Section = .light
-    @State private var isComparing = false
     @State private var isStylePickerPresented = false
     @State private var styleTarget: StyleTarget = .wholePhoto
 
@@ -151,6 +158,7 @@ struct AdjustmentsEditorContent: View {
         }
         .onDisappear { session.isCropping = false }
         .onAppear {
+            if selectsFirstSpot { session.selectedSpotID = session.recipe.retouch.first?.id }
             guard section != initialSection else { return }
             section = initialSection
             session.isCropping = initialSection == .crop
@@ -191,7 +199,7 @@ struct AdjustmentsEditorContent: View {
                 } else {
                     ZoomablePreview(edited: session.preview,
                                     original: session.comparison,
-                                    isComparing: $isComparing)
+                                    isComparing: $session.isComparing)
                         .padding(6)
                 }
             } else {
@@ -202,15 +210,17 @@ struct AdjustmentsEditorContent: View {
                 )
             }
 
-            HStack(spacing: 8) {
-                compareButton
-                Spacer()
-                if session.isRendering {
+            // Only the render spinner floats over the photo now; it is
+            // transient, and the compare control that used to sit here was
+            // permanently clipping the top of the picture.
+            if session.isRendering {
+                HStack {
+                    Spacer()
                     ProgressView().controlSize(.small)
                 }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -218,22 +228,35 @@ struct AdjustmentsEditorContent: View {
     /// A toggle, not a press-and-hold: holding meant you could never look at
     /// the original with both hands free, and a gesture that loses its
     /// `onEnded` leaves you stuck on the original with no way back.
-    private var compareButton: some View {
-        Button {
-            isComparing.toggle()
-        } label: {
-            Label(isComparing ? String(localized: "Original") : String(localized: "Edited"),
-                  systemImage: isComparing ? "photo" : "wand.and.stars")
-                .font(.footnote.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(.ultraThinMaterial, in: Capsule())
+    ///
+    /// `CompareButton` is shared by both hosts so the two placements cannot
+    /// drift apart in behaviour, labelling or accessibility.
+    struct CompareButton: View {
+        @ObservedObject var session: EditSession
+        /// Icon-only in a navigation bar, which has no room for a word.
+        var showsLabel = true
+
+        var body: some View {
+            Button {
+                session.isComparing.toggle()
+            } label: {
+                let title = session.isComparing
+                    ? String(localized: "Original")
+                    : String(localized: "Edited")
+                let symbol = session.isComparing ? "photo" : "wand.and.stars"
+                if showsLabel {
+                    Label(title, systemImage: symbol)
+                        .font(.footnote.weight(.medium))
+                } else {
+                    Image(systemName: symbol)
+                }
+            }
+            .disabled(!session.canRender || !session.hasVisibleEdit)
+            .accessibilityLabel(Text("Compare with the original"))
+            .accessibilityValue(session.isComparing
+                                ? Text("Showing the original")
+                                : Text("Showing the edit"))
         }
-        .buttonStyle(.plain)
-        .disabled(!session.canRender || !session.hasVisibleEdit)
-        .opacity(session.hasVisibleEdit ? 1 : 0.45)
-        .accessibilityLabel(Text("Compare with the original"))
-        .accessibilityValue(isComparing ? Text("Showing the original") : Text("Showing the edit"))
     }
 
     // MARK: - Controls
@@ -327,6 +350,10 @@ struct AdjustmentsEditorContent: View {
                 .disabled(!session.canRedo)
                 .accessibilityLabel(Text("Redo"))
 
+                if showsInlineCompareControl {
+                    CompareButton(session: session, showsLabel: false)
+                }
+
                 if !styles.isEmpty {
                     Button {
                         styleTarget = .wholePhoto
@@ -392,9 +419,29 @@ struct AdjustmentsEditorContent: View {
         .background(Color.accentColor.opacity(0.12))
     }
 
+    /// The section strip.
+    ///
+    /// It scrolls to whatever is selected. With eleven sections the strip is
+    /// wider than any phone, so a section chosen by anything other than a tap
+    /// on a visible tab — restoring a section, or the screenshot rig — would
+    /// otherwise leave the bar parked somewhere unrelated to the panel below
+    /// it.
     private var sectionBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                sectionButtons
+            }
+            .onAppear { proxy.scrollTo(section, anchor: .center) }
+            .onChange(of: section) { _, newValue in
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo(newValue, anchor: .center)
+                }
+            }
+        }
+    }
+
+    private var sectionButtons: some View {
+        HStack(spacing: 6) {
                 ForEach(Section.allCases) { candidate in
                     Button {
                         section = candidate
@@ -411,11 +458,11 @@ struct AdjustmentsEditorContent: View {
                         .foregroundStyle(section == candidate ? Color.accentColor : Color.secondary)
                     }
                     .buttonStyle(.plain)
+                    .id(candidate)
                 }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 
     private var changeSummary: String {
@@ -451,12 +498,15 @@ struct AdjustmentsEditorView: View {
     let onSave: (LumaEditPayload) -> Void
 
     private let initialSection: AdjustmentsEditorContent.Section
+    private let selectsFirstSpot: Bool
 
     init(image: UIImage,
          payload: LumaEditPayload? = nil,
          initialSection: AdjustmentsEditorContent.Section = .light,
+         selectsFirstSpot: Bool = false,
          onSave: @escaping (LumaEditPayload) -> Void) {
         self.initialSection = initialSection
+        self.selectsFirstSpot = selectsFirstSpot
         _session = StateObject(wrappedValue: EditSession(image: image,
                                                          recipe: payload?.recipe ?? .identity,
                                                          intensity: payload?.intensity ?? 100,
@@ -469,7 +519,9 @@ struct AdjustmentsEditorView: View {
         NavigationStack {
             AdjustmentsEditorContent(session: session,
                                      styleLibrary: styleLibrary,
-                                     initialSection: initialSection)
+                                     initialSection: initialSection,
+                                     selectsFirstSpot: selectsFirstSpot,
+                                     showsInlineCompareControl: false)
                 .navigationTitle(session.styleTitle ?? String(localized: "Adjust"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -485,6 +537,7 @@ struct AdjustmentsEditorView: View {
                             .font(.footnote)
                         }
                     }
+                    compareToolbarItem
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
                             onSave(session.payload)
@@ -494,6 +547,28 @@ struct AdjustmentsEditorView: View {
                         .disabled(session.isSolving)
                     }
                 }
+        }
+    }
+
+    /// The compare toggle, on the trailing side before Done.
+    ///
+    /// From iOS 26 the toolbar fuses adjacent items into a single capsule, so
+    /// the icon renders *inside* its neighbour as though it were that
+    /// button's glyph; a spacer is what separates them. Earlier versions lay
+    /// items out separately and have no spacer to ask for, hence the two
+    /// spellings rather than one with a conditional inside it — availability
+    /// branches inside a toolbar builder are not reliably honoured.
+    @ToolbarContentBuilder
+    private var compareToolbarItem: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .topBarTrailing) {
+                AdjustmentsEditorContent.CompareButton(session: session, showsLabel: false)
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                AdjustmentsEditorContent.CompareButton(session: session, showsLabel: false)
+            }
         }
     }
 }
