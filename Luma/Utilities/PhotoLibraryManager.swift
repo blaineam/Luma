@@ -302,6 +302,60 @@ class PhotoLibraryManager {
         }
     }
     
+    /// Marks photos as Favourites.
+    ///
+    /// Culling uses this rather than deleting: Favourites is a reversible,
+    /// familiar signal, and the decision to throw a photo away belongs to
+    /// the person who took it.
+    func favourite(ids: [String], completion: @escaping () -> Void) {
+        let assets = ids.compactMap { asset(id: $0) }
+        guard !assets.isEmpty else { return completion() }
+        PHPhotoLibrary.shared().performChanges({
+            for asset in assets where !asset.isFavorite {
+                PHAssetChangeRequest(for: asset).isFavorite = true
+            }
+        }, completionHandler: { success, error in
+            if !success {
+                logger.error("Favouriting failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
+            }
+            DispatchQueue.main.async { completion() }
+        })
+    }
+
+    /// Adds photos to a named album, creating it if needed.
+    func addPhotos(ids: [String], toAlbum name: String, completion: @escaping (Bool) -> Void) {
+        let assets = ids.compactMap { asset(id: $0) }
+        guard !assets.isEmpty else { return completion(true) }
+
+        func add(to collection: PHAssetCollection) {
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetCollectionChangeRequest(for: collection)?.addAssets(assets as NSArray)
+            }, completionHandler: { success, error in
+                if !success {
+                    logger.error("Adding to \(name, privacy: .public) failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
+                }
+                DispatchQueue.main.async { completion(success) }
+            })
+        }
+
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "localizedTitle = %@", name)
+        if let existing = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: options).firstObject {
+            add(to: existing)
+            return
+        }
+        PHPhotoLibrary.shared().performChanges({
+            PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: name)
+        }, completionHandler: { success, _ in
+            guard success,
+                  let created = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: options).firstObject else {
+                DispatchQueue.main.async { completion(false) }
+                return
+            }
+            add(to: created)
+        })
+    }
+
     func fetchEdits() -> [PHAsset] {
             // Fetch the album
             let fetchOptions = PHFetchOptions()

@@ -1,0 +1,224 @@
+//
+//  CullingView.swift
+//  Luma
+//
+//  Picking the keepers out of a burst.
+//
+//  Nothing here deletes anything. Luma marks its picks as Favourites and
+//  files the rest in an album for you to look through — the decision to
+//  throw a photo away stays with the person who took it, and a culling
+//  tool that is wrong once is a tool nobody trusts again.
+//
+
+import SwiftUI
+import Photos
+import Vision
+
+@MainActor
+final class CullingModel: ObservableObject {
+
+    @Published private(set) var groups: [CullGroup] = []
+    @Published private(set) var thumbnails: [String: UIImage] = [:]
+    @Published private(set) var isAnalyzing = false
+    @Published private(set) var progress: Double = 0
+    @Published var message: String?
+
+    var decisions: [CullGroup] { groups.filter(\.isDecision) }
+    var keeperCount: Int { groups.compactMap(\.keeper).count }
+    var rejectCount: Int { decisions.reduce(0) { $0 + $1.rejects.count } }
+
+    /// Everything the analysis pass produces.
+    struct Outcome: @unchecked Sendable {
+        var groups: [CullGroup]
+        var previews: [String: UIImage]
+    }
+
+    func analyze(assets: [PHAsset]) {
+        guard !isAnalyzing, !assets.isEmpty else { return }
+        isAnalyzing = true
+        progress = 0
+        groups = []
+        thumbnails = [:]
+
+        // Built once, outside the task: a closure that re-captures `self`
+        // from inside a concurrent closure is exactly what the compiler
+        // objects to, and rightly.
+        let report: @Sendable (Double) -> Void = { [weak self] done in
+            Task { @MainActor in self?.progress = done }
+        }
+
+        // `Task` here inherits the main actor, so everything after the
+        // `await` is already back on it — no second closure to re-capture
+        // `self` inside, which is what the compiler kept objecting to. The
+        // work itself is detached, and the loop lives in a static function
+        // so nothing mutable crosses the boundary.
+        Task { [weak self] in
+            let outcome = await Task.detached(priority: .userInitiated) {
+                CullingModel.measure(assets: assets, progress: report)
+            }.value
+            self?.thumbnails = outcome.previews
+            self?.groups = outcome.groups
+            self?.isAnalyzing = false
+        }
+    }
+
+    nonisolated static func measure(assets: [PHAsset],
+                                    progress: @escaping @Sendable (Double) -> Void) -> Outcome {
+        var candidates: [CullCandidate] = []
+        var prints: [VNFeaturePrintObservation?] = []
+        var previews: [String: UIImage] = [:]
+
+        for (index, asset) in assets.enumerated() {
+            autoreleasepool {
+                // One fetch per photo, reused for the measurements and the
+                // thumbnail — the analysis is already the expensive part and
+                // a second decode would double it.
+                guard let image = PhotoLibraryManager.shared.fetchCurrent(
+                    for: asset, targetSize: CGSize(width: 1024, height: 1024)) else { return }
+                guard let quality = CullingAnalyzer.quality(of: image) else { return }
+                candidates.append(CullCandidate(id: asset.localIdentifier, quality: quality))
+                prints.append(CullingAnalyzer.featurePrint(of: image))
+                previews[asset.localIdentifier] = image.scaleImage(toLongEdge: 320)
+            }
+            progress(Double(index + 1) / Double(assets.count))
+        }
+
+        return Outcome(groups: CullingAnalyzer.cull(candidates, prints: prints), previews: previews)
+    }
+
+    /// Moves the pick within a group.
+    func setKeeper(_ id: String, inGroup groupID: Int) {
+        guard let groupIndex = groups.firstIndex(where: { $0.id == groupID }) else { return }
+        for index in groups[groupIndex].candidates.indices {
+            groups[groupIndex].candidates[index].isKeeper = groups[groupIndex].candidates[index].id == id
+        }
+    }
+
+    /// Favourites the keepers and files the rest in an album.
+    func apply(completion: @escaping () -> Void) {
+        let keepers = groups.compactMap(\.keeper).map(\.id)
+        let rejects = decisions.flatMap { $0.rejects }.map(\.id)
+        guard !keepers.isEmpty || !rejects.isEmpty else { return completion() }
+
+        PhotoLibraryManager.shared.favourite(ids: keepers) { [weak self] in
+            PhotoLibraryManager.shared.addPhotos(ids: rejects, toAlbum: "Luma Culled") { added in
+                self?.message = added
+                    ? String(localized: "Keepers are favourited, and the rest are in a Luma Culled album for you to look through.")
+                    : String(localized: "Keepers are favourited. Luma couldn't create the album for the rest.")
+                completion()
+            }
+        }
+    }
+}
+
+struct CullingView: View {
+    @StateObject private var model = CullingModel()
+    @Binding var isPresented: Bool
+    let assets: [PHAsset]
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if model.isAnalyzing {
+                    VStack(spacing: 14) {
+                        ProgressView(value: model.progress)
+                            .frame(maxWidth: 240)
+                        Text("Looking at \(assets.count) photos…")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if model.groups.isEmpty {
+                    ContentUnavailableView(String(localized: "Nothing to Cull"),
+                                           systemImage: "photo.stack",
+                                           description: Text("Pick a burst, or several shots of the same thing, and Luma will suggest which to keep."))
+                } else if model.decisions.isEmpty {
+                    ContentUnavailableView(String(localized: "No Duplicates Found"),
+                                           systemImage: "checkmark.circle",
+                                           description: Text("None of these photos looked like near-duplicates of each other, so there is nothing to choose between."))
+                } else {
+                    list
+                }
+            }
+            .navigationTitle(Text("Cull"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { isPresented = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        model.apply { }
+                    }
+                    .disabled(model.decisions.isEmpty || model.isAnalyzing)
+                }
+            }
+            .task { model.analyze(assets: assets) }
+            .alert("Done", isPresented: Binding(get: { model.message != nil },
+                                                set: { if !$0 { model.message = nil } })) {
+                Button("OK") {
+                    model.message = nil
+                    isPresented = false
+                }
+            } message: {
+                Text(model.message ?? "")
+            }
+        }
+    }
+
+    private var list: some View {
+        List {
+            Section {
+                Text("Luma suggests one keeper per set of near-duplicates. Tap another photo to change the pick. Nothing is deleted — keepers are favourited and the rest go to a Luma Culled album.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(model.decisions) { group in
+                Section(String(localized: "\(group.candidates.count) similar photos")) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(group.candidates) { candidate in
+                                candidateTile(candidate, groupID: group.id)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private func candidateTile(_ candidate: CullCandidate, groupID: Int) -> some View {
+        Button {
+            model.setKeeper(candidate.id, inGroup: groupID)
+        } label: {
+            VStack(spacing: 4) {
+                ZStack(alignment: .topTrailing) {
+                    Image(uiImage: model.thumbnails[candidate.id] ?? UIImage())
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 120, height: 120)
+                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(candidate.isKeeper ? Color.accentColor : Color.clear, lineWidth: 3)
+                        )
+                    if candidate.isKeeper {
+                        Image(systemName: "star.fill")
+                            .foregroundStyle(.white)
+                            .padding(5)
+                            .background(Color.accentColor, in: Circle())
+                            .padding(5)
+                    }
+                }
+                Text(candidate.quality.summary)
+                    .font(.caption2)
+                    .foregroundStyle(candidate.isKeeper ? Color.accentColor : .secondary)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+

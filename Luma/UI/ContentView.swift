@@ -34,6 +34,10 @@ struct ContentView: View {
     @State private var isEditingDone = false
     @State private var isDevelopedPickerPresented = false
     @State private var isStylesManagerPresented = false
+    @State private var isCullPickerPresented = false
+    @State private var isCullingPresented = false
+    @State private var cullAssets: [PHAsset] = []
+    @State private var cullLoading = false
     @State private var savingToLibrary = false
     @State private var intensitySlider: Float = 70.0
     @State var showAlert: Bool = false
@@ -88,6 +92,24 @@ struct ContentView: View {
                     .cornerRadius(8)
                 Spacer()
                 HStack {
+                    Spacer()
+                    Button(action: {
+                        PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
+                            if authorized {
+                                isCullPickerPresented = true
+                            } else {
+                                alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
+                                showAlert = true
+                            }
+                        }
+                    }) {
+                        Text("Cull")
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 8)
+                            .background(Color.orange)
+                            .foregroundColor(colorScheme == .dark ? .black : .white)
+                            .cornerRadius(8)
+                    }
                     if refImages.count > 0 {
                         Spacer()
                         Button(action: {
@@ -293,6 +315,16 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $isCullPickerPresented) {
+            PhotoPickerView(selectedImages: $cullAssets, isLoading: $cullLoading) { assets in
+                guard !assets.isEmpty else { return }
+                cullAssets = assets
+                isCullingPresented = true
+            }
+        }
+        .sheet(isPresented: $isCullingPresented) {
+            CullingView(isPresented: $isCullingPresented, assets: cullAssets)
         }
         .sheet(isPresented: $isDevelopedPickerPresented) {
             DevelopedPicker(resultsModel: resultsModel, selectedAssets: $selectedAssets, isPresented: $isDevelopedPickerPresented)
