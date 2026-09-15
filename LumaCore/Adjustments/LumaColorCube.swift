@@ -229,3 +229,62 @@ enum LumaColorCube {
         return cube.withUnsafeBufferPointer { Data(buffer: $0) }
     }
 }
+
+// MARK: - Defringe
+
+extension LumaColorCube {
+
+    /// Hues a lens fringe actually lands on: violet on one side of an edge,
+    /// cyan on the other.
+    private static let fringeHues: [Float] = [285, 190]
+    private static let fringeHalfWidth: Float = 40
+
+    private static let defringeLock = NSLock()
+    private static var cachedDefringeKey: Float?
+    private static var cachedDefringeCube: Data?
+
+    /// A cube that desaturates fringe colours and leaves everything else.
+    static func defringeCube(amount: Float) -> Data? {
+        guard amount > 0 else { return nil }
+        defringeLock.lock()
+        if amount == cachedDefringeKey, let cached = cachedDefringeCube {
+            defringeLock.unlock()
+            return cached
+        }
+        defringeLock.unlock()
+
+        let n = dimension
+        let denominator = Float(n - 1)
+        var cube = [Float](repeating: 0, count: n * n * n * 4)
+        var offset = 0
+        for bIndex in 0..<n {
+            let b = Float(bIndex) / denominator
+            for gIndex in 0..<n {
+                let g = Float(gIndex) / denominator
+                for rIndex in 0..<n {
+                    let r = Float(rIndex) / denominator
+                    let (hue, saturation, lightness) = rgbToHSL(r, g, b)
+                    var closeness: Float = 0
+                    for centre in fringeHues {
+                        var distance = abs(LumaAdjustments.wrapHue(hue) - centre)
+                        if distance > 180 { distance = 360 - distance }
+                        closeness = max(closeness, 1 - min(distance / fringeHalfWidth, 1))
+                    }
+                    let pulled = saturation * (1 - amount * closeness)
+                    let (outR, outG, outB) = hslToRGB(hue, pulled, lightness)
+                    cube[offset + 0] = outR
+                    cube[offset + 1] = outG
+                    cube[offset + 2] = outB
+                    cube[offset + 3] = 1
+                    offset += 4
+                }
+            }
+        }
+        let built = cube.withUnsafeBufferPointer { Data(buffer: $0) }
+        defringeLock.lock()
+        cachedDefringeKey = amount
+        cachedDefringeCube = built
+        defringeLock.unlock()
+        return built
+    }
+}

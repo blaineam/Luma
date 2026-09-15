@@ -232,6 +232,16 @@ public struct LumaAdjustments: Codable, Equatable, Sendable {
     public var definition: Float = 0
     public var noiseReduction: Float = 0
 
+    /// Lateral chromatic aberration, −1…1. A lens focuses red and blue at
+    /// slightly different magnifications, so high-contrast edges near the
+    /// corners grow coloured fringes; this scales the two channels back
+    /// against each other.
+    public var chromaticAberration: Float = 0
+    /// Desaturates what is left of a fringe, 0…1. Works on the colours
+    /// fringing actually produces — violet and cyan — rather than on
+    /// saturated colour generally, so a purple flower survives it.
+    public var defringe: Float = 0
+
     // MARK: Effects
 
     public var vignette: Float = 0
@@ -259,6 +269,7 @@ public struct LumaAdjustments: Codable, Equatable, Sendable {
         case exposure, brilliance, highlights, shadows, contrast, brightness
         case blackPoint, whitePoint, saturation, vibrance, warmth, tint
         case sharpness, definition, noiseReduction, vignette, grain, blackAndWhite
+        case chromaticAberration, defringe
         case curves, colorMixer, splitToning
     }
 
@@ -282,6 +293,8 @@ public struct LumaAdjustments: Codable, Equatable, Sendable {
         sharpness = try value(.sharpness)
         definition = try value(.definition)
         noiseReduction = try value(.noiseReduction)
+        chromaticAberration = try value(.chromaticAberration)
+        defringe = try value(.defringe)
         vignette = try value(.vignette)
         grain = try value(.grain)
         blackAndWhite = try container.decodeIfPresent(Bool.self, forKey: .blackAndWhite) ?? false
@@ -358,6 +371,10 @@ public struct LumaAdjustments: Codable, Equatable, Sendable {
               localizedName: String(localized: "Definition"), symbolName: "square.stack.3d.up", isBipolar: false),
         .init(id: "noiseReduction", keyPath: \.noiseReduction, group: .detail,
               localizedName: String(localized: "Noise Reduction"), symbolName: "aqi.medium", isBipolar: false),
+        .init(id: "chromaticAberration", keyPath: \.chromaticAberration, group: .detail,
+              localizedName: String(localized: "Chromatic Aberration"), symbolName: "circle.hexagonpath", isBipolar: true),
+        .init(id: "defringe", keyPath: \.defringe, group: .detail,
+              localizedName: String(localized: "Defringe"), symbolName: "scribble", isBipolar: false),
         .init(id: "vignette", keyPath: \.vignette, group: .effects,
               localizedName: String(localized: "Vignette"), symbolName: "circle.dashed", isBipolar: true),
         .init(id: "grain", keyPath: \.grain, group: .effects,

@@ -107,7 +107,16 @@ final class LumaRenderer: @unchecked Sendable {
             image = filter.outputImage ?? image
         }
 
-        // 5. Detail. Each of these samples neighbours, so clamp the edges
+        // 5. Lens corrections, before sharpening: sharpening a coloured
+        //    fringe makes it a crisper coloured fringe.
+        if a.chromaticAberration != 0 {
+            image = correctChromaticAberration(image, amount: a.chromaticAberration, extent: extent)
+        }
+        if a.defringe > 0 {
+            image = defringed(image, amount: a.defringe)
+        }
+
+        // 6. Detail. Each of these samples neighbours, so clamp the edges
         //    first and crop back afterwards or the frame grows a soft border.
         if a.definition > 0 {
             let filter = CIFilter.unsharpMask()
@@ -131,7 +140,7 @@ final class LumaRenderer: @unchecked Sendable {
             image = (filter.outputImage ?? image).cropped(to: extent)
         }
 
-        // 6. Effects.
+        // 7. Effects.
         if a.vignette != 0 {
             let filter = CIFilter.vignette()
             filter.inputImage = image
@@ -144,6 +153,69 @@ final class LumaRenderer: @unchecked Sendable {
         }
 
         return image.cropped(to: extent)
+    }
+
+    /// Rescales the red and blue channels about the frame's centre.
+    ///
+    /// Lateral chromatic aberration is a difference in magnification
+    /// between wavelengths, so the correction is a difference in scale —
+    /// tiny, and opposite for the two channels. Green is left alone as the
+    /// reference, which is what the lens was focused for.
+    private func correctChromaticAberration(_ image: CIImage, amount: Float, extent: CGRect) -> CIImage {
+        // A thousandth of the frame at full deflection: fringing is a
+        // one-or-two-pixel phenomenon even on a bad lens, and a slider that
+        // can visibly tear the picture apart is not a correction.
+        let scale = CGFloat(amount) * 0.0015
+        let centre = CGPoint(x: extent.midX, y: extent.midY)
+
+        func rescaled(_ source: CIImage, by factor: CGFloat) -> CIImage {
+            let transform = CGAffineTransform(translationX: centre.x, y: centre.y)
+                .scaledBy(x: factor, y: factor)
+                .translatedBy(x: -centre.x, y: -centre.y)
+            return source.transformed(by: transform)
+        }
+
+        func channel(_ source: CIImage, r: CGFloat, g: CGFloat, b: CGFloat) -> CIImage? {
+            let filter = CIFilter.colorMatrix()
+            filter.inputImage = source
+            filter.rVector = CIVector(x: r, y: 0, z: 0, w: 0)
+            filter.gVector = CIVector(x: 0, y: g, z: 0, w: 0)
+            filter.bVector = CIVector(x: 0, y: 0, z: b, w: 0)
+            filter.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+            return filter.outputImage
+        }
+
+        let clamped = image.clampedToExtent()
+        guard let red = channel(rescaled(clamped, by: 1 - scale), r: 1, g: 0, b: 0),
+              let green = channel(clamped, r: 0, g: 1, b: 0),
+              let blue = channel(rescaled(clamped, by: 1 + scale), r: 0, g: 0, b: 1) else {
+            return image
+        }
+
+        // Additive recombination: each layer holds one channel and zero in
+        // the others, so adding them reassembles the picture.
+        let firstPair = CIFilter.additionCompositing()
+        firstPair.inputImage = red
+        firstPair.backgroundImage = green
+        let secondPair = CIFilter.additionCompositing()
+        secondPair.inputImage = blue
+        secondPair.backgroundImage = firstPair.outputImage ?? green
+        return (secondPair.outputImage ?? image).cropped(to: extent)
+    }
+
+    /// Pulls the saturation out of fringe colours only.
+    ///
+    /// A cube rather than a global desaturation: fringing is violet and
+    /// cyan, and a picture of a purple flower should not pay for a lens's
+    /// behaviour at a high-contrast edge.
+    private func defringed(_ image: CIImage, amount: Float) -> CIImage {
+        guard let cubeData = LumaColorCube.defringeCube(amount: amount) else { return image }
+        let filter = CIFilter.colorCubeWithColorSpace()
+        filter.inputImage = image
+        filter.cubeDimension = Float(LumaColorCube.dimension)
+        filter.cubeData = cubeData
+        filter.colorSpace = workingColorSpace
+        return filter.outputImage ?? image
     }
 
     /// Monochrome noise laid in with an overlay blend — 0.5 grey is the
