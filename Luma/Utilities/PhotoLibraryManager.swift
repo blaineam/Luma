@@ -307,29 +307,40 @@ class PhotoLibraryManager {
     /// Culling uses this rather than deleting: Favourites is a reversible,
     /// familiar signal, and the decision to throw a photo away belongs to
     /// the person who took it.
-    func favourite(ids: [String], completion: @escaping () -> Void) {
-        let assets = ids.compactMap { asset(id: $0) }
-        guard !assets.isEmpty else { return completion() }
+    func favourite(ids: [String], completion: @escaping (Int) -> Void) {
+        let assets = ids.compactMap { asset(id: $0) }.filter { !$0.isFavorite }
+        guard !assets.isEmpty else { return completion(0) }
         PHPhotoLibrary.shared().performChanges({
-            for asset in assets where !asset.isFavorite {
+            for asset in assets {
                 PHAssetChangeRequest(for: asset).isFavorite = true
             }
         }, completionHandler: { success, error in
             if !success {
                 logger.error("Favouriting failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
             }
-            DispatchQueue.main.async { completion() }
+            DispatchQueue.main.async { completion(success ? assets.count : 0) }
         })
     }
 
-    /// Adds photos to a named album, creating it if needed.
+    /// Adds photos to a named album, creating it only if there is something
+    /// to put in it, and skipping any that are already there.
+    ///
+    /// The order of `ids` is preserved, so a caller that hands them over
+    /// best-first gets an album that reads best-first.
     func addPhotos(ids: [String], toAlbum name: String, completion: @escaping (Bool) -> Void) {
         let assets = ids.compactMap { asset(id: $0) }
         guard !assets.isEmpty else { return completion(true) }
 
         func add(to collection: PHAssetCollection) {
+            // Culling the same burst twice should not file it twice.
+            let existing = PHAsset.fetchAssets(in: collection, options: nil)
+            var already = Set<String>()
+            existing.enumerateObjects { asset, _, _ in already.insert(asset.localIdentifier) }
+            let fresh = assets.filter { !already.contains($0.localIdentifier) }
+            guard !fresh.isEmpty else { return DispatchQueue.main.async { completion(true) } }
+
             PHPhotoLibrary.shared().performChanges({
-                PHAssetCollectionChangeRequest(for: collection)?.addAssets(assets as NSArray)
+                PHAssetCollectionChangeRequest(for: collection)?.addAssets(fresh as NSArray)
             }, completionHandler: { success, error in
                 if !success {
                     logger.error("Adding to \(name, privacy: .public) failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")

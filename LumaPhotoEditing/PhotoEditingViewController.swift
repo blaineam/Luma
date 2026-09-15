@@ -53,6 +53,8 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
     /// The recipe the extension opened with, so cancel-confirmation can tell
     /// "nothing touched" from "edited and not saved".
     private var openingPayload: LumaEditPayload?
+    /// The clip, when this is a video rather than a still.
+    private var audiovisualAsset: AVAsset?
     private let styleLibrary = StyleLibraryStore()
 
     // MARK: - PHContentEditingController
@@ -72,6 +74,8 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
         let payload = LumaEditPayload.decode(contentEditingInput.adjustmentData)
         openingPayload = payload
 
+        audiovisualAsset = contentEditingInput.audiovisualAsset
+
         let displayImage = contentEditingInput.displaySizeImage ?? placeholderImage
         let session = EditSession(image: displayImage,
                                   recipe: payload?.recipe ?? .identity,
@@ -79,6 +83,24 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
                                   styleIdentifier: payload?.styleIdentifier,
                                   styleTitle: payload?.styleTitle)
         self.session = session
+
+        // A video's `displaySizeImage` is a small poster frame. Editing
+        // against a frame from a quarter of the way in — past any fade-up,
+        // and at a usable size — is a far better guide to what the clip will
+        // look like, so it replaces the preview once it arrives.
+        if let clip = contentEditingInput.audiovisualAsset {
+            Task { [weak self] in
+                guard let frame = await LumaVideoRenderer.previewFrame(for: clip) else { return }
+                guard let self, let current = self.session else { return }
+                let replacement = EditSession(image: frame,
+                                              recipe: current.recipe,
+                                              intensity: current.intensity,
+                                              styleIdentifier: current.styleIdentifier,
+                                              styleTitle: current.styleTitle)
+                self.session = replacement
+                self.install(AdjustmentsEditorContent(session: replacement, styleLibrary: self.styleLibrary))
+            }
+        }
 
         // Match a Style works here because the style library lives in the
         // shared App Group container.
@@ -123,6 +145,25 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
         // the Done button feel stuck.
         let payload = session.payload
 
+        // A clip is rendered frame by frame through the same recipe.
+        if let clip = audiovisualAsset {
+            let destination = PHContentEditingOutput(contentEditingInput: input)
+            destination.adjustmentData = payload.adjustmentData()
+            Task {
+                do {
+                    try await LumaVideoRenderer.export(asset: clip,
+                                                       recipe: payload.effectiveRecipe,
+                                                       to: destination.renderedContentURL)
+                    LumaDiagnostics.log("extension: video rendered, handing back to Photos")
+                    completionHandler(destination)
+                } catch {
+                    LumaDiagnostics.log("extension: video render failed — \(error.localizedDescription)")
+                    completionHandler(nil)
+                }
+            }
+            return
+        }
+
         DispatchQueue.global(qos: .userInitiated).async {
             guard let base = LumaPhotoEditor.baseImage(for: input) else {
                 LumaDiagnostics.log("extension: original image unreadable")
@@ -164,6 +205,7 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
     }
 
     func cancelContentEditing() {
+        audiovisualAsset = nil
         input = nil
         session = nil
     }

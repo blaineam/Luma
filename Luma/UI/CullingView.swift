@@ -20,6 +20,7 @@ final class CullingModel: ObservableObject {
     @Published private(set) var groups: [CullGroup] = []
     @Published private(set) var thumbnails: [String: UIImage] = [:]
     @Published private(set) var isAnalyzing = false
+    @Published private(set) var isApplying = false
     @Published private(set) var progress: Double = 0
     @Published var message: String?
 
@@ -94,19 +95,61 @@ final class CullingModel: ObservableObject {
         }
     }
 
-    /// Favourites the keepers and files the rest in an album.
-    func apply(completion: @escaping () -> Void) {
-        let keepers = groups.compactMap(\.keeper).map(\.id)
+    /// Files the result where Photos can show it.
+    ///
+    /// Keepers go in best-first, so the album itself carries the ranking —
+    /// which is the closest thing to a tag PhotoKit actually offers.
+    func apply(_ options: CullTagOptions, completion: @escaping () -> Void) {
+        let keepers = groups.filter(\.isDecision).compactMap(\.keeper).map(\.id)
         let rejects = decisions.flatMap { $0.rejects }.map(\.id)
-        guard !keepers.isEmpty || !rejects.isEmpty else { return completion() }
+        guard options.changesAnything, !keepers.isEmpty || !rejects.isEmpty else {
+            message = CullTagResult().message
+            return completion()
+        }
 
-        PhotoLibraryManager.shared.favourite(ids: keepers) { [weak self] in
-            PhotoLibraryManager.shared.addPhotos(ids: rejects, toAlbum: "Luma Culled") { added in
-                self?.message = added
-                    ? String(localized: "Keepers are favourited, and the rest are in a Luma Culled album for you to look through.")
-                    : String(localized: "Keepers are favourited. Luma couldn't create the album for the rest.")
-                completion()
+        let names = options.albumNames()
+        var result = CullTagResult()
+        isApplying = true
+
+        func finish() {
+            isApplying = false
+            message = result.message
+            completion()
+        }
+
+        func tagRejects() {
+            guard options.tagRejects, !rejects.isEmpty else { return finish() }
+            PhotoLibraryManager.shared.addPhotos(ids: rejects, toAlbum: names.rejects) { added in
+                if added {
+                    result.rejectsTagged = rejects.count
+                    result.rejectAlbum = names.rejects
+                } else {
+                    result.failure = String(localized: "Luma couldn't create the album for the photos it didn't pick.")
+                }
+                finish()
             }
+        }
+
+        func favouriteKeepers() {
+            guard options.favouriteKeepers, !keepers.isEmpty else { return tagRejects() }
+            PhotoLibraryManager.shared.favourite(ids: keepers) { count in
+                result.keepersFavourited = count
+                tagRejects()
+            }
+        }
+
+        guard options.tagKeepers, !keepers.isEmpty else {
+            favouriteKeepers()
+            return
+        }
+        PhotoLibraryManager.shared.addPhotos(ids: keepers, toAlbum: names.keepers) { added in
+            if added {
+                result.keepersTagged = keepers.count
+                result.keeperAlbum = names.keepers
+            } else {
+                result.failure = String(localized: "Luma couldn't create the album for its picks.")
+            }
+            favouriteKeepers()
         }
     }
 }
@@ -115,6 +158,9 @@ struct CullingView: View {
     @StateObject private var model = CullingModel()
     @Binding var isPresented: Bool
     let assets: [PHAsset]
+
+    @State private var options = CullTagOptions.load()
+    @State private var isShowingOptions = false
 
     var body: some View {
         NavigationStack {
@@ -147,13 +193,15 @@ struct CullingView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
-                        model.apply { }
+                        options.save()
+                        model.apply(options) { }
                     }
-                    .disabled(model.decisions.isEmpty || model.isAnalyzing)
+                    .disabled(model.decisions.isEmpty || model.isAnalyzing || model.isApplying
+                              || !options.changesAnything)
                 }
             }
             .task { model.analyze(assets: assets) }
-            .alert("Done", isPresented: Binding(get: { model.message != nil },
+            .alert("Culled", isPresented: Binding(get: { model.message != nil },
                                                 set: { if !$0 { model.message = nil } })) {
                 Button("OK") {
                     model.message = nil
@@ -168,9 +216,36 @@ struct CullingView: View {
     private var list: some View {
         List {
             Section {
-                Text("Luma suggests one keeper per set of near-duplicates. Tap another photo to change the pick. Nothing is deleted — keepers are favourited and the rest go to a Luma Culled album.")
+                Text("Luma suggests one keeper per set of near-duplicates. Tap another photo to change the pick.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+
+                DisclosureGroup(isExpanded: $isShowingOptions) {
+                    Toggle(isOn: $options.tagKeepers) {
+                        Text("Album of picks")
+                        Text("Best first, so the album reads like the ranking.")
+                    }
+                    Toggle(isOn: $options.tagRejects) {
+                        Text("Album of the rest")
+                        Text("For a review pass before you decide what to remove.")
+                    }
+                    Toggle(isOn: $options.favouriteKeepers) {
+                        Text("Also favourite the picks")
+                        Text("Off by default — Favourites is your own signal, not Luma's to spend.")
+                    }
+                    Toggle(isOn: $options.separateAlbumPerSession) {
+                        Text("Separate albums each time")
+                        Text("Off by default — one album per cull is tidy for a week and unusable by the end of a month.")
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Where results go").font(.subheadline)
+                        Text(options.summary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .tint(.accentColor)
             }
             ForEach(model.decisions) { group in
                 Section(String(localized: "\(group.candidates.count) similar photos")) {
