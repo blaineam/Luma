@@ -104,6 +104,44 @@ final class ContentAwareFillTests: XCTestCase {
         XCTAssertLessThan(value(32, 35), 0.4, "the dark side should stay dark")
     }
 
+    /// The failure that shipped: a hole wide compared with a patch came out
+    /// as the surrounding edges stretched into a point.
+    ///
+    /// Single-scale PatchMatch cannot fill it. A candidate is scored on how
+    /// well it agrees with the *known* pixels in the patch, so a patch
+    /// entirely inside the hole has nothing to say and its pixels keep the
+    /// initial guess — and for a spot of realistic size about 77% of the
+    /// hole is in that position. The initial guess is the boundary
+    /// propagated inward, which converges to a point by construction.
+    ///
+    /// **Measured against the truth, not against variance.** The first
+    /// version of this test compared how much the filled hole varied, on the
+    /// theory that a smear would be flat. It is not: propagating a
+    /// checkerboard's alternating edges inward produces plenty of variance,
+    /// and the broken fill actually scored *higher* on it (0.092 against
+    /// 0.080) — so the test passed with the bug in place and proved nothing.
+    /// Distance from the real content is what separates them: 0.31 broken
+    /// against 0.11 fixed.
+    func testALargeHoleIsNotSmearedToAPoint() throws {
+        let side = 96
+        let truth = buffer(side) { x, y in
+            let on = (Int(x * Float(side)) / 6 + Int(y * Float(side)) / 6) % 2 == 0
+            return on ? (0.85, 0.85, 0.85) : (0.15, 0.15, 0.15)
+        }
+        // Far wider than the 7px patch — the case that failed.
+        let mask = disc(side, centre: (48, 48), radius: 18)
+
+        var filled = truth
+        XCTAssertTrue(ContentAwareFill.fill(&filled, mask: mask, seed: 5))
+
+        // The deep interior: the part with no context whatsoever at full
+        // scale, and the part that came out as a smear.
+        let interior = disc(side, centre: (48, 48), radius: 11)
+        let error = rms(filled, truth, over: interior)
+        XCTAssertLessThan(error, 0.20,
+                          "the middle of the hole must be rebuilt, not stretched inward")
+    }
+
     // MARK: - Determinism
 
     /// The property the whole design rests on. PatchMatch is randomised, and

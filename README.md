@@ -53,6 +53,14 @@ A `.resizable()` image proposes its own (very large) ideal size, and **`.frame(m
 
 Four plausible fixes changed nothing (`.clipped()`, brace nesting, row insets, pinning the outer frame) because none addressed the proposal. A `GeometryReader` handing down a definite width fixed it immediately. The lesson is the one this repo keeps relearning: **measure before theorising.** A temporary `GeometryReader` overlay printing `frame(in: .global)` gave the numbers in one screenshot and ended the guessing.
 
+### A test that passed with the bug in it
+
+`testALargeHoleIsNotSmearedToAPoint` first measured **variance** inside the filled hole, on the theory that a smear would be flat. It is not. Propagating a checkerboard's alternating edges inward produces plenty of variance — the broken fill actually scored *higher* on it (0.092 against 0.080), so the test passed with the bug present and proved nothing.
+
+Distance from the real content is what separates them: **0.31 broken against 0.11 fixed.**
+
+The general lesson, and the reason this is written down: after fixing something, **re-break it and watch the test fail.** Disabling the pyramid and re-running took one command and was the only thing that showed the assertion was worthless.
+
 ### Judging a photo
 
 `PhotoQuality.factors` is the design: a list of `(name, value, weight)` for **whatever could actually be measured**, and `score` is their weighted mean, renormalized over what is present.
