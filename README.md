@@ -18,7 +18,7 @@ Luma learns the look of photos you've already developed ("styles" — reference 
 | `LumaCore/Editor/` | The editor — live preview with pinch/pan and a compare toggle, sliders, curve editor, colour mixer, split toning, masks, per-step undo/redo, intensity, Match a Style. `AdjustmentsEditorContent` is the chrome-less editor the Photos extension embeds; `AdjustmentsEditorView` wraps it for in-app presentation. |
 | `LumaCore/Masks/` | Masking: `LumaMask` / `MaskedLayer` / `LumaRecipe` (the model — masks are parameters, never stored pixels) and `MaskRenderer` (gradients from Core Image, range masks derived from the current render, subject/people from Vision, all delivered as alpha for `CIBlendWithMask`). |
 | `LumaCore/Storage/` | The style library on disk: `LumaStorage` (the shared App Group container plus the one-time move out of Documents), `ImageManager` (files + the id→hash mapping), `StyleLibrary` (the library as picker items). |
-| `LumaPhotoEditing/` | The Photos editing extension (`PHContentEditingController`), so Luma's sliders are available from **Edit → ••• → Luma** inside the Photos app. |
+| `LumaPhotoEditing/` | The Photos editing extension (`PHContentEditingController`), so Luma's sliders are available from **Edit → ••• → Luma** inside the Photos app. It links **PhotosUI explicitly** (`-framework PhotosUI` in `OTHER_LDFLAGS`) — see the note below. |
 
 ### Masks
 
@@ -50,6 +50,12 @@ What *is* supported, and what Luma does:
 - **Luma's own payload, round-tripped through `PHAdjustmentData`** — the edit is non-destructive, the original is never touched, **Revert to Original** works from Photos, it syncs through iCloud Photos, and reopening the photo restores every slider instead of starting again from pixels.
 - **A Photos editing extension** (`LumaPhotoEditing/`) — the only supported way to edit from inside Photos. **Edit → ••• → Luma** opens Luma's sliders on that photo, reads back a recipe Luma wrote earlier, and hands Photos a new render plus an updated recipe.
 - **Interchange for everything else** — Camera Raw XMP for Lightroom, and a real `.cube` LUT.
+
+**The extension must link PhotosUI explicitly.** PhotosUI vends both `PHContentEditingController` and the extension context class `ExtensionFoundation` looks up when Photos opens an editing extension. `import PhotosUI` is *not* enough to guarantee a link — with nothing from the module used at runtime beyond a protocol conformance it goes unlinked, and the extension then traps inside `+[EXConcreteExtensionContextVendor _extensionContextClass]` before any of its own code runs. The symptom is a black sheet with nothing in the extension's logs, which looks exactly like an editor bug and is not one. Diagnose this class of failure by pulling the device's crash reports:
+
+```bash
+xcrun devicectl device copy from --device <udid> --domain-type systemCrashLogs --source . --destination ./crashlogs
+```
 
 Extension notes: the style library lives in the shared App Group container `group.com.blainemiller.Luma` (entitled on both targets), so **Match a Style** works in the extension exactly as it does in the app. A library still sitting in the app's Documents directory is moved across on first launch by `LumaStorage.migrateLegacyDocumentsIfNeeded()` — idempotent, and it merges rather than replaces. The extension's `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` must stay in step with the app target's, or App Store validation rejects the bundle.
 

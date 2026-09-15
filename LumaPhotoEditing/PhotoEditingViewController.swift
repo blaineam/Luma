@@ -15,6 +15,15 @@
 import UIKit
 import SwiftUI
 import Photos
+// PhotosUI is what vends `PHContentEditingController` *and* the extension
+// context class `ExtensionFoundation` looks up when Photos opens this
+// extension. Importing it is not enough to guarantee a link: with nothing
+// from PhotosUI used at runtime beyond a protocol conformance, the framework
+// went unlinked and the lookup trapped in
+// `+[EXConcreteExtensionContextVendor _extensionContextClass]` — before any
+// code here ran, which is why the extension was a black sheet with nothing
+// in the logs. The target also passes `-framework PhotosUI` explicitly, so
+// the dependency is a link-time fact rather than an inference.
 import PhotosUI
 import os
 
