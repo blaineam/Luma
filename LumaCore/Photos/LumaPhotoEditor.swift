@@ -124,6 +124,17 @@ enum LumaPhotoEditor {
         let output = PHContentEditingOutput(contentEditingInput: loaded.input)
         output.adjustmentData = adjustmentData
 
+        LumaDiagnostics.log("app: asset \(asset.pixelWidth)x\(asset.pixelHeight) subtypes=\(asset.mediaSubtypes.rawValue) live=\(loaded.input.livePhoto != nil) type=\(loaded.input.uniformTypeIdentifier ?? "nil") orientation=\(loaded.input.fullSizeImageOrientation)")
+
+        // A Live Photo is a still *and* a video, and Photos will not accept a
+        // lone still as the rendered result — it refuses the whole change as
+        // an invalid resource. `PHLivePhotoEditingContext` renders both
+        // halves through the same filter and writes the pair itself.
+        if let liveContext = PHLivePhotoEditingContext(livePhotoEditingInput: loaded.input) {
+            saveLivePhoto(payload, for: asset, context: liveContext, output: output, completion: completion)
+            return
+        }
+
         guard let data = renderedData(payload, using: loaded, destination: output.renderedContentURL) else {
             LumaDiagnostics.log("app: render produced no data")
             completion(.failure(LumaPhotoEditorError.renderFailed))
@@ -139,6 +150,54 @@ enum LumaPhotoEditor {
             return
         }
 
+        commit(output, for: asset, completion: completion)
+    }
+
+    /// Renders a Live Photo — both the still and every video frame — and
+    /// commits the pair.
+    ///
+    /// Content-aware masks are dropped from the video frames on purpose. A
+    /// Vision segmentation per frame is both far too slow to sit inside a
+    /// save and visibly unstable frame to frame; everything else, including
+    /// the framing and the gradient and range masks, applies to the motion
+    /// exactly as it does to the still.
+    private static func saveLivePhoto(_ payload: LumaEditPayload,
+                                      for asset: PHAsset,
+                                      context: PHLivePhotoEditingContext,
+                                      output: PHContentEditingOutput,
+                                      completion: @escaping (Result<Void, Error>) -> Void) {
+        let recipe = payload.effectiveRecipe
+        var videoRecipe = recipe
+        videoRecipe.layers = recipe.layers.filter { !$0.mask.kind.isContentAware }
+        let stillMasks = MaskCache()
+
+        context.frameProcessor = { frame, _ in
+            switch frame.type {
+            case .photo:
+                return LumaRenderer.shared.apply(recipe, to: frame.image, masks: stillMasks)
+            default:
+                return LumaRenderer.shared.apply(videoRecipe, to: frame.image)
+            }
+        }
+
+        context.saveLivePhoto(to: output) { success, error in
+            guard success else {
+                let reason = error?.localizedDescription ?? "no reason given"
+                LumaDiagnostics.log("app: live photo render failed — \(reason)")
+                DispatchQueue.main.async {
+                    completion(.failure(error ?? LumaPhotoEditorError.renderFailed))
+                }
+                return
+            }
+            LumaDiagnostics.log("app: live photo rendered, committing")
+            commit(output, for: asset, completion: completion)
+        }
+    }
+
+    /// Hands a finished output to Photos.
+    private static func commit(_ output: PHContentEditingOutput,
+                               for asset: PHAsset,
+                               completion: @escaping (Result<Void, Error>) -> Void) {
         PHPhotoLibrary.shared().performChanges({
             let request = PHAssetChangeRequest(for: asset)
             request.contentEditingOutput = output
