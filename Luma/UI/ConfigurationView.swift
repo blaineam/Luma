@@ -56,7 +56,7 @@ struct ConfigurationView: View {
                             "After the styles are processed, a new Edits button will be available, use the Edits button to select photos you want to have developed",
                             "As your photos are developed you will be able to see the original photo, the matched style photo and the developed photo on the right.",
                             "Each developed photo has a menu on tap that allows you to adjust the intensity of the development, save individual photos or cancel their edits",
-                            "Tapping on the style button will allow you to select a custom style photo instead of using the auto matched style photo. This menu is sorted by the highest similarity to your selected edit photo",
+                            "Tapping Adjust opens the full editor: Luma turns the matched style into real adjustments — exposure, highlights, shadows, contrast, warmth, curves, a colour mixer and split toning — so you can pick a different style or fine-tune every slider yourself",
                             "Once you are happy with your results, tap the Save button to save your developed photos to your photo library.",
                             "If you want to make adjustments to a previous edit you saved. Tap the scrolling preview on the welcome screen to select from your previous edits"
                         ]

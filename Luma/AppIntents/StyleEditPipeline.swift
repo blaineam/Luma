@@ -31,7 +31,7 @@ enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
         case .invalidImage:
             return "The input couldn't be read as an image."
         case .gpuUnavailable:
-            return "Luma's Metal image pipeline isn't available on this device."
+            return "Luma's image pipeline isn't available on this device."
         case .developFailed:
             return "Luma couldn't develop this photo."
         case .matchRankOutOfRange(let rank, let styleCount):
@@ -93,9 +93,12 @@ final class LumaEditPipeline: StyleEditPipelineProtocol {
     }
 
     func develop(edit: UIImage, style: UIImage, intensity: Float) throws -> UIImage {
-        guard let filter = ColorMatchFilter() else { throw EditPipelineError.gpuUnavailable }
-        guard let matched = filter.matchColor(style: style, edit: edit),
-              let developed = filter.blendImages(base: edit, overlay: matched, intensity: intensity) else {
+        // Same path the app uses: fit the style as adjustments, then render
+        // them at the requested intensity. The solve runs on a downscaled
+        // copy because a style is a global property of an image.
+        let solveSource = edit.scaleImage(toLongEdge: 512) ?? edit
+        let adjustments = StyleSolver.solve(reference: style, target: solveSource)
+        guard let developed = LumaRenderer.shared.render(adjustments.scaled(by: intensity / 100), on: edit) else {
             throw EditPipelineError.developFailed
         }
         return developed

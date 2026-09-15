@@ -22,6 +22,9 @@ struct EditCard: View {
     @Binding var isDone: Bool
     @State private var isVisible = false
     @State private var showTools: Bool = false
+    @State private var isEditorPresented = false
+    @State private var editorImage: UIImage?
+    @State private var editorStyles: [StylePickerItem] = []
     
     var body: some View {
         if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
@@ -122,35 +125,13 @@ struct EditCard: View {
                                         showTools.toggle()
                                         DispatchQueue.global(qos: .userInitiated).async {
                                             PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { allowed in
-                                                guard allowed else { return }
-                                                autoreleasepool {
-                                                    let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [selectedPhotoStyle.id.uuidString])
-                                                    if develops.count > 0, let developed = develops.first, let asset = PhotoLibraryManager.shared.asset(id: selectedPhotoStyle.assetId ?? "") {
-                                                        
-                                                        // Pre-compute ID conversions to avoid repeated calls
-                                                        let saveRefId = PhotoLibraryManager.shared.localId2CloudId([selectedPhotoStyle.refId ?? ""]).first ?? ""
-                                                        let originalAssetId = (selectedPhotoStyle.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId([selectedPhotoStyle.assetId ?? ""]).first ?? ""
-                                                        let metadata = ["LumaStyleAssetId": saveRefId, "LumaIntensity": String(selectedPhotoStyle.intensity), "LumaOriginalAssetId": originalAssetId]
-                                                        
-                                                        if updateOriginals {
-                                                            PhotoLibraryManager.shared.saveEdit(asset: asset, with: developed.value) { success, _ in
-                                                                if success {
-                                                                    // Track successful save for app store rating
-                                                                    AppStoreRatingManager.shared.incrementSignificantActionCount()
-                                                                    AppStoreRatingManager.shared.requestReviewIfAppropriate()
-                                                                }
-                                                                PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
-                                                            }
-                                                        } else {
-                                                            PhotoLibraryManager.shared.saveImageToAlbum(image: developed.value) { success, _, identifier in
-                                                                if success {
-                                                                    // Track successful save for app store rating
-                                                                    AppStoreRatingManager.shared.incrementSignificantActionCount()
-                                                                    AppStoreRatingManager.shared.requestReviewIfAppropriate()
-                                                                }
-                                                                PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
-                                                            }
-                                                        }
+                                                guard allowed, let result = resultsModel.get(id: selectedPhotoStyle.id) else { return }
+                                                LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
+                                                    if success {
+                                                        AppStoreRatingManager.shared.incrementSignificantActionCount()
+                                                        AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                                                    } else {
+                                                        logger.error("Save failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
                                                     }
                                                 }
                                             }
@@ -171,11 +152,11 @@ struct EditCard: View {
                                     Button(action: {
                                         showTools.toggle()
                                         resultsModel.selectedId = selectedPhotoStyle.id
-                                        isRefPickerPresented.toggle()
+                                        openEditor(for: selectedPhotoStyle)
                                     }) {
                                         VStack {
-                                            Image(systemName: "photo.artframe").imageScale(.large)
-                                            Text("Style").font(.caption)
+                                            Image(systemName: "slider.horizontal.below.square.filled.and.square").imageScale(.large)
+                                            Text("Adjust").font(.caption)
                                         }
                                         .frame(width: 42, height: 42)
                                         .padding(.vertical, 4)
@@ -188,7 +169,7 @@ struct EditCard: View {
                                     Button(action: {
                                         showTools.toggle()
                                         DispatchQueue.main.async {
-                                            exportColorGradingParameters(for: selectedPhotoStyle)
+                                            exportAdjustments(for: selectedPhotoStyle)
                                         }
                                     }) {
                                         VStack {
@@ -224,25 +205,7 @@ struct EditCard: View {
                                     resultsModel.updateIntensity(id: selectedPhotoStyle.id, newIntensity: Float(value))
                                 }), in: 0.0...100.0, step: 10.0) { editing in
                                     if !editing, let result = resultsModel.get(id: selectedPhotoStyle.id) {
-                                        DispatchQueue.main.async {
-                                            resultsModel.updateDeveloped(id: result.id, newDeveloped: nil, newMatched: result.matched?.scaleImage(toWidth: 640), cantDevelop: false)
-                                        }
-                                        
-                                        // Move all heavy operations to background queue to prevent UI blocking
-                                        DispatchQueue.global(qos: .userInitiated).async {
-                                            autoreleasepool {
-                                                guard let edit = PhotoLibraryManager.shared.fetchOriginal(for: PhotoLibraryManager.shared.asset(id: result.assetId ?? "") ?? PHAsset()) else { return }
-                                                let matches = ImageManager.loadImagesFromDisk(folderName: "matched", ids: [result.id.uuidString])
-                                                logger.debug("Matches: \(matches.count)")
-                                                if matches.count > 0, let matched = matches.first, let developed = ColorMatchFilter()?.blendImages(base: edit, overlay: matched.value, intensity: result.intensity) {
-                                                    ImageManager.saveImagesToDisk([result.id.uuidString:developed], folderName: "developed")
-                                                    DispatchQueue.main.async {
-                                                        resultsModel.updateDeveloped(id: result.id, newDeveloped: developed.scaleImage(toWidth: 640), newMatched: result.matched?.scaleImage(toWidth: 640))
-                                                        logger.debug("Intensity updated")
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        rerender(result)
                                     }
                                 }
                             }
@@ -263,51 +226,148 @@ struct EditCard: View {
             .onAppear {
                 isVisible = true
             }
+            .sheet(isPresented: $isEditorPresented) {
+                if let editorImage,
+                   let editor = AdjustmentsEditorView(image: editorImage,
+                                                      payload: payload(for: editCardId),
+                                                      styles: editorStyles,
+                                                      onSave: { saved in applyEditorResult(saved) }) {
+                    editor
+                }
+            }
         }else {
             Spacer()
         }
     }
     
-    private func exportColorGradingParameters(for photoStyle: PhotoStyle) {
-        guard let editImage = photoStyle.edit,
-              let refImage = photoStyle.ref else { return }
-        
-        // Pre-analyze parameters in background to avoid blocking UI when export is selected
+
+    // MARK: - Editor
+
+    /// The recipe currently on this card, packaged for the editor.
+    private func payload(for id: UUID) -> LumaEditPayload? {
+        guard let style = resultsModel.get(id: id) else { return nil }
+        return LumaEditPayload(adjustments: style.adjustments,
+                               styleIdentifier: style.refId,
+                               styleTitle: ImageManager.styleMetadata(folderName: "refs")[style.refId ?? ""]?.title,
+                               intensity: style.intensity)
+    }
+
+    /// Opens the slider editor. The original is fetched at a working size
+    /// rather than full resolution — the editor previews at 1600px and
+    /// re-renders the full image only when the edit is saved.
+    private func openEditor(for style: PhotoStyle) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let parameters = ColorGradingAnalyzer.analyzeColorGrading(referenceImage: refImage, targetImage: editImage)
-            
+            let styles = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: 512)
+            let metadata = ImageManager.styleMetadata(folderName: "refs")
+            let sortedIds = styles.keys.sorted()
+            let items = styles.map { id, image -> StylePickerItem in
+                let fallback = String(localized: "Style \((sortedIds.firstIndex(of: id) ?? 0) + 1)")
+                return StylePickerItem(id: id, image: image, score: -1, title: metadata[id]?.title ?? fallback)
+            }
+            let source: UIImage?
+            if let asset = PhotoLibraryManager.shared.asset(id: style.assetId ?? "") {
+                source = PhotoLibraryManager.shared.fetchOriginal(for: asset,
+                                                                  targetSize: CGSize(width: 2048, height: 2048))
+            } else {
+                source = ImageManager.loadImagesFromDisk(folderName: "edits", ids: [style.id.uuidString]).first?.value
+                    ?? style.edit
+            }
+            guard let source else { return }
             DispatchQueue.main.async {
-                // Create the export options
-                let alert = UIAlertController(title: String(localized: "Export Color Grading"), message: String(localized: "Choose export format:"), preferredStyle: .actionSheet)
-                
-                alert.addAction(UIAlertAction(title: String(localized: "Adobe Lightroom (XMP)"), style: .default) { _ in
-                    let xmpData = parameters.toLightroomXMP()
-                    self.shareText(xmpData, filename: "luma-adjustments.xmp")
-                })
-                
-                alert.addAction(UIAlertAction(title: String(localized: "Final Cut Pro (XML)"), style: .default) { _ in
-                    let xmlData = parameters.toFinalCutProXML()
-                    self.shareText(xmlData, filename: "luma-adjustments.fcpxml")
-                })
-                
-                alert.addAction(UIAlertAction(title: String(localized: "JSON Parameters"), style: .default) { _ in
-                    if let jsonData = parameters.toJSON(),
-                       let jsonString = String(data: jsonData, encoding: .utf8) {
-                        self.shareText(jsonString, filename: "luma-parameters.json")
+                editorStyles = items.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+                editorImage = source
+                isEditorPresented = true
+            }
+        }
+    }
+
+    /// Takes the editor's result back into the card and re-renders the
+    /// thumbnail from the new recipe.
+    private func applyEditorResult(_ payload: LumaEditPayload) {
+        resultsModel.updateAdjustments(id: editCardId, payload.adjustments, intensity: payload.intensity)
+        if let refId = payload.styleIdentifier,
+           let refImage = ImageManager.loadImagesFromDisk(folderName: "refs", ids: [refId]).first?.value {
+            resultsModel.updateRef(id: editCardId, newRef: refImage.scaleImage(toWidth: 256), refId: refId)
+        }
+        guard var updated = resultsModel.get(id: editCardId) else { return }
+        updated.adjustments = payload.adjustments
+        updated.intensity = payload.intensity
+        rerender(updated)
+    }
+
+    /// Re-renders the developed image for a card from its current recipe.
+    /// Nothing about this is a re-match: the sliders are the state, so a new
+    /// intensity is a new render of the same numbers.
+    private func rerender(_ style: PhotoStyle) {
+        DispatchQueue.main.async {
+            resultsModel.updateDeveloped(id: style.id, newDeveloped: nil, cantDevelop: false)
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            autoreleasepool {
+                let source: UIImage?
+                if let asset = PhotoLibraryManager.shared.asset(id: style.assetId ?? "") {
+                    source = PhotoLibraryManager.shared.fetchOriginal(for: asset)
+                } else {
+                    source = ImageManager.loadImagesFromDisk(folderName: "edits", ids: [style.id.uuidString]).first?.value
+                }
+                guard let source,
+                      let developed = LumaRenderer.shared.render(style.adjustments.scaled(by: style.intensity / 100), on: source) else {
+                    DispatchQueue.main.async {
+                        resultsModel.updateDeveloped(id: style.id, newDeveloped: nil, cantDevelop: true)
                     }
-                })
-                
-                alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-                
-                // Present the alert
-                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                   let window = windowScene.windows.first {
-                    window.rootViewController?.present(alert, animated: true)
+                    return
+                }
+                ImageManager.saveImagesToDisk([style.id.uuidString: developed], folderName: "developed")
+                DispatchQueue.main.async {
+                    resultsModel.updateDeveloped(id: style.id, newDeveloped: developed.scaleImage(toWidth: 640))
                 }
             }
         }
     }
-    
+
+    /// Exports the fitted recipe. These are real interchange formats, not a
+    /// screenshot of the sliders: the XMP drops straight into Lightroom, and
+    /// the .cube is generated by running an identity lattice through Luma's
+    /// own renderer so it matches what is on screen.
+    private func exportAdjustments(for photoStyle: PhotoStyle) {
+        let adjustments = photoStyle.adjustments.scaled(by: photoStyle.intensity / 100)
+        guard !adjustments.isIdentity else { return }
+        let styleTitle = ImageManager.styleMetadata(folderName: "refs")[photoStyle.refId ?? ""]?.title
+            ?? String(localized: "Luma Style")
+
+        let alert = UIAlertController(title: String(localized: "Export Adjustments"),
+                                      message: String(localized: "Choose export format:"),
+                                      preferredStyle: .actionSheet)
+
+        alert.addAction(UIAlertAction(title: String(localized: "Adobe Lightroom (XMP)"), style: .default) { _ in
+            shareText(adjustments.toCameraRawXMP(), filename: "luma-adjustments.xmp")
+        })
+        alert.addAction(UIAlertAction(title: String(localized: "3D LUT (.cube)"), style: .default) { _ in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let cube = adjustments.toCubeLUT(title: styleTitle)
+                DispatchQueue.main.async {
+                    guard let cube else { return }
+                    shareText(cube, filename: "luma-style.cube")
+                }
+            }
+        })
+        alert.addAction(UIAlertAction(title: String(localized: "JSON Parameters"), style: .default) { _ in
+            if let json = adjustments.toJSONString() {
+                shareText(json, filename: "luma-parameters.json")
+            }
+        })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+
+        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let window = windowScene.windows.first {
+            if let popover = alert.popoverPresentationController {
+                popover.sourceView = window.rootViewController?.view
+                popover.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.midY, width: 0, height: 0)
+            }
+            window.rootViewController?.present(alert, animated: true)
+        }
+    }
+
     private func shareText(_ text: String, filename: String) {
         let uniqueFilename = "\(UUID().uuidString)_\(filename)"
         let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(uniqueFilename)
@@ -348,7 +408,7 @@ struct EditCard: View {
                     EditCard(editCardId: result.id, resultsModel: model, isRefPickerPresented: .constant(false), updateOriginals: .constant(true), intensityAdjustmentIsPresented: .constant(false), isDone: .constant(true))
                 }
             }.onAppear() {
-                model.append(PhotoStyle(id: id, ref: UIImage(named: "refs-1"), edit: UIImage(named: "edit-1"), matched: UIImage(named: "developed-1"), developed: UIImage(named: "developed-1"), intensity: 100.0))
+                model.append(PhotoStyle(id: id, ref: UIImage(named: "refs-1"), edit: UIImage(named: "edit-1"), developed: UIImage(named: "developed-1"), intensity: 100.0))
             }
         }
     }

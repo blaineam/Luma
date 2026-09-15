@@ -118,35 +118,19 @@ struct ContentView: View {
                                     if authorized{
                                         let group = DispatchGroup()
                                         var failures: Int = 0
+                                        let lock = NSLock()
                                         for result in resultsModel.results {
                                             group.enter()
-                                            let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [result.id.uuidString])
-                                            if develops.count > 0, let developed = develops.first, let asset = PhotoLibraryManager.shared.asset(id: result.assetId ?? "")  {
-                                                
-                                                if updateOriginals {
-                                                    PhotoLibraryManager.shared.saveEdit(asset: asset, with: developed.value) {success, failure in
-                                                        if !success {
-                                                            failures += 1
-                                                        }
-                                                        let saveRefId = PhotoLibraryManager.shared.localId2CloudId([result.refId ?? ""]).first ?? ""
-                                                        let originalAssetId = (result.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId([result.assetId ?? ""]).first ?? ""
-                                                        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: ["LumaStyleAssetId":  saveRefId, "LumaIntensity": String(result.intensity), "LumaOriginalAssetId": originalAssetId])
-                                                        group.leave()
-                                                    }
-                                                } else {
-                                                    PhotoLibraryManager.shared.saveImageToAlbum(image: developed.value) {success, failure, identifier in
-                                                        if !success {
-                                                            failures += 1
-                                                        }
-                                                        let saveRefId = PhotoLibraryManager.shared.localId2CloudId([result.refId ?? ""]).first ?? ""
-                                                        let originalAssetId = (result.assetId == asset.localIdentifier) ? "" : PhotoLibraryManager.shared.localId2CloudId([result.assetId ?? ""]).first ?? ""
-                                                        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: ["LumaStyleAssetId":  saveRefId, "LumaIntensity": String(result.intensity), "LumaOriginalAssetId": originalAssetId])
-                                                        group.leave()
-                                                    }
+                                            LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, _ in
+                                                if !success {
+                                                    lock.lock()
+                                                    failures += 1
+                                                    lock.unlock()
                                                 }
+                                                group.leave()
                                             }
                                         }
-                                        
+
                                         group.notify(queue: .main) {
                                             savingToLibrary = false
                                             if failures > 0 {
@@ -223,20 +207,27 @@ struct ContentView: View {
                     DispatchQueue.main.async {
                         isRefPickerPresented = false
                         resultsModel.updateRef(id: photoStyle.id, newRef: refImage.scaleImage(toWidth: 256), cantRef: false, refId: key)
-                        let edits = ImageManager.loadImagesFromDisk(folderName: "edits", ids: [photoStyle.id.uuidString])
-                        if edits.count > 0, let edit = edits.first, let matched = ColorMatchFilter()?.matchColor(style: refImage, edit: edit.value),
-                           let developed = ColorMatchFilter()?.blendImages(base: edit.value, overlay: matched, intensity: photoStyle.intensity)
-                        {
-                            
-                            ImageManager.saveImagesToDisk([photoStyle.id.uuidString:matched], folderName: "matched")
-                            ImageManager.saveImagesToDisk([photoStyle.id.uuidString:developed], folderName: "developed")
-                            
-                            DispatchQueue.main.async {
-                                resultsModel.updateDeveloped(id:  photoStyle.id, newDeveloped: developed.scaleImage(toWidth: 640), newMatched: matched.scaleImage(toWidth: 640))
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let edits = ImageManager.loadImagesFromDisk(folderName: "edits", ids: [photoStyle.id.uuidString])
+                            guard let edit = edits.first?.value else {
+                                DispatchQueue.main.async {
+                                    resultsModel.updateDeveloped(id: photoStyle.id, newDeveloped: nil, cantDevelop: true)
+                                }
+                                return
                             }
-                        } else {
+                            let adjustments = StyleSolver.solve(reference: refImage,
+                                                                target: edit.scaleImage(toLongEdge: 512) ?? edit)
+                            guard let developed = LumaRenderer.shared.render(adjustments.scaled(by: photoStyle.intensity / 100), on: edit) else {
+                                DispatchQueue.main.async {
+                                    resultsModel.updateDeveloped(id: photoStyle.id, newDeveloped: nil, cantDevelop: true)
+                                }
+                                return
+                            }
+                            ImageManager.saveImagesToDisk([photoStyle.id.uuidString: developed], folderName: "developed")
                             DispatchQueue.main.async {
-                                resultsModel.updateDeveloped(id:  photoStyle.id, newDeveloped: nil, newMatched: nil, cantDevelop: true)
+                                resultsModel.updateDeveloped(id: photoStyle.id,
+                                                             newDeveloped: developed.scaleImage(toWidth: 640),
+                                                             adjustments: adjustments)
                             }
                         }
                     }
@@ -331,7 +322,6 @@ struct ContentView: View {
                 DispatchQueue.global(qos: .utility).async {
                     if resultsModel.results.count == 0 {
                         ImageManager.clearImagesOnDisk(folderName: "edits")
-                        ImageManager.clearImagesOnDisk(folderName: "matched")
                         ImageManager.clearImagesOnDisk(folderName: "developed")
                     }
                     for (idendifier, image) in images {
@@ -438,7 +428,7 @@ struct ContentView: View {
     }
     
     func isDone() -> Bool {
-        let doneCount = resultsModel.results.filter({(($0.developed != nil && $0.matched != nil && $0.cantDevelop == false && $0.cantRef == false) || ($0.cantRef == true || $0.cantDevelop == true))}).count
+        let doneCount = resultsModel.results.filter({(($0.developed != nil && $0.cantDevelop == false && $0.cantRef == false) || ($0.cantRef == true || $0.cantDevelop == true))}).count
         return ((doneCount == resultsModel.results.count && resultsModel.results.count < selectedAssets.count) || (doneCount >= selectedAssets.count && selectedAssets.count <= resultsModel.results.count)) && resultsModel.results.count > 0
     }
 }

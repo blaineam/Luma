@@ -33,11 +33,16 @@ struct PhotoStyle: Identifiable, Equatable, Hashable {
     var refId: String?
     var ref: UIImage?
     var edit: UIImage?
-    var matched: UIImage?
     var developed: UIImage?
+    /// The fitted recipe — the thing that makes this an edit the user can
+    /// keep tuning rather than a finished picture. `developed` is just this
+    /// rendered at `intensity`.
+    var adjustments: LumaAdjustments = .identity
     var intensity: Float = 70.0
     var cantRef: Bool = false
     var cantDevelop: Bool = false
+    /// True once the solver has produced a recipe for this photo.
+    var isDeveloped: Bool { developed != nil }
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
     }
@@ -60,7 +65,7 @@ class PhotoStyleModel: ObservableObject {
 //    }
     
     func getUnprocessed() -> [PhotoStyle] {
-        return self.results.filter { ($0.ref == nil && !$0.cantRef) || (($0.matched == nil || $0.developed == nil) && !$0.cantDevelop) }
+        return self.results.filter { ($0.ref == nil && !$0.cantRef) || ($0.developed == nil && !$0.cantDevelop) }
     }
     
     func processItems() {
@@ -90,14 +95,19 @@ class PhotoStyleModel: ObservableObject {
                     }
                     if let refImage = targetRef {
                         self?.updateRef(id: result.id, newRef: refImage, refId: targetRefId)
-                        if let matched = ColorMatchFilter()?.matchColor(style: refImage, edit: edit),
-                           let developed = ColorMatchFilter()?.blendImages(base: edit, overlay: matched, intensity: Float(result.intensity))
-                        {
-                            ImageManager.saveImagesToDisk([result.id.uuidString:matched], folderName: "matched")
+                        // Fit the look as adjustments, then render them. The
+                        // solve runs on a downscaled copy — style is a global
+                        // property, and a full-resolution fit would cost
+                        // seconds for an identical answer.
+                        let solveSource = edit.scaleImage(toLongEdge: 512) ?? edit
+                        let adjustments = StyleSolver.solve(reference: refImage, target: solveSource)
+                        if let developed = LumaRenderer.shared.render(adjustments.scaled(by: result.intensity / 100), on: edit) {
                             ImageManager.saveImagesToDisk([result.id.uuidString:developed], folderName: "developed")
-                            self?.updateDeveloped(id: result.id, newDeveloped: developed.scaleImage(toWidth: 640), newMatched: matched.scaleImage(toWidth: 640))
+                            self?.updateDeveloped(id: result.id,
+                                                  newDeveloped: developed.scaleImage(toWidth: 640),
+                                                  adjustments: adjustments)
                         } else {
-                            self?.updateDeveloped(id: result.id, newDeveloped: nil, newMatched: nil, cantDevelop: true)
+                            self?.updateDeveloped(id: result.id, newDeveloped: nil, cantDevelop: true)
                         }
                     } else {
                         self?.updateRef(id:  result.id, newRef: nil, cantRef: true)
@@ -159,7 +169,10 @@ class PhotoStyleModel: ObservableObject {
                             edit = (originalId, PhotoLibraryManager.shared.fetchOriginal(for: originalAsset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: originalAsset, targetSize: CGSize(width: 256, height: 256)))
                         }
                     }
-                    let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1?.scaleImage(toWidth: 256),edit: edit?.1?.scaleImage(toWidth: 256), developed: developed, intensity: intensity)
+                    // Restore the recipe so a previous edit reopens with its
+                    // sliders intact rather than as a finished picture.
+                    let adjustments = LumaEditSaver.adjustments(from: metadata) ?? .identity
+                    let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1?.scaleImage(toWidth: 256),edit: edit?.1?.scaleImage(toWidth: 256), developed: developed, adjustments: adjustments, intensity: intensity)
                     tempResults.append(photoStyle)
                     
                     if index % 10 == 0 || index == assets.count - 1 {
@@ -193,7 +206,7 @@ class PhotoStyleModel: ObservableObject {
     }
     
     public static func clone(_ seq: [PhotoStyle]) -> [PhotoStyle] {
-        return seq.map({ PhotoStyle(id: UUID(), assetId: $0.assetId, refId: $0.refId, ref: $0.ref, edit: $0.edit, matched: $0.matched, developed: $0.developed, intensity: $0.intensity, cantRef: $0.cantRef, cantDevelop: $0.cantDevelop) })
+        return seq.map({ PhotoStyle(id: UUID(), assetId: $0.assetId, refId: $0.refId, ref: $0.ref, edit: $0.edit, developed: $0.developed, adjustments: $0.adjustments, intensity: $0.intensity, cantRef: $0.cantRef, cantDevelop: $0.cantDevelop) })
     }
     
     
@@ -251,12 +264,21 @@ class PhotoStyleModel: ObservableObject {
         }
     }
     
-    func updateDeveloped(id: UUID, newDeveloped: UIImage?, newMatched: UIImage?, cantDevelop: Bool = false) {
+    func updateDeveloped(id: UUID, newDeveloped: UIImage?, adjustments: LumaAdjustments? = nil, cantDevelop: Bool = false) {
         if let index = findIndex(of: id) {
             DispatchQueue.main.async {[weak self] in
-                self?.results[index].matched = newMatched
                 self?.results[index].developed = newDeveloped
+                if let adjustments { self?.results[index].adjustments = adjustments }
                 self?.results[index].cantDevelop = cantDevelop
+            }
+        }
+    }
+
+    func updateAdjustments(id: UUID, _ adjustments: LumaAdjustments, intensity: Float? = nil) {
+        if let index = findIndex(of: id) {
+            DispatchQueue.main.async {[weak self] in
+                self?.results[index].adjustments = adjustments
+                if let intensity { self?.results[index].intensity = intensity }
             }
         }
     }

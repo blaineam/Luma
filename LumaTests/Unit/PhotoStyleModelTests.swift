@@ -252,18 +252,19 @@ final class PhotoStyleModelTests: XCTestCase {
 
     // MARK: - updateDeveloped() Tests
 
-    func testUpdateDeveloped_updatesDevelopedAndMatchedImages() {
+    func testUpdateDeveloped_updatesDevelopedImageAndAdjustments() {
         let expectation = expectation(description: "Update completes")
         let style = PhotoStyle()
         sut.results.append(style)
         let developedImage = TestImageFactory.createSolidColorImage(color: .green)
-        let matchedImage = TestImageFactory.createSolidColorImage(color: .blue)
+        var recipe = LumaAdjustments()
+        recipe.exposure = 0.25
 
-        sut.updateDeveloped(id: style.id, newDeveloped: developedImage, newMatched: matchedImage)
+        sut.updateDeveloped(id: style.id, newDeveloped: developedImage, adjustments: recipe)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             XCTAssertNotNil(self.sut.results.first?.developed)
-            XCTAssertNotNil(self.sut.results.first?.matched)
+            XCTAssertEqual(self.sut.results.first?.adjustments, recipe)
             XCTAssertFalse(self.sut.results.first?.cantDevelop ?? true)
             expectation.fulfill()
         }
@@ -276,7 +277,7 @@ final class PhotoStyleModelTests: XCTestCase {
         let style = PhotoStyle()
         sut.results.append(style)
 
-        sut.updateDeveloped(id: style.id, newDeveloped: nil, newMatched: nil, cantDevelop: true)
+        sut.updateDeveloped(id: style.id, newDeveloped: nil, cantDevelop: true)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             XCTAssertTrue(self.sut.results.first?.cantDevelop ?? false)
@@ -323,7 +324,6 @@ final class PhotoStyleModelTests: XCTestCase {
 
     func testGetUnprocessed_returnsItemsWithoutRef() {
         var styleWithRef = PhotoStyle(ref: TestImageFactory.createSolidColorImage(color: .red),
-                                       matched: TestImageFactory.createSolidColorImage(color: .blue),
                                        developed: TestImageFactory.createSolidColorImage(color: .green))
         styleWithRef.cantRef = false
         styleWithRef.cantDevelop = false
@@ -361,10 +361,9 @@ final class PhotoStyleModelTests: XCTestCase {
         XCTAssertTrue(unprocessed.isEmpty)
     }
 
-    func testGetUnprocessed_includesItemsWithRefButNoMatched() {
+    func testGetUnprocessed_includesItemsWithRefButNoDeveloped() {
         var style = PhotoStyle()
         style.ref = TestImageFactory.createSolidColorImage(color: .red)
-        style.matched = nil
         style.developed = nil
         sut.results.append(style)
 

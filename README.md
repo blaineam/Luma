@@ -2,7 +2,24 @@
 
 Auto edit your photos in your own style.
 
-Luma learns the look of photos you've already developed ("styles" — reference photos you pick from your library) and develops new photos to match, using a Metal/MPS color-match pipeline with an adjustable intensity. Edits save back to your Photos Library (in place or to the Luma Edits album).
+Luma learns the look of photos you've already developed ("styles" — reference photos you pick from your library) and develops new photos to match. The match is not a baked filter: it is fitted as a **set of adjustments you can keep editing**, rendered with Core Image, and stored on the asset as non-destructive `PHAdjustmentData`. Edits save back to your Photos Library (in place or to the Luma Edits album).
+
+## The edit pipeline
+
+| Piece | What it does |
+| --- | --- |
+| `Luma/Logic/Adjustments/LumaAdjustments.swift` | The recipe. Photos-app vocabulary (Exposure, Brilliance, Highlights, Shadows, Contrast, Brightness, Black Point, Saturation, Vibrance, Warmth, Tint, Sharpness, Definition, Noise Reduction, Vignette) plus White Point, Grain, four-channel tone curves, an eight-band hue/saturation/luminance colour mixer and split toning. Bipolar sliders are −1…1, unipolar 0…1. |
+| `Luma/Logic/Adjustments/LumaToneMap.swift` | Every Light slider and both curve layers collapsed into one pure `Float -> Float`, fed to a single `CIColorCurves` pass. Monotone by construction (the shadow/highlight kernel is the integral of a strictly positive derivative), which the preview, the saved render and the solver's bisection all depend on. |
+| `Luma/Logic/Adjustments/LumaColorCube.swift` | The mixer and split toning, baked into a 32³ colour cube. Band weights form a partition of unity, so hues between two families split proportionally. |
+| `Luma/Logic/Adjustments/LumaRenderer.swift` | The Core Image chain, and RAW loading via `CIRAWFilter`. One shared `CIContext`. |
+| `Luma/Logic/Adjustments/ImageSignature.swift` | A compact description of how a photo *looks*: histograms, chroma spread, per-hue-family statistics, shadow/highlight cast. The solver compares these, never pixels. |
+| `Luma/Logic/Adjustments/StyleSolver.swift` | Fits a recipe to a reference: bisect the tonal sliders against the real transfer function, fit the residual as curves / mixer / split toning, then a bounded coordinate descent scored on real renders. |
+| `Luma/Logic/Photos/` | The Photos round-trip: `LumaEditPayload` (the `PHAdjustmentData` codec), `LumaPhotoEditor` (`PHContentEditingInput`/`Output`), `LumaEditSaver` (one place that knows how an edit reaches the library). |
+| `Luma/UI/Editor/` | The editor — live preview, sliders, curve editor, colour mixer, split toning, intensity, Match a Style. |
+
+### On "Photos app compatible"
+
+There is no public API that writes into the Photos app's *own* Light/Color/B&W sliders — that adjustment format is private to Photos, and no third-party app can produce it. What the system does support, and what Luma does, is the other half of the same contract: an app's own adjustment payload round-tripped through `PHAdjustmentData`, so the edit is non-destructive, revertible from Photos, synced through iCloud Photos, and re-editable with its sliders intact.
 
 ## Style intelligence (1.5.0 build 8+)
 

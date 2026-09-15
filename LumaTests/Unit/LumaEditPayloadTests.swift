@@ -1,0 +1,104 @@
+//
+//  LumaEditPayloadTests.swift
+//  LumaTests
+//
+//  The payload Photos stores with the asset. The format identifier in
+//  particular is load-bearing: change it and every existing Luma edit stops
+//  being re-editable, so it is pinned here on purpose.
+//
+
+import XCTest
+import Photos
+@testable import Luma
+
+final class LumaEditPayloadTests: XCTestCase {
+
+    private func sampleAdjustments() -> LumaAdjustments {
+        var a = LumaAdjustments()
+        a.exposure = 0.31
+        a.shadows = -0.22
+        a.warmth = 0.4
+        a.curves.master = ToneCurvePoints(values: [0.02, 0.26, 0.52, 0.78, 0.99])
+        a.colorMixer[.green] = ColorMixerBand(hue: 0.1, saturation: -0.3, luminance: 0.2)
+        a.splitToning.shadowHue = 215
+        a.splitToning.shadowStrength = 0.35
+        return a
+    }
+
+    func testFormatIdentifierIsStable() {
+        // Changing this string orphans every edit already in users' libraries.
+        XCTAssertEqual(LumaEditPayload.formatIdentifier, "com.blainemiller.Luma.adjustments")
+        XCTAssertTrue(LumaEditPayload.readableVersions.contains(LumaEditPayload.formatVersion))
+    }
+
+    func testRoundTripThroughAdjustmentData() throws {
+        let payload = LumaEditPayload(adjustments: sampleAdjustments(),
+                                      styleIdentifier: "style-123",
+                                      styleTitle: "Golden Hour",
+                                      intensity: 62)
+        let data = try XCTUnwrap(payload.adjustmentData())
+        XCTAssertEqual(data.formatIdentifier, LumaEditPayload.formatIdentifier)
+
+        let decoded = try XCTUnwrap(LumaEditPayload.decode(data))
+        XCTAssertEqual(decoded.adjustments, payload.adjustments)
+        XCTAssertEqual(decoded.styleIdentifier, "style-123")
+        XCTAssertEqual(decoded.styleTitle, "Golden Hour")
+        XCTAssertEqual(decoded.intensity, 62, accuracy: 0.001)
+    }
+
+    func testForeignAdjustmentDataIsRejected() {
+        let foreign = PHAdjustmentData(formatIdentifier: "com.example.OtherEditor",
+                                       formatVersion: "1",
+                                       data: Data("{}".utf8))
+        XCTAssertFalse(LumaEditPayload.canDecode(foreign))
+        XCTAssertNil(LumaEditPayload.decode(foreign))
+        XCTAssertFalse(LumaEditPayload.canDecode(nil))
+    }
+
+    func testUnknownVersionIsRejected() {
+        let future = PHAdjustmentData(formatIdentifier: LumaEditPayload.formatIdentifier,
+                                      formatVersion: "999",
+                                      data: Data("{}".utf8))
+        XCTAssertFalse(LumaEditPayload.canDecode(future), "a newer payload must not be silently misread")
+    }
+
+    func testCorruptPayloadDecodesToNilRatherThanCrashing() {
+        let corrupt = PHAdjustmentData(formatIdentifier: LumaEditPayload.formatIdentifier,
+                                       formatVersion: LumaEditPayload.formatVersion,
+                                       data: Data("not json".utf8))
+        XCTAssertTrue(LumaEditPayload.canDecode(corrupt))
+        XCTAssertNil(LumaEditPayload.decode(corrupt))
+    }
+
+    func testIntensityScalesTheEffectiveRecipe() {
+        let payload = LumaEditPayload(adjustments: sampleAdjustments(), intensity: 50)
+        XCTAssertEqual(payload.effectiveAdjustments.exposure, 0.155, accuracy: 1e-4)
+        XCTAssertEqual(LumaEditPayload(adjustments: sampleAdjustments(), intensity: 0)
+                        .effectiveAdjustments, .identity)
+    }
+
+    func testIntensityIsClamped() {
+        XCTAssertEqual(LumaEditPayload(adjustments: .identity, intensity: 400).intensity, 100)
+        XCTAssertEqual(LumaEditPayload(adjustments: .identity, intensity: -20).intensity, 0)
+    }
+
+    func testDecodedPayloadIsSanitized() throws {
+        var wild = LumaAdjustments()
+        wild.exposure = 8
+        let payload = LumaEditPayload(adjustments: wild)
+        let decoded = try XCTUnwrap(LumaEditPayload.decode(payload.adjustmentData()))
+        XCTAssertEqual(decoded.adjustments.exposure, 1)
+    }
+
+    func testMetadataMirrorRoundTrips() {
+        let payload = LumaEditPayload(adjustments: sampleAdjustments(), intensity: 80)
+        var metadata: [String: Any] = [:]
+        if let encoded = try? JSONEncoder().encode(payload.adjustments),
+           let json = String(data: encoded, encoding: .utf8) {
+            metadata[LumaEditSaver.adjustmentsMetadataKey] = json
+        }
+        XCTAssertEqual(LumaEditSaver.adjustments(from: metadata), payload.adjustments)
+        XCTAssertNil(LumaEditSaver.adjustments(from: [:]))
+        XCTAssertNil(LumaEditSaver.adjustments(from: [LumaEditSaver.adjustmentsMetadataKey: "garbage"]))
+    }
+}

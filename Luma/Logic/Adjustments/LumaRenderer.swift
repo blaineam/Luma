@@ -1,0 +1,280 @@
+//
+//  LumaRenderer.swift
+//  Luma
+//
+//  Renders a `LumaAdjustments` recipe onto an image with Core Image.
+//
+//  This replaces the old "match the colour distribution, then alpha-blend
+//  the result over the original" path. The difference that matters is not
+//  visual quality but editability: the output here is produced by a
+//  parameter set the user still owns, so re-opening the photo and dragging
+//  Shadows does what they expect instead of re-running an opaque match.
+//
+
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import CoreGraphics
+import UIKit
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "Renderer")
+
+/// `@unchecked Sendable` because everything it owns is immutable after
+/// `init` and `CIContext` is documented as safe to use from any thread —
+/// which is the whole point of sharing one across the app.
+final class LumaRenderer: @unchecked Sendable {
+
+    /// One context for the whole app: each `CIContext` carries its own GPU
+    /// caches and command queue, and building one per render was the single
+    /// biggest cost in the old pipeline.
+    static let shared = LumaRenderer()
+
+    private let context: CIContext
+    private let workingColorSpace: CGColorSpace
+
+    init(context: CIContext? = nil) {
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        self.workingColorSpace = space
+        self.context = context ?? CIContext(options: [
+            .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB) ?? space,
+            .outputColorSpace: space,
+            .cacheIntermediates: false,
+        ])
+    }
+
+    // MARK: - Core
+
+    /// Applies the recipe and returns the resulting `CIImage`, still
+    /// unrendered, so callers can chain or render at whatever size they need.
+    func apply(_ rawAdjustments: LumaAdjustments, to input: CIImage) -> CIImage {
+        let a = rawAdjustments.sanitized()
+        guard !a.isIdentity else { return input }
+        let extent = input.extent
+        var image = input
+
+        // 1. White balance first: everything downstream reads as a
+        //    correction on top of a neutral image, which is the order every
+        //    raw developer uses.
+        if a.warmth != 0 || a.tint != 0 {
+            let filter = CIFilter.temperatureAndTint()
+            filter.inputImage = image
+            // Verified empirically: raising the *target* neutral temperature
+            // cools the image, so warming means moving the target down. Tint
+            // follows the Lightroom convention — positive is magenta — which
+            // is likewise the negative y direction here.
+            filter.neutral = CIVector(x: 6500, y: 0)
+            filter.targetNeutral = CIVector(x: CGFloat(6500 - a.warmth * 2800), y: CGFloat(-a.tint * 60))
+            image = filter.outputImage ?? image
+        }
+
+        // 2. The whole tonal stack in one pass.
+        if !LumaToneMap.isIdentity(a) {
+            let filter = CIFilter.colorCurves()
+            filter.inputImage = image
+            filter.curvesData = LumaToneMap.curvesData(for: a)
+            filter.curvesDomain = CIVector(x: 0, y: 1)
+            filter.colorSpace = workingColorSpace
+            image = filter.outputImage ?? image
+        }
+
+        // 3. Hue/saturation/luminance mixer and split toning.
+        if let cubeData = LumaColorCube.data(for: a) {
+            let filter = CIFilter.colorCubeWithColorSpace()
+            filter.inputImage = image
+            filter.cubeDimension = Float(LumaColorCube.dimension)
+            filter.cubeData = cubeData
+            filter.colorSpace = workingColorSpace
+            image = filter.outputImage ?? image
+        }
+
+        // 4. Vibrance before saturation: vibrance is the selective one, so it
+        //    should see the untouched chroma spread.
+        if a.vibrance != 0 {
+            let filter = CIFilter.vibrance()
+            filter.inputImage = image
+            filter.amount = a.vibrance
+            image = filter.outputImage ?? image
+        }
+        if a.saturation != 0 {
+            let filter = CIFilter.colorControls()
+            filter.inputImage = image
+            filter.saturation = 1 + a.saturation
+            filter.brightness = 0
+            filter.contrast = 1
+            image = filter.outputImage ?? image
+        }
+
+        // 5. Detail. Each of these samples neighbours, so clamp the edges
+        //    first and crop back afterwards or the frame grows a soft border.
+        if a.definition > 0 {
+            let filter = CIFilter.unsharpMask()
+            filter.inputImage = image.clampedToExtent()
+            filter.radius = 20
+            filter.intensity = a.definition * 0.9
+            image = (filter.outputImage ?? image).cropped(to: extent)
+        }
+        if a.sharpness > 0 {
+            let filter = CIFilter.sharpenLuminance()
+            filter.inputImage = image.clampedToExtent()
+            filter.sharpness = a.sharpness * 1.2
+            filter.radius = 1.7
+            image = (filter.outputImage ?? image).cropped(to: extent)
+        }
+        if a.noiseReduction > 0 {
+            let filter = CIFilter.noiseReduction()
+            filter.inputImage = image.clampedToExtent()
+            filter.noiseLevel = a.noiseReduction * 0.05
+            filter.sharpness = 0.4
+            image = (filter.outputImage ?? image).cropped(to: extent)
+        }
+
+        // 6. Effects.
+        if a.vignette != 0 {
+            let filter = CIFilter.vignette()
+            filter.inputImage = image
+            filter.intensity = a.vignette * 1.5
+            filter.radius = 1.2
+            image = filter.outputImage ?? image
+        }
+        if a.grain > 0 {
+            image = applyGrain(a.grain, to: image, extent: extent)
+        }
+
+        return image.cropped(to: extent)
+    }
+
+    /// Monochrome noise laid in with an overlay blend — 0.5 grey is the
+    /// overlay identity, so the grain adds texture without shifting exposure.
+    private func applyGrain(_ amount: Float, to image: CIImage, extent: CGRect) -> CIImage {
+        guard let noise = CIFilter(name: "CIRandomGenerator")?.outputImage else { return image }
+        let desaturate = CIFilter.colorControls()
+        desaturate.inputImage = noise.cropped(to: extent)
+        desaturate.saturation = 0
+        desaturate.contrast = 1
+        desaturate.brightness = 0
+        guard let grey = desaturate.outputImage else { return image }
+
+        let overlay = CIFilter.overlayBlendMode()
+        overlay.backgroundImage = image
+        overlay.inputImage = grey
+        guard let blended = overlay.outputImage else { return image }
+
+        let dissolve = CIFilter.dissolveTransition()
+        dissolve.inputImage = image
+        dissolve.targetImage = blended
+        dissolve.time = amount * 0.55
+        return (dissolve.outputImage ?? image).cropped(to: extent)
+    }
+
+    // MARK: - Convenience entry points
+
+    /// Renders to a `CGImage`. Returns nil only when Core Image cannot
+    /// produce a bitmap (an empty extent, or an out-of-memory condition).
+    func cgImage(_ adjustments: LumaAdjustments, from input: CIImage) -> CGImage? {
+        let output = apply(adjustments, to: input)
+        guard output.extent.isRenderable else { return nil }
+        return context.createCGImage(output, from: output.extent, format: .RGBA8, colorSpace: workingColorSpace)
+    }
+
+    /// Renders a `UIImage`, preserving scale and returning an upright result.
+    func render(_ adjustments: LumaAdjustments, on image: UIImage) -> UIImage? {
+        guard let input = LumaImageLoader.ciImage(from: image) else { return nil }
+        guard let rendered = cgImage(adjustments, from: input) else { return nil }
+        return UIImage(cgImage: rendered, scale: image.scale, orientation: .up)
+    }
+
+    /// Renders straight to JPEG data at the given quality — the path used
+    /// when writing a `PHContentEditingOutput`, which avoids a round trip
+    /// through `UIImage`.
+    func jpegData(_ adjustments: LumaAdjustments, from input: CIImage, quality: CGFloat = 0.95) -> Data? {
+        let output = apply(adjustments, to: input)
+        guard output.extent.isRenderable else { return nil }
+        return context.jpegRepresentation(of: output,
+                                          colorSpace: workingColorSpace,
+                                          options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality])
+    }
+
+    /// Renders a HEIF representation when the source was HEIF, falling back
+    /// to JPEG so a save can never fail purely on format.
+    func imageData(_ adjustments: LumaAdjustments, from input: CIImage, preferHEIF: Bool, quality: CGFloat = 0.95) -> Data? {
+        if preferHEIF {
+            let output = apply(adjustments, to: input)
+            guard output.extent.isRenderable else { return nil }
+            if let heif = context.heifRepresentation(of: output,
+                                                     format: .RGBA8,
+                                                     colorSpace: workingColorSpace,
+                                                     options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality]) {
+                return heif
+            }
+        }
+        return jpegData(adjustments, from: input, quality: quality)
+    }
+}
+
+// MARK: - Input loading
+
+/// Turns the things Luma is handed — a `UIImage`, a file URL from
+/// `PHContentEditingInput`, raw bytes from an App Intent — into a `CIImage`
+/// the renderer can work on.
+enum LumaImageLoader {
+
+    /// Identifiers `CIRAWFilter` can develop. Anything else goes through the
+    /// ordinary image path.
+    private static let rawTypeIdentifiers: Set<String> = [
+        "com.adobe.raw-image", "public.camera-raw-image",
+        "com.canon.cr2-raw-image", "com.canon.cr3-raw-image", "com.canon.crw-raw-image",
+        "com.nikon.raw-image", "com.nikon.nrw-raw-image",
+        "com.sony.arw-raw-image", "com.fuji.raw-image",
+        "com.olympus.raw-image", "com.olympus.or-raw-image",
+        "com.panasonic.raw-image", "com.panasonic.rw2-raw-image",
+        "com.pentax.raw-image", "com.leica.raw-image",
+        "com.hasselblad.fff-raw-image", "com.hasselblad.3fr-raw-image",
+        "com.dxo.raw-image", "com.epson.raw-image", "com.samsung.raw-image",
+        "com.apple.proraw", "com.adobe.dng",
+    ]
+
+    static func isRAW(typeIdentifier: String?) -> Bool {
+        guard let typeIdentifier else { return false }
+        if rawTypeIdentifiers.contains(typeIdentifier) { return true }
+        // Vendors keep adding identifiers; the family always says so.
+        return typeIdentifier.hasSuffix("raw-image") || typeIdentifier.contains("proraw")
+    }
+
+    static func ciImage(from image: UIImage) -> CIImage? {
+        if let ci = image.ciImage { return ci }
+        guard let cg = image.fixOrientation().cgImage else { return nil }
+        return CIImage(cgImage: cg)
+    }
+
+    /// Loads from disk, developing RAW through `CIRAWFilter` when the file is
+    /// one — this is what makes the sliders act on real sensor data rather
+    /// than on a baked JPEG preview.
+    ///
+    /// Orientation is deliberately *not* applied here: the Photos editing
+    /// path carries the orientation separately, on
+    /// `PHContentEditingInput.fullSizeImageOrientation`, and applying it
+    /// twice rotates the render.
+    static func ciImage(contentsOf url: URL, typeIdentifier: String? = nil) -> CIImage? {
+        if isRAW(typeIdentifier: typeIdentifier) || isRAW(typeIdentifier: inferredTypeIdentifier(for: url)) {
+            if let rawFilter = CIRAWFilter(imageURL: url), let output = rawFilter.outputImage {
+                return output
+            }
+            logger.debug("RAW develop unavailable for this file; falling back to the embedded image")
+        }
+        return CIImage(contentsOf: url)
+    }
+
+    private static func inferredTypeIdentifier(for url: URL) -> String? {
+        try? url.resourceValues(forKeys: [.contentTypeKey]).contentType?.identifier
+    }
+}
+
+extension CGRect {
+    /// A rect Core Image can actually rasterize: Core Image hands back
+    /// infinite extents for generators and null ones for degenerate inputs,
+    /// and `CIContext` traps on both.
+    var isRenderable: Bool {
+        !isEmpty && !isInfinite && !isNull &&
+        origin.x.isFinite && origin.y.isFinite && width.isFinite && height.isFinite
+    }
+}

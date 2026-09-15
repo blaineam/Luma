@@ -1,0 +1,99 @@
+//
+//  LumaEditSaver.swift
+//  Luma
+//
+//  One place that knows how a Luma edit reaches the photo library, so the
+//  card, the batch Save and the App Intents all write the same thing.
+//
+//  Editing in place goes through `PHContentEditingOutput`, which renders
+//  from the untouched original every time and stores the recipe alongside
+//  it. Re-saving at a different intensity therefore never stacks an edit on
+//  an edit — it re-renders the original with new numbers.
+//
+
+import Foundation
+import Photos
+import UIKit
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "EditSaver")
+
+enum LumaEditSaver {
+
+    /// Key the recipe is mirrored under in Luma's own encrypted metadata
+    /// store. `PHAdjustmentData` is the canonical copy — this one exists so
+    /// the "previous edits" list can show the sliders without asking Photos
+    /// for a content-editing session per thumbnail.
+    static let adjustmentsMetadataKey = "LumaAdjustments"
+
+    /// Saves one style edit. `updateOriginals` chooses between editing the
+    /// photo in place (non-destructive, revertible, re-editable) and adding a
+    /// new photo to the Luma Edits album.
+    static func save(_ style: PhotoStyle,
+                     updateOriginals: Bool,
+                     completion: @escaping (Bool, Error?) -> Void) {
+        guard let assetId = style.assetId, let asset = PhotoLibraryManager.shared.asset(id: assetId) else {
+            completion(false, LumaPhotoEditorError.notEditable)
+            return
+        }
+
+        let styleCloudId = PhotoLibraryManager.shared.localId2CloudId([style.refId ?? ""]).first ?? ""
+        let payload = LumaEditPayload(adjustments: style.adjustments,
+                                      styleIdentifier: styleCloudId.isEmpty ? nil : styleCloudId,
+                                      styleTitle: ImageManager.styleMetadata(folderName: "refs")[style.refId ?? ""]?.title,
+                                      intensity: style.intensity)
+
+        if updateOriginals {
+            LumaPhotoEditor.apply(payload, to: asset) { result in
+                switch result {
+                case .success:
+                    writeMetadata(payload, for: asset, originalAssetId: nil)
+                    PhotoLibraryManager.shared.addPhotoToAlbum(asset: asset, albumName: PhotoLibraryManager.editsAlbumName) { _ in }
+                    completion(true, nil)
+                case .failure(let error):
+                    logger.error("In-place save failed: \(error.localizedDescription, privacy: .public)")
+                    completion(false, error)
+                }
+            }
+            return
+        }
+
+        // Copy path: render the original at full resolution and add a new
+        // asset. The recipe still rides along so the copy can be reopened.
+        guard let original = PhotoLibraryManager.shared.fetchOriginal(for: asset),
+              let rendered = LumaRenderer.shared.render(payload.effectiveAdjustments, on: original) else {
+            completion(false, LumaPhotoEditorError.renderFailed)
+            return
+        }
+        let originalCloudId = PhotoLibraryManager.shared.localId2CloudId([assetId]).first
+        PhotoLibraryManager.shared.saveImageToAlbum(image: rendered) { success, error, identifier in
+            if success, let identifier, let created = PhotoLibraryManager.shared.asset(id: identifier) {
+                writeMetadata(payload, for: created, originalAssetId: originalCloudId)
+            }
+            completion(success, error)
+        }
+    }
+
+    /// Mirrors the recipe into Luma's metadata store, alongside the style and
+    /// original-asset links the previous-edits list already relies on.
+    static func writeMetadata(_ payload: LumaEditPayload, for asset: PHAsset, originalAssetId: String?) {
+        var metadata: [String: Any] = [
+            "LumaStyleAssetId": payload.styleIdentifier ?? "",
+            "LumaIntensity": String(payload.intensity),
+            "LumaOriginalAssetId": originalAssetId ?? "",
+        ]
+        if let encoded = try? JSONEncoder().encode(payload.adjustments),
+           let json = String(data: encoded, encoding: .utf8) {
+            metadata[adjustmentsMetadataKey] = json
+        }
+        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
+    }
+
+    /// Reads a recipe back out of Luma's metadata store.
+    static func adjustments(from metadata: [String: Any]) -> LumaAdjustments? {
+        guard let json = metadata[adjustmentsMetadataKey] as? String,
+              let data = json.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode(LumaAdjustments.self, from: data) else { return nil }
+        return decoded.sanitized()
+    }
+}

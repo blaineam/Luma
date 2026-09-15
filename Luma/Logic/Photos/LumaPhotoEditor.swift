@@ -1,0 +1,175 @@
+//
+//  LumaPhotoEditor.swift
+//  Luma
+//
+//  The Photos round-trip: read an asset's original plus any Luma recipe
+//  already on it, render a new one, and write both back as a
+//  non-destructive edit.
+//
+//  Everything here goes through `PHContentEditingInput` /
+//  `PHContentEditingOutput`, which is the system's own non-destructive edit
+//  path — the same one the Photos app and its editing extensions use. The
+//  original stays untouched, Revert to Original keeps working, and the
+//  adjustment payload travels with the asset through iCloud Photos.
+//
+
+import Foundation
+import Photos
+import CoreImage
+import UIKit
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "PhotoEditor")
+
+enum LumaPhotoEditorError: LocalizedError {
+    case notEditable
+    case inputUnavailable
+    case imageUnreadable
+    case renderFailed
+    case writeFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notEditable:
+            return String(localized: "This photo can't be edited in place — it may be shared, or in a read-only album.")
+        case .inputUnavailable:
+            return String(localized: "Luma couldn't open the original photo. If it lives in iCloud, check your connection and try again.")
+        case .imageUnreadable:
+            return String(localized: "Luma couldn't read the original image data.")
+        case .renderFailed:
+            return String(localized: "Luma couldn't render the adjustments for this photo.")
+        case .writeFailed(let reason):
+            return String(localized: "Luma couldn't save the edit: \(reason)")
+        }
+    }
+}
+
+/// What a Luma edit is made of, once it has been read back off an asset.
+struct LoadedEdit {
+    let input: PHContentEditingInput
+    /// The recipe already stored on the asset, if Luma made the last edit.
+    let payload: LumaEditPayload?
+    /// The original image, RAW-developed when the asset is a RAW capture.
+    let baseImage: CIImage
+}
+
+enum LumaPhotoEditor {
+
+    /// Opens an asset for editing.
+    ///
+    /// The `canHandleAdjustmentData` answer is the whole trick: saying yes to
+    /// our own payload makes Photos hand back the *original* image and the
+    /// stored parameters, so a second edit starts from the untouched capture
+    /// rather than stacking on top of the last render. Saying no to anyone
+    /// else's payload makes Photos hand back their rendered result, which is
+    /// the correct base to keep editing from.
+    static func load(asset: PHAsset,
+                     networkAccessAllowed: Bool = true,
+                     completion: @escaping (Result<LoadedEdit, Error>) -> Void) {
+        guard asset.canPerform(.content) else {
+            completion(.failure(LumaPhotoEditorError.notEditable))
+            return
+        }
+
+        let options = PHContentEditingInputRequestOptions()
+        options.isNetworkAccessAllowed = networkAccessAllowed
+        options.canHandleAdjustmentData = { LumaEditPayload.canDecode($0) }
+
+        asset.requestContentEditingInput(with: options) { input, info in
+            guard let input else {
+                let underlying = info[PHContentEditingInputErrorKey] as? Error
+                logger.error("Content editing input unavailable: \(underlying?.localizedDescription ?? "no error", privacy: .public)")
+                completion(.failure(underlying ?? LumaPhotoEditorError.inputUnavailable))
+                return
+            }
+            guard let base = baseImage(for: input) else {
+                completion(.failure(LumaPhotoEditorError.imageUnreadable))
+                return
+            }
+            completion(.success(LoadedEdit(input: input,
+                                           payload: LumaEditPayload.decode(input.adjustmentData),
+                                           baseImage: base)))
+        }
+    }
+
+    /// The image the adjustments apply to. RAW captures are developed
+    /// through `CIRAWFilter`, so the sliders act on sensor data with the
+    /// full highlight headroom rather than on a baked preview.
+    static func baseImage(for input: PHContentEditingInput) -> CIImage? {
+        guard let url = input.fullSizeImageURL else {
+            // Live Photos and a few other kinds only vend a display image.
+            return input.displaySizeImage.flatMap { LumaImageLoader.ciImage(from: $0) }
+        }
+        let image = LumaImageLoader.ciImage(contentsOf: url, typeIdentifier: input.uniformTypeIdentifier)
+        return image?.oriented(forExifOrientation: input.fullSizeImageOrientation)
+    }
+
+    /// Renders `payload` onto the asset's original and stores both the
+    /// pixels and the recipe.
+    static func save(_ payload: LumaEditPayload,
+                     for asset: PHAsset,
+                     using loaded: LoadedEdit,
+                     completion: @escaping (Result<Void, Error>) -> Void) {
+        guard let adjustmentData = payload.adjustmentData() else {
+            completion(.failure(LumaPhotoEditorError.renderFailed))
+            return
+        }
+
+        let output = PHContentEditingOutput(contentEditingInput: loaded.input)
+        output.adjustmentData = adjustmentData
+
+        let preferHEIF = loaded.input.uniformTypeIdentifier.map { $0.contains("heic") || $0.contains("heif") } ?? false
+        guard let data = LumaRenderer.shared.imageData(payload.effectiveAdjustments,
+                                                       from: loaded.baseImage,
+                                                       preferHEIF: preferHEIF) else {
+            completion(.failure(LumaPhotoEditorError.renderFailed))
+            return
+        }
+
+        do {
+            try data.write(to: output.renderedContentURL, options: .atomic)
+        } catch {
+            completion(.failure(LumaPhotoEditorError.writeFailed(error.localizedDescription)))
+            return
+        }
+
+        PHPhotoLibrary.shared().performChanges({
+            let request = PHAssetChangeRequest(for: asset)
+            request.contentEditingOutput = output
+        }, completionHandler: { success, error in
+            DispatchQueue.main.async {
+                if success {
+                    completion(.success(()))
+                } else {
+                    logger.error("Saving the edit failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
+                    completion(.failure(error ?? LumaPhotoEditorError.writeFailed("unknown")))
+                }
+            }
+        })
+    }
+
+    /// Convenience: load, apply and save in one call.
+    static func apply(_ payload: LumaEditPayload,
+                      to asset: PHAsset,
+                      completion: @escaping (Result<Void, Error>) -> Void) {
+        load(asset: asset) { result in
+            switch result {
+            case .failure(let error):
+                DispatchQueue.main.async { completion(.failure(error)) }
+            case .success(let loaded):
+                save(payload, for: asset, using: loaded, completion: completion)
+            }
+        }
+    }
+
+    /// Reads back the recipe stored on an asset without rendering anything —
+    /// used to reopen a previous edit with its sliders intact.
+    static func storedPayload(for asset: PHAsset, completion: @escaping (LumaEditPayload?) -> Void) {
+        let options = PHContentEditingInputRequestOptions()
+        options.isNetworkAccessAllowed = false
+        options.canHandleAdjustmentData = { LumaEditPayload.canDecode($0) }
+        asset.requestContentEditingInput(with: options) { input, _ in
+            completion(LumaEditPayload.decode(input?.adjustmentData))
+        }
+    }
+}

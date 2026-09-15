@@ -18,7 +18,9 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 class PhotoLibraryManager {
     static let shared = PhotoLibraryManager()
     private let imageManager = PHImageManager.default()
-    private let albumName = "Luma Edits"
+    /// The album every Luma edit is filed under.
+    static let editsAlbumName = "Luma Edits"
+    private let albumName = PhotoLibraryManager.editsAlbumName
 
     // MARK: - iCloud KVS Encryption
 

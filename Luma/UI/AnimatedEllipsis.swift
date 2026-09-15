@@ -7,6 +7,7 @@
 
 
 import SwiftUI
+import Combine
 
 struct AnimatedEllipsis: View {
     @State private var dotCount = 1
