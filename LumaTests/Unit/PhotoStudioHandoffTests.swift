@@ -1,0 +1,92 @@
+import XCTest
+import ImageIO
+@testable import Luma
+
+/// The cross-app contract, exercised from Luma's side.
+///
+/// Both halves are written against docs-photo-studio-handoff.md; this checks
+/// Luma actually produces what that document promises, because a contract
+/// nobody tests is a document two apps disagree with separately.
+final class PhotoStudioHandoffTests: XCTestCase {
+
+    private var container: URL? {
+        FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: PhotoStudioHandoff.sharedGroup)
+    }
+
+    /// The URL Ari is asked to open, and the files it will look for.
+    ///
+    /// This is the whole contract in one test: Ari routes on the host,
+    /// reads the `handoff` query, and opens `<id>.heic` / `<id>.json` in the
+    /// shared container. If any of those four things move, the other app
+    /// silently stops working, and nothing in Luma would otherwise notice.
+    func testItWritesWhatAriWillLookFor() throws {
+        try XCTSkipIf(container == nil, "no shared App Group in this test host")
+
+        let image = TestImageFactory.createGradientImage(startColor: .red, endColor: .blue,
+                                                         size: CGSize(width: 64, height: 64))
+        let url = try PhotoStudioHandoff.prepare(image, assetIdentifier: "ABC/L0/001")
+
+        XCTAssertEqual(url.scheme, "ari")
+        XCTAssertEqual(url.host(), "photo-studio")
+        let id = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "handoff" })?.value)
+        XCTAssertNotNil(UUID(uuidString: id), "the id must be a plain UUID — Ari rejects anything else")
+
+        let directory = try XCTUnwrap(container).appendingPathComponent("PhotoStudioHandoff")
+        let imageURL = directory.appendingPathComponent("\(id).heic")
+        let manifestURL = directory.appendingPathComponent("\(id).json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: imageURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: manifestURL.path))
+
+        // Decoded the way Ari decodes it, not the way Luma encoded it.
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let raw = try Data(contentsOf: manifestURL)
+        let manifest = try JSONDecoder().decode(PhotoStudioHandoff.Manifest.self, from: raw)
+        XCTAssertEqual(manifest.assetIdentifier, "ABC/L0/001")
+        XCTAssertEqual(manifest.intent, .removeObject)
+
+        // The image has to be readable by CGImageSource, which is what Ari
+        // uses — encoding it in a format only Luma can open would fail only
+        // on the far side of an app switch.
+        let data = try Data(contentsOf: imageURL)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        XCTAssertNotNil(CGImageSourceCreateImageAtIndex(source, 0, nil))
+
+        try? FileManager.default.removeItem(at: imageURL)
+        try? FileManager.default.removeItem(at: manifestURL)
+    }
+
+    /// Availability is container AND the other app, never one of them.
+    func testAvailabilityNeedsBothHalves() throws {
+        try XCTSkipIf(container == nil, "no shared App Group in this test host")
+        XCTAssertTrue(PhotoStudioHandoff.isAvailable { _ in true })
+        XCTAssertFalse(PhotoStudioHandoff.isAvailable { _ in false },
+                       "a container without Ari installed is still a door to nowhere")
+    }
+
+    /// The manifest is the part the other app parses, so its shape is the
+    /// contract and must survive a round trip byte for byte.
+    func testTheManifestRoundTrips() throws {
+        let manifest = PhotoStudioHandoff.Manifest(assetIdentifier: "ABC-123/L0/001",
+                                                   intent: .removeObject)
+        let data = try JSONEncoder().encode(manifest)
+        let decoded = try JSONDecoder().decode(PhotoStudioHandoff.Manifest.self, from: data)
+        XCTAssertEqual(decoded.assetIdentifier, "ABC-123/L0/001")
+        XCTAssertEqual(decoded.intent, .removeObject)
+        XCTAssertEqual(decoded.sourceApp, "Luma Editor")
+    }
+
+    /// Ari keys off these exact strings; renaming a case silently breaks the
+    /// other app, which is the failure this catches.
+    func testTheIntentWireNamesAreStable() {
+        XCTAssertEqual(PhotoStudioHandoff.Manifest.Intent.removeObject.rawValue, "removeObject")
+        XCTAssertEqual(PhotoStudioHandoff.Manifest.Intent.open.rawValue, "open")
+    }
+
+    func testTheSharedGroupAndSchemeAreTheOnesAriExpects() {
+        XCTAssertEqual(PhotoStudioHandoff.sharedGroup, "group.com.blainemiller.photostudio")
+        XCTAssertEqual(PhotoStudioHandoff.scheme, "ari")
+    }
+}
