@@ -18,7 +18,7 @@ struct StyleGridPicker: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    private let columns = [GridItem(.adaptive(minimum: 104), spacing: 12)]
+    private let columns = [GridItem(.adaptive(minimum: 104), spacing: LumaDesign.Space.snug)]
 
     var body: some View {
         NavigationStack {
@@ -31,30 +31,47 @@ struct StyleGridPicker: View {
                     )
                 } else {
                     ScrollView {
-                        LazyVGrid(columns: columns, spacing: 12) {
+                        LazyVGrid(columns: columns, spacing: LumaDesign.Space.regular) {
                             ForEach(items) { item in
                                 Button {
                                     onSelect(item)
                                     dismiss()
                                 } label: {
-                                    VStack(spacing: 6) {
-                                        Image(uiImage: item.image)
-                                            .resizable()
-                                            .scaledToFill()
-                                            .frame(height: 104)
-                                            .clipped()
-                                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    VStack(spacing: LumaDesign.Space.tight) {
+                                        // A square cell the image fills from
+                                        // behind. `scaledToFill` with only a
+                                        // height set leaves the width
+                                        // unconstrained — a wide photo then
+                                        // proposes its full width, spills out
+                                        // of its cell and overlaps the
+                                        // neighbouring one. Sizing a clear
+                                        // square first and overlaying the
+                                        // image gives the grid something
+                                        // definite to lay out.
+                                        Color.clear
+                                            .aspectRatio(1, contentMode: .fit)
+                                            .overlay {
+                                                Image(uiImage: item.image)
+                                                    .resizable()
+                                                    .scaledToFill()
+                                            }
+                                            .clipShape(RoundedRectangle(cornerRadius: LumaDesign.Radius.medium))
+
                                         Text(item.title)
-                                            .font(.caption)
-                                            .lineLimit(2)
+                                            .font(LumaDesign.Face.caption)
+                                            // Reserved space keeps every row
+                                            // on the same baseline whether a
+                                            // title wraps or not.
+                                            .lineLimit(2, reservesSpace: true)
                                             .multilineTextAlignment(.center)
                                             .foregroundStyle(.primary)
+                                            .frame(maxWidth: .infinity)
                                     }
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(16)
+                        .padding(LumaDesign.Space.regular)
                     }
                 }
             }

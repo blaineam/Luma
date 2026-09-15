@@ -34,12 +34,17 @@ struct PhotoQuality: Equatable {
     /// subject-like was found. This is the one that answers "is the dog
     /// sharp", which is rarely the same question as "is the photo sharp".
     var subjectSharpness: Float?
-    /// Sharpness in the eye region — the face's eyes for a person, the head
-    /// end of the animal for a pet. Nil when there is no such region.
+    /// Sharpness in the eye region. Nil when no such region was found.
     ///
     /// Weighted highest of the focus measures because it is what a person
     /// looks at first and the fault nothing downstream can repair.
     var eyeSharpness: Float?
+    /// Whether `eyeSharpness` is really the eyes — a detected face, or
+    /// animal eye joints Vision was confident about — or a guessed head
+    /// region. A guess is still worth measuring, but it must not be
+    /// presented as "Eyes": a dog photographed in profile with its eyes
+    /// behind its fur was being told its eyes were tack sharp.
+    var eyesAreReal: Bool = false
     /// How directional the blur is inside the subject, 0…1, where 1 is
     /// strongly one-directional. Camera shake and a moving subject smear
     /// along an axis; defocus does not, so this separates "missed focus"
@@ -80,6 +85,7 @@ struct PhotoQuality: Equatable {
     init(sharpness: Float,
          subjectSharpness: Float? = nil,
          eyeSharpness: Float? = nil,
+         eyesAreReal: Bool = false,
          motionBlur: Float = 0,
          faceQuality: Float? = nil,
          expression: Float? = nil,
@@ -94,6 +100,7 @@ struct PhotoQuality: Equatable {
         self.sharpness = sharpness
         self.subjectSharpness = subjectSharpness
         self.eyeSharpness = eyeSharpness
+        self.eyesAreReal = eyesAreReal
         self.motionBlur = motionBlur
         self.faceQuality = faceQuality
         self.expression = expression
@@ -127,7 +134,12 @@ struct PhotoQuality: Equatable {
         // frame's sharpness stops counting for much: a sharp background is
         // not a point in a photo's favour when the subject is soft.
         if let eyeSharpness {
-            result.append(Factor(name: String(localized: "Eyes"), value: eyeSharpness, weight: 3.0))
+            // Named for what was actually measured, and trusted accordingly.
+            result.append(Factor(name: eyesAreReal
+                                 ? String(localized: "Eyes")
+                                 : String(localized: "Head"),
+                                 value: eyeSharpness,
+                                 weight: eyesAreReal ? 3.0 : 1.5))
         }
         if let subjectSharpness {
             result.append(Factor(name: String(localized: "Subject focus"), value: subjectSharpness, weight: 2.5))
@@ -180,7 +192,7 @@ struct PhotoQuality: Equatable {
 
     /// A short reason, for showing next to the pick rather than a bare number.
     var summary: String {
-        if let eyeSharpness, eyeSharpness < 0.3 {
+        if let eyeSharpness, eyesAreReal, eyeSharpness < 0.3 {
             return String(localized: "Eyes soft")
         }
         if motionBlur > 0.55 {
@@ -201,7 +213,7 @@ struct PhotoQuality: Equatable {
         if clipping > 0.25 {
             return String(localized: "Heavily clipped")
         }
-        if let eyeSharpness, eyeSharpness > 0.6 {
+        if let eyeSharpness, eyesAreReal, eyeSharpness > 0.6 {
             return String(localized: "Sharp eyes")
         }
         if let subjectSharpness, subjectSharpness > 0.6 {
@@ -270,6 +282,36 @@ struct CullGroup: Identifiable, Equatable {
     }
 
     var isCloseCall: Bool { isDecision && margin < 0.04 }
+
+    /// One candidate's factors, rescaled against the rest of the group.
+    ///
+    /// Absolute scores are useless for the job this screen does. A decent
+    /// photo scores 0.9+ on nearly everything — the sharpness curve
+    /// saturates, exposure is usually fine — so a set of nine frames all
+    /// showed bars in the high nineties and the reader learned nothing about
+    /// which to keep. The question is never "is this a good photo", it is
+    /// "which of these is the best one", so each factor is stretched across
+    /// the range the group actually spans: 0 is the weakest frame here, 1 is
+    /// the strongest.
+    ///
+    /// Where the group genuinely does not vary — every frame equally sharp —
+    /// the factor is reported as tied rather than stretched into a
+    /// difference that is not there.
+    func comparativeFactors(for candidate: CullCandidate) -> [(factor: PhotoQuality.Factor, relative: Float?)] {
+        let mine = candidate.quality.factors
+        guard candidates.count > 1 else { return mine.map { ($0, nil) } }
+
+        return mine.map { factor in
+            let peers = candidates.compactMap { other in
+                other.quality.factors.first { $0.name == factor.name }?.value
+            }
+            guard let low = peers.min(), let high = peers.max() else { return (factor, nil) }
+            // A spread this small is noise in the measurement, not a
+            // difference anyone could see.
+            guard high - low > 0.02 else { return (factor, nil) }
+            return (factor, (factor.value - low) / (high - low))
+        }
+    }
 
     /// When the group was taken, for labelling it.
     var date: Date? {

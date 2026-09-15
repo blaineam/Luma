@@ -27,10 +27,13 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 struct SubjectRegion: Equatable {
     /// The subject's bounds.
     var bounds: CGRect
-    /// The part to judge focus on hardest — a face's eyes, or the head end
-    /// of an animal. Nil when there is nothing better than the whole
-    /// subject.
+    /// The part to judge focus on hardest. Nil when there is nothing better
+    /// than the whole subject.
     var eyes: CGRect?
+    /// True when `eyes` really is the eyes — a detected face, or animal eye
+    /// joints Vision was confident about. False when it is a guessed head
+    /// region, which must not be reported as an eye measurement.
+    var eyesAreReal: Bool = false
     /// Fraction of the frame the subject occupies.
     var coverage: Float
     var faceCount: Int
@@ -123,12 +126,11 @@ enum SubjectAnalysis {
 
     /// Where an animal's head is, given its bounding box.
     ///
-    /// Vision recognizes animals but gives no landmarks, so this is a
-    /// deliberate approximation: the upper portion of the box, and it is
-    /// honest to call it a guess. It is still far better than judging the
-    /// whole frame — a dog's head is reliably in the upper half of a dog,
-    /// and even a loose head region weights focus toward the part of the
-    /// picture anyone actually looks at.
+    /// The fallback for when pose detection finds no eye joints. It is a
+    /// guess at the head end of the box, and because it is a guess the
+    /// caller reports it as *head* sharpness rather than eye sharpness —
+    /// claiming "Eyes 95" for a dog photographed in profile with its eyes
+    /// behind its fur is measuring fur and calling it something else.
     static func animalHeadRegion(in bounds: CGRect) -> CGRect {
         let portrait = bounds.height >= bounds.width
         if portrait {
@@ -174,6 +176,7 @@ enum SubjectAnalysis {
             let principal = boxes.max { $0.width * $0.height < $1.width * $1.height }
             return SubjectRegion(bounds: union,
                                  eyes: principal.map(eyeBand(in:)),
+                                 eyesAreReal: true,
                                  coverage: Float(union.width * union.height),
                                  faceCount: faces.count,
                                  animalCount: animals.count)
@@ -183,8 +186,15 @@ enum SubjectAnalysis {
             let boxes = animals.map { flip($0.boundingBox) }
             let union = boxes.dropFirst().reduce(boxes[0]) { $0.union($1) }
             let principal = boxes.max { $0.width * $0.height < $1.width * $1.height } ?? union
+            // Vision's animal *pose* request reports eye joints with a
+            // confidence, which is the difference between knowing where the
+            // eyes are and guessing. A dog in profile with its eyes behind
+            // its fur produces low-confidence joints, and then Luma says
+            // nothing about eyes rather than scoring the fur.
+            let eyes = animalEyeRegion(in: image)
             return SubjectRegion(bounds: union,
-                                 eyes: animalHeadRegion(in: principal),
+                                 eyes: eyes ?? animalHeadRegion(in: principal),
+                                 eyesAreReal: eyes != nil,
                                  coverage: Float(union.width * union.height),
                                  faceCount: 0,
                                  animalCount: animals.count)
@@ -193,9 +203,45 @@ enum SubjectAnalysis {
         guard let mask = foregroundBounds(in: image) else { return nil }
         return SubjectRegion(bounds: mask.bounds,
                              eyes: nil,
+                             eyesAreReal: false,
                              coverage: mask.coverage,
                              faceCount: 0,
                              animalCount: 0)
+    }
+
+    /// The region around a detected animal's eyes, or nil when Vision could
+    /// not see them.
+    ///
+    /// Requires both a joint and real confidence in it. A joint Vision is
+    /// unsure about is Vision saying "an eye would be about there if you
+    /// could see it", which is not a thing to measure sharpness on.
+    static func animalEyeRegion(in image: CGImage) -> CGRect? {
+        let request = VNDetectAnimalBodyPoseRequest()
+        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        do { try handler.perform([request]) } catch {
+            return nil
+        }
+        guard let animal = request.results?.first else { return nil }
+
+        var points: [CGPoint] = []
+        for joint in [VNAnimalBodyPoseObservation.JointName.leftEye,
+                      .rightEye] {
+            guard let point = try? animal.recognizedPoint(joint),
+                  point.confidence > 0.5 else { continue }
+            // Vision's point space is bottom-left; flip to match everything
+            // else here.
+            points.append(CGPoint(x: point.location.x, y: 1 - point.location.y))
+        }
+        guard !points.isEmpty else { return nil }
+
+        let xs = points.map(\.x), ys = points.map(\.y)
+        let box = CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0,
+                         width: (xs.max() ?? 0) - (xs.min() ?? 0),
+                         height: (ys.max() ?? 0) - (ys.min() ?? 0))
+        // One eye gives a zero-size box, two give a thin line; pad both into
+        // a region big enough to measure.
+        let padding = max(box.width, 0.06)
+        return box.insetBy(dx: -padding * 0.6, dy: -padding * 0.6)
     }
 
     /// The band across a face where the eyes are — the upper third, inset

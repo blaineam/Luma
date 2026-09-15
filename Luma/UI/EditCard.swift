@@ -71,7 +71,6 @@ struct EditCard: View {
                     showTools.toggle()
                 }
             } label: {
-                VStack(spacing: 0) {
                     // Original and style on the left, the result on the
                     // right — the app's whole proposition in one row. It
                     // survives from the old card; what changes is that the
@@ -102,140 +101,16 @@ struct EditCard: View {
                     }
                     .frame(height: rowHeight(for: selectedPhotoStyle))
 
-                    if showTools {
-                            VStack(spacing: 0) {
-                                HStack(spacing: 0) {
-                                    Button(action: {
-                                        showTools.toggle()
-                                        DispatchQueue.global(qos: .userInitiated).async {
-                                            let develops = ImageManager.loadImagesFromDisk(folderName: "developed", ids: [selectedPhotoStyle.id.uuidString])
-                                            if develops.count > 0, let developed = develops.first{
-                                                DispatchQueue.main.async {
-                                                    if let imageData = developed.value.pngData() {
-                                                        UIPasteboard.general.setItems(
-                                                            [[UTType.png.identifier: imageData]],
-                                                            options: [.expirationDate: Date().addingTimeInterval(60)]
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }) {
-                                        VStack {
-                                            Image(systemName: "document.on.document").imageScale(.large)
-                                            Text("Copy").font(.caption)
-                                        }
-                                        .frame(width: 42, height: 42)
-                                        .padding(.vertical, 4)
-                                        .padding(.horizontal, 8)
-                                        .background(Color.green)
-                                        .foregroundColor(Color(UIColor.systemBackground))
-                                        .cornerRadius(8)
-                                    }
-                                    Spacer()
-                                    Button(action: {
-                                        showTools.toggle()
-                                        DispatchQueue.global(qos: .userInitiated).async {
-                                            PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { allowed in
-                                                guard allowed, let result = resultsModel.get(id: selectedPhotoStyle.id) else { return }
-                                                LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
-                                                    if success {
-                                                        AppStoreRatingManager.shared.incrementSignificantActionCount()
-                                                        AppStoreRatingManager.shared.requestReviewIfAppropriate()
-                                                    } else {
-                                                        // Previously this only wrote to the log,
-                                                        // so a failed save looked exactly like a
-                                                        // successful one from the outside.
-                                                        DispatchQueue.main.async {
-                                                            saveFailure = error?.localizedDescription
-                                                                ?? String(localized: "Luma couldn't save this edit.")
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }) {
-                                        VStack {
-                                            Image(systemName: "square.and.arrow.up").imageScale(.large)
-                                            Text("Save").font(.caption)
-                                        }
-                                        .frame(width: 42, height: 42)
-                                        .padding(.vertical, 4)
-                                        .padding(.horizontal, 8)
-                                        .background(Color(UIColor(.accentColor)))
-                                        .foregroundColor(Color(.systemBackground))
-                                        .cornerRadius(8)
-                                    }
-                                    Spacer()
-                                    Button(action: {
-                                        showTools.toggle()
-                                        resultsModel.selectedId = selectedPhotoStyle.id
-                                        openEditor(for: selectedPhotoStyle)
-                                    }) {
-                                        VStack {
-                                            Image(systemName: "slider.horizontal.below.square.filled.and.square").imageScale(.large)
-                                            Text("Adjust").font(.caption)
-                                        }
-                                        .frame(width: 42, height: 42)
-                                        .padding(.vertical, 4)
-                                        .padding(.horizontal, 8)
-                                        .background(Color.blue)
-                                        .foregroundColor(Color(.systemBackground))
-                                        .cornerRadius(8)
-                                    }
-                                    Spacer()
-                                    Button(action: {
-                                        showTools.toggle()
-                                        DispatchQueue.main.async {
-                                            exportAdjustments(for: selectedPhotoStyle)
-                                        }
-                                    }) {
-                                        VStack {
-                                            Image(systemName: "square.and.arrow.up.on.square").imageScale(.large)
-                                            Text("Export").font(.caption)
-                                        }
-                                        .frame(width: 42, height: 42)
-                                        .padding(.vertical, 4)
-                                        .padding(.horizontal, 8)
-                                        .background(Color.orange)
-                                        .foregroundColor(Color(.systemBackground))
-                                        .cornerRadius(8)
-                                    }
-                                    Spacer()
-                                    Button(action: {
-                                        resultsModel.remove(id: selectedPhotoStyle.id)
-                                    }) {
-                                        VStack {
-                                            Image(systemName:"trash")
-                                            Text("Delete").font(.caption)
-                                        }
-                                        .frame(width: 42, height: 42)
-                                        .padding(.vertical, 4)
-                                        .padding(.horizontal, 8)
-                                        .background(Color.red)
-                                        .foregroundColor(Color(.systemBackground))
-                                        .cornerRadius(8)
-                                    }
-                                }
-                                Spacer()
-                                Text(verbatim: .init(format: "Change Intensity: %.0f%%", selectedPhotoStyle.intensity)).font(.body)
-                                Slider(value: Binding<Double>(get: { Double(resultsModel.get(id: selectedPhotoStyle.id)?.intensity ?? 50.0) }, set: { value in
-                                    resultsModel.updateIntensity(id: selectedPhotoStyle.id, newIntensity: Float(value))
-                                }), in: 0.0...100.0, step: 10.0) { editing in
-                                    if !editing, let result = resultsModel.get(id: selectedPhotoStyle.id) {
-                                        rerender(result)
-                                    }
-                                }
-                            }
-                            .padding(.init(top: 6, leading: 12, bottom: 6, trailing: 12))
-                            //.background(Color(UIColor.secondarySystemBackground))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: Self.toolStripHeight, alignment: .bottom)
-                        }
-                    }
                 }
                 .buttonStyle(.plain)
-                .frame(height: rowHeight(for: selectedPhotoStyle) + (showTools ? Self.toolStripHeight : 0))
+
+                // Outside the card's button, which is the whole point: these
+                // used to be nested inside its label, so every tap on them
+                // was swallowed by the card and merely closed the strip.
+                // Five buttons that looked like actions and were not.
+                if showTools {
+                    toolRow(selectedPhotoStyle)
+                }
             }
             .onAppear {
                 isVisible = true
@@ -258,6 +133,99 @@ struct EditCard: View {
             }
     }
     
+
+    /// The card's actions, and the intensity of its match.
+    ///
+    /// This replaces a row of five buttons in five colours — green Copy,
+    /// teal Save, blue Adjust, orange Export, red Delete — laid over the
+    /// bottom of the photo. Colour was doing no work there: it did not group
+    /// anything or rank anything, it just made five equally loud controls
+    /// sitting on top of the picture they acted on. Only Delete earns a
+    /// tint, because only Delete cannot be undone.
+    private func toolRow(_ style: PhotoStyle) -> some View {
+        VStack(spacing: LumaDesign.Space.tight) {
+            HStack(spacing: LumaDesign.Space.tight) {
+                toolButton("Copy", symbol: "document.on.document") { copyResult(style) }
+                toolButton("Save", symbol: "square.and.arrow.down") { saveOne(style) }
+                toolButton("Export", symbol: "square.and.arrow.up") {
+                    showTools = false
+                    DispatchQueue.main.async { exportAdjustments(for: style) }
+                }
+                Spacer(minLength: 0)
+                Button(role: .destructive) {
+                    resultsModel.remove(id: style.id)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                        .labelStyle(.iconOnly)
+                        .frame(height: LumaDesign.minimumTarget)
+                        .frame(minWidth: LumaDesign.minimumTarget)
+                }
+                .buttonStyle(.bordered)
+            }
+
+            HStack(spacing: LumaDesign.Space.snug) {
+                Text("Intensity").font(LumaDesign.Face.caption)
+                Slider(value: Binding<Double>(
+                    get: { Double(resultsModel.get(id: style.id)?.intensity ?? 50) },
+                    set: { resultsModel.updateIntensity(id: style.id, newIntensity: Float($0)) }),
+                       in: 0...100, step: 10) { editing in
+                    if !editing, let result = resultsModel.get(id: style.id) {
+                        rerender(result)
+                    }
+                }
+                Text(verbatim: "\(Int(style.intensity))%")
+                    .font(LumaDesign.Face.value)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 42, alignment: .trailing)
+            }
+        }
+        .padding(.vertical, LumaDesign.Space.tight)
+    }
+
+    private func toolButton(_ title: LocalizedStringKey, symbol: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(LumaDesign.Face.caption)
+                .frame(height: LumaDesign.minimumTarget)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private func copyResult(_ style: PhotoStyle) {
+        showTools = false
+        DispatchQueue.global(qos: .userInitiated).async {
+            let developed = ImageManager.loadImagesFromDisk(folderName: "developed",
+                                                            ids: [style.id.uuidString])
+            guard let image = developed.first?.value, let data = image.pngData() else { return }
+            DispatchQueue.main.async {
+                UIPasteboard.general.setItems([[UTType.png.identifier: data]],
+                                              options: [.expirationDate: Date().addingTimeInterval(60)])
+            }
+        }
+    }
+
+    private func saveOne(_ style: PhotoStyle) {
+        showTools = false
+        DispatchQueue.global(qos: .userInitiated).async {
+            PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { allowed in
+                guard allowed, let result = resultsModel.get(id: style.id) else { return }
+                LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
+                    if success {
+                        AppStoreRatingManager.shared.incrementSignificantActionCount()
+                        AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                    } else {
+                        // Previously this only wrote to the log, so a failed
+                        // save looked exactly like a successful one.
+                        DispatchQueue.main.async {
+                            saveFailure = error?.localizedDescription
+                                ?? String(localized: "Luma couldn't save this edit.")
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /// The card's fixed sizes, in one place rather than derived from the
     /// screen width by arithmetic. `geometry.size.width * 1 / 3 - 20` was

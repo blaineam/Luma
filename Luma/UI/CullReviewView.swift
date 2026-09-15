@@ -53,6 +53,18 @@ struct CullReviewView: View {
                 }
             }
         }
+        .task(id: index) {
+            // Load what is on screen and its neighbours, so paging does not
+            // wait on a fetch each time.
+            guard let group else { return }
+            let ordered = group.ranked
+            for offset in -1...1 {
+                let position = index + offset
+                if ordered.indices.contains(position) {
+                    model.loadFullFrame(ordered[position].id)
+                }
+            }
+        }
         .onAppear {
             // Open on the pick — the frame you are here to agree or disagree
             // with, rather than whichever happened to be shot first.
@@ -81,7 +93,7 @@ struct CullReviewView: View {
             .tabViewStyle(.page(indexDisplayMode: .always))
 
             if showsDetail, ordered.indices.contains(index) {
-                QualityBreakdown(candidate: ordered[index])
+                QualityBreakdown(candidate: ordered[index], group: group)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
@@ -93,10 +105,23 @@ struct CullReviewView: View {
     private func frame(_ candidate: CullCandidate, rank: Int, of total: Int) -> some View {
         ZStack(alignment: .topLeading) {
             Color(UIColor.systemBackground)
-            if let image = model.thumbnails[candidate.id] {
+            // Full size where it exists, the grid thumbnail as a stand-in
+            // while it loads — so the frame appears immediately and then
+            // sharpens, rather than showing a spinner over nothing.
+            if let image = model.fullFrames[candidate.id] ?? model.thumbnails[candidate.id] {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
+                    .overlay(alignment: .bottom) {
+                        if model.fullFrames[candidate.id] == nil {
+                            Text("Loading full size…")
+                                .font(.caption2)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(.ultraThinMaterial, in: Capsule())
+                                .padding(8)
+                        }
+                    }
             } else {
                 ProgressView()
             }
@@ -162,41 +187,72 @@ struct CullReviewView: View {
 /// this screen exists is so the pick can be argued with.
 struct QualityBreakdown: View {
     let candidate: CullCandidate
+    let group: CullGroup
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: LumaDesign.Space.tight) {
             HStack {
                 Text(candidate.quality.subjectDescription)
-                    .font(.subheadline.weight(.semibold))
+                    .font(LumaDesign.Face.section)
                 Spacer()
                 Text(candidate.quality.summary)
-                    .font(.caption)
+                    .font(LumaDesign.Face.caption)
                     .foregroundStyle(.secondary)
             }
 
-            ForEach(candidate.quality.factors, id: \.name) { factor in
-                HStack(spacing: 10) {
-                    Text(factor.name)
-                        .font(.caption)
-                        .frame(width: 120, alignment: .leading)
-                    ProgressView(value: Double(factor.value))
-                        .tint(tint(for: factor.value))
-                    Text(verbatim: "\(Int((factor.value * 100).rounded()))")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 30, alignment: .trailing)
+            if group.candidates.count > 1 {
+                Text("Compared with the other \(group.candidates.count - 1) in this set")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(group.comparativeFactors(for: candidate), id: \.factor.name) { entry in
+                HStack(spacing: LumaDesign.Space.snug) {
+                    Text(entry.factor.name)
+                        .font(LumaDesign.Face.caption)
+                        .frame(width: 118, alignment: .leading)
+
+                    if let relative = entry.relative {
+                        ProgressView(value: Double(relative))
+                            .tint(tint(for: relative))
+                        Text(label(for: relative))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 58, alignment: .trailing)
+                    } else {
+                        // Every frame in the set measured the same here, so
+                        // there is nothing to choose between them.
+                        ProgressView(value: 1)
+                            .tint(Color.secondary.opacity(0.4))
+                        Text("tied")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 58, alignment: .trailing)
+                    }
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, LumaDesign.Space.regular)
+        .padding(.vertical, LumaDesign.Space.snug)
         .background(Color(UIColor.secondarySystemBackground))
+    }
+
+    /// Words rather than a number: the value is a position within this set,
+    /// and "82" would read as a score out of a hundred.
+    private func label(for relative: Float) -> String {
+        switch relative {
+        case ..<0.15:  return String(localized: "weakest")
+        case ..<0.45:  return String(localized: "below")
+        case ..<0.75:  return String(localized: "middling")
+        case ..<0.999: return String(localized: "near best")
+        default:       return String(localized: "best")
+        }
     }
 
     private func tint(for value: Float) -> Color {
         switch value {
-        case ..<0.35: return .red
-        case 0.35..<0.6: return .orange
+        case ..<0.15: return .red
+        case ..<0.45: return .orange
         default: return .green
         }
     }

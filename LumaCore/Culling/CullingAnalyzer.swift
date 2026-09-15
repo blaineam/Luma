@@ -86,6 +86,7 @@ enum CullingAnalyzer {
         return PhotoQuality(sharpness: frameSharpness,
                             subjectSharpness: subjectSharpness,
                             eyeSharpness: eyeSharpness,
+                            eyesAreReal: subject?.eyesAreReal ?? false,
                             motionBlur: motion,
                             faceQuality: faces.best,
                             expression: expression,

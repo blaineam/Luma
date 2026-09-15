@@ -110,6 +110,35 @@ final class CullingModel: ObservableObject {
     /// Groups whose top two were nearly tied: the ones worth your eyes.
     var closeCalls: [CullGroup] { groups.filter(\.isCloseCall) }
 
+    /// Full-size frames for the reviewer, loaded on demand.
+    ///
+    /// The grid's 320px thumbnails are fine at 120 points and useless blown
+    /// up to the whole screen — which is exactly where the decision gets
+    /// made. Judging sharpness from a pixelated preview is judging the
+    /// preview.
+    @Published private(set) var fullFrames: [String: UIImage] = [:]
+    private var loadingFrames: Set<String> = []
+
+    func loadFullFrame(_ id: String) {
+        guard fullFrames[id] == nil, !loadingFrames.contains(id) else { return }
+        loadingFrames.insert(id)
+        let scale = UIScreen.main.scale
+        let target = CGSize(width: UIScreen.main.bounds.width * scale,
+                            height: UIScreen.main.bounds.height * scale)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let asset = PhotoLibraryManager.shared.asset(id: id),
+                  let image = PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: target)
+            else {
+                DispatchQueue.main.async { self?.loadingFrames.remove(id) }
+                return
+            }
+            DispatchQueue.main.async {
+                self?.fullFrames[id] = image
+                self?.loadingFrames.remove(id)
+            }
+        }
+    }
+
     /// Files the result where Photos can show it.
     ///
     /// Keepers go in best-first, so the album itself carries the ranking —

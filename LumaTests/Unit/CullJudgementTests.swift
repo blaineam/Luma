@@ -19,10 +19,13 @@ final class CullJudgementTests: XCTestCase {
 
     // MARK: - The pet bug
 
-    private func pet(subjectSharp: Float, frameSharp: Float) -> PhotoQuality {
+    /// A pet whose eyes Vision actually located.
+    private func pet(subjectSharp: Float, frameSharp: Float,
+                     eyesAreReal: Bool = true) -> PhotoQuality {
         PhotoQuality(sharpness: frameSharp,
                      subjectSharpness: subjectSharp,
                      eyeSharpness: subjectSharp,
+                     eyesAreReal: eyesAreReal,
                      motionBlur: 0,
                      composition: 0.7,
                      subjectCoverage: 0.3,
@@ -59,10 +62,69 @@ final class CullJudgementTests: XCTestCase {
     func testEyeSharpnessOutweighsEverythingElseInFocus() {
         var sharpEyes = pet(subjectSharp: 0.5, frameSharp: 0.5)
         sharpEyes.eyeSharpness = 0.9
+        sharpEyes.eyesAreReal = true
         var softEyes = pet(subjectSharp: 0.5, frameSharp: 0.5)
         softEyes.eyeSharpness = 0.15
+        softEyes.eyesAreReal = true
         XCTAssertGreaterThan(sharpEyes.score - softEyes.score, 0.15,
                              "eyes should move the score decisively")
+    }
+
+    /// The bug a real photo found: a dog in profile with its eyes behind
+    /// its fur was shown "Eyes 95". Vision's animal *recognition* gives only
+    /// a bounding box, so the "eye" region was a guess at the head end and
+    /// the number was really the sharpness of some fur.
+    ///
+    /// A guessed region is still worth measuring — it is nearer the part
+    /// anyone looks at than the whole frame is — but it must be called what
+    /// it is, and trusted less than a real detection.
+    func testAGuessedHeadRegionIsNotReportedAsEyes() {
+        let guessed = pet(subjectSharp: 0.9, frameSharp: 0.5, eyesAreReal: false)
+        let names = guessed.factors.map(\.name)
+        XCTAssertFalse(names.contains(String(localized: "Eyes")),
+                       "nothing detected the eyes, so nothing should claim to have measured them")
+        XCTAssertTrue(names.contains(String(localized: "Head")))
+        XCTAssertNotEqual(guessed.summary, String(localized: "Sharp eyes"))
+
+        // And it carries less weight than a real detection would.
+        let detected = pet(subjectSharp: 0.9, frameSharp: 0.5, eyesAreReal: true)
+        let guessedWeight = guessed.factors.first { $0.name == String(localized: "Head") }?.weight ?? 0
+        let realWeight = detected.factors.first { $0.name == String(localized: "Eyes") }?.weight ?? 0
+        XCTAssertGreaterThan(realWeight, guessedWeight)
+    }
+
+    /// The other half of that report: every bar sat in the high nineties, so
+    /// nine frames looked equally good and the panel said nothing about
+    /// which to keep. Factors are shown stretched across the range the group
+    /// actually spans.
+    func testFactorsAreComparedWithinTheGroup() {
+        func frame(_ id: String, sharp: Float) -> CullCandidate {
+            CullCandidate(id: id, quality: pet(subjectSharp: sharp, frameSharp: sharp))
+        }
+        // Absolute scores a hair apart, as real frames of one burst are.
+        let group = CullGroup(id: 0, candidates: [frame("a", sharp: 0.90),
+                                                  frame("b", sharp: 0.93),
+                                                  frame("c", sharp: 0.96)])
+        let best = group.comparativeFactors(for: group.candidates[2])
+        let worst = group.comparativeFactors(for: group.candidates[0])
+
+        let bestEyes = best.first { $0.factor.name == String(localized: "Eyes") }
+        let worstEyes = worst.first { $0.factor.name == String(localized: "Eyes") }
+        XCTAssertEqual(bestEyes?.relative ?? -1, 1, accuracy: 0.001,
+                       "the sharpest frame in the set should read as the best of it")
+        XCTAssertEqual(worstEyes?.relative ?? -1, 0, accuracy: 0.001)
+    }
+
+    /// A factor every frame scores the same on is reported as tied, not
+    /// stretched into a difference that does not exist.
+    func testAnUnvaryingFactorIsTiedNotStretched() {
+        func frame(_ id: String) -> CullCandidate {
+            CullCandidate(id: id, quality: pet(subjectSharp: 0.8, frameSharp: 0.8))
+        }
+        let group = CullGroup(id: 0, candidates: [frame("a"), frame("b")])
+        let factors = group.comparativeFactors(for: group.candidates[0])
+        XCTAssertTrue(factors.allSatisfy { $0.relative == nil },
+                      "identical measurements must not be rendered as a ranking")
     }
 
     /// A landscape has no subject and should not be penalised for it.
