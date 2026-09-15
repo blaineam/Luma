@@ -229,19 +229,24 @@ public struct LumaRecipe: Codable, Equatable, Sendable {
     public var geometry: LumaGeometry
     public var base: LumaAdjustments
     public var layers: [MaskedLayer]
+    /// Retouch spots, applied straight after reframing so the grade runs
+    /// evenly over the repairs.
+    public var retouch: [HealSpot]
 
     public init(geometry: LumaGeometry = LumaGeometry(),
                 base: LumaAdjustments = LumaAdjustments(),
-                layers: [MaskedLayer] = []) {
+                layers: [MaskedLayer] = [],
+                retouch: [HealSpot] = []) {
         self.geometry = geometry
         self.base = base
         self.layers = layers
+        self.retouch = retouch
     }
 
     public static let identity = LumaRecipe()
 
     public var isIdentity: Bool {
-        geometry.isIdentity && base.isIdentity && layers.allSatisfy(\.isNoOp)
+        geometry.isIdentity && base.isIdentity && layers.allSatisfy(\.isNoOp) && activeRetouch.isEmpty
     }
 
     /// Layers that will actually be rendered.
@@ -249,10 +254,18 @@ public struct LumaRecipe: Codable, Equatable, Sendable {
         layers.filter { !$0.isNoOp }
     }
 
+    /// Spots that will actually change pixels. A spot whose source overlaps
+    /// itself would clone the blemish over the blemish, so it is dropped
+    /// rather than rendered as a no-op.
+    public var activeRetouch: [HealSpot] {
+        retouch.map { $0.sanitized() }.filter { !$0.isDegenerate }
+    }
+
     public func sanitized() -> LumaRecipe {
         LumaRecipe(geometry: geometry.sanitized(),
                    base: base.sanitized(),
-                   layers: layers.map { $0.sanitized() })
+                   layers: layers.map { $0.sanitized() },
+                   retouch: retouch.map { $0.sanitized() })
     }
 
     /// Scales the whole edit toward "no edit" — the intensity control, which
@@ -263,20 +276,24 @@ public struct LumaRecipe: Codable, Equatable, Sendable {
         // Geometry rides through untouched even at zero: intensity fades a
         // look, and half-cropping a photo is a different picture rather
         // than a weaker version of the same one.
-        guard t != 0 else { return LumaRecipe(geometry: geometry) }
+        // Retouch rides through with geometry, and for the same reason: a
+        // blemish is either gone or it is not. Half a repair is a smudge.
+        guard t != 0 else { return LumaRecipe(geometry: geometry, retouch: retouch) }
         return LumaRecipe(geometry: geometry,
                           base: base.scaled(by: t),
-                          layers: layers.map { $0.scaled(by: t) })
+                          layers: layers.map { $0.scaled(by: t) },
+                          retouch: retouch)
     }
 
     // Decoding tolerates a missing `layers`, so a recipe written before
     // masks existed still reads.
-    private enum CodingKeys: String, CodingKey { case geometry, base, layers }
+    private enum CodingKeys: String, CodingKey { case geometry, base, layers, retouch }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         geometry = try container.decodeIfPresent(LumaGeometry.self, forKey: .geometry) ?? LumaGeometry()
         base = try container.decodeIfPresent(LumaAdjustments.self, forKey: .base) ?? LumaAdjustments()
         layers = try container.decodeIfPresent([MaskedLayer].self, forKey: .layers) ?? []
+        retouch = try container.decodeIfPresent([HealSpot].self, forKey: .retouch) ?? []
     }
 }

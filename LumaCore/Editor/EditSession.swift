@@ -33,6 +33,9 @@ final class EditSession: ObservableObject {
     @Published var recipe: LumaRecipe {
         didSet { if recipe != oldValue { scheduleRender() } }
     }
+    /// Which retouch spot the handles are attached to. `nil` while none is
+    /// selected, which is also how a fresh tap places a new one.
+    @Published var selectedSpotID: UUID?
     /// Which layer the sliders are editing. `nil` means the global recipe.
     @Published var selectedLayerID: UUID? {
         didSet { if selectedLayerID != oldValue && isShowingMask { scheduleRender() } }
@@ -237,6 +240,65 @@ final class EditSession: ObservableObject {
         commit { recipe.layers[index].name = name.isEmpty ? nil : name }
     }
 
+    // MARK: - Retouch
+
+    /// Whether the edit differs from what the compare toggle shows.
+    ///
+    /// Reframing is deliberately excluded: the comparison image is rendered
+    /// with the geometry already applied, so a crop-only edit has nothing
+    /// to flip between.
+    var hasVisibleEdit: Bool {
+        !recipe.base.isIdentity || !recipe.activeLayers.isEmpty || !recipe.activeRetouch.isEmpty
+    }
+
+    var selectedSpotIndex: Int? {
+        guard let selectedSpotID else { return nil }
+        return recipe.retouch.firstIndex { $0.id == selectedSpotID }
+    }
+
+    var selectedSpot: HealSpot? {
+        selectedSpotIndex.map { recipe.retouch[$0] }
+    }
+
+    /// Places a spot, with its source picked automatically.
+    ///
+    /// The search runs against the reframed *original* rather than the
+    /// preview: the grade is applied after retouching, so matching graded
+    /// pixels would be answering the wrong question — and a heavy grade can
+    /// flatten exactly the contrast the search reads.
+    @discardableResult
+    func addSpot(at point: NormalizedPoint, radius: Float = 0.04) -> UUID {
+        let offset = HealRenderer.bestSourceOffset(for: point, radius: radius, in: comparison)
+        let spot = HealSpot(center: point, radius: radius, sourceOffset: offset)
+        commit {
+            recipe.retouch.append(spot)
+            selectedSpotID = spot.id
+        }
+        return spot.id
+    }
+
+    func removeSpot(_ id: UUID) {
+        commit {
+            recipe.retouch.removeAll { $0.id == id }
+            if selectedSpotID == id { selectedSpotID = nil }
+        }
+    }
+
+    func clearRetouch() {
+        commit {
+            recipe.retouch.removeAll()
+            selectedSpotID = nil
+        }
+    }
+
+    /// Re-runs the source search for a spot the user has moved or resized.
+    func restoreAutomaticSource(for id: UUID) {
+        guard let index = recipe.retouch.firstIndex(where: { $0.id == id }) else { return }
+        let spot = recipe.retouch[index]
+        let offset = HealRenderer.bestSourceOffset(for: spot.center, radius: spot.radius, in: comparison)
+        commit { recipe.retouch[index].sourceOffset = offset }
+    }
+
     // MARK: - Rendering
 
     private func scheduleRender() {
@@ -309,6 +371,7 @@ final class EditSession: ObservableObject {
         var styleIdentifier: String?
         var styleTitle: String?
         var selectedLayerID: UUID?
+        var selectedSpotID: UUID?
     }
 
     /// Deep enough to cover a working session, bounded so a long edit cannot
@@ -330,7 +393,8 @@ final class EditSession: ObservableObject {
                  intensity: intensity,
                  styleIdentifier: styleIdentifier,
                  styleTitle: styleTitle,
-                 selectedLayerID: selectedLayerID)
+                 selectedLayerID: selectedLayerID,
+                 selectedSpotID: selectedSpotID)
     }
 
     private func restore(_ snapshot: Snapshot) {
@@ -338,6 +402,7 @@ final class EditSession: ObservableObject {
         styleTitle = snapshot.styleTitle
         intensity = snapshot.intensity
         selectedLayerID = snapshot.selectedLayerID
+        selectedSpotID = snapshot.selectedSpotID
         recipe = snapshot.recipe
     }
 

@@ -352,10 +352,21 @@ struct EditCard: View {
         // Neither Camera Raw settings nor a LUT can express "only here":
         // say so rather than handing over an export that quietly isn't the
         // edit on screen.
+        // Neither format has anywhere to put a local edit, so name what is
+        // being left behind rather than exporting a quiet half-edit.
         let maskCount = recipe.activeLayers.count
-        let message = maskCount > 0
-            ? String(localized: "Choose export format. These formats can't carry masks, so the \(maskCount) masked adjustments in this edit won't be included.")
-            : String(localized: "Choose export format:")
+        let spotCount = recipe.activeRetouch.count
+        let message: String
+        switch (maskCount, spotCount) {
+        case (0, 0):
+            message = String(localized: "Choose export format:")
+        case (0, _):
+            message = String(localized: "Choose export format. These formats can't carry retouching, so the \(spotCount) repaired spots in this edit won't be included.")
+        case (_, 0):
+            message = String(localized: "Choose export format. These formats can't carry masks, so the \(maskCount) masked adjustments in this edit won't be included.")
+        default:
+            message = String(localized: "Choose export format. These formats can't carry masks or retouching, so the \(maskCount) masked adjustments and \(spotCount) repaired spots in this edit won't be included.")
+        }
 
         let alert = UIAlertController(title: String(localized: "Export Adjustments"),
                                       message: message,

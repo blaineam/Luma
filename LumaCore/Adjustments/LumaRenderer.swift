@@ -256,7 +256,8 @@ final class LumaRenderer: @unchecked Sendable {
         // Reframing first: everything downstream — a vignette's centre, a
         // gradient mask's coordinates, the statistics a style is fitted
         // against — should be about the picture as framed, not as shot.
-        let framed = GeometryRenderer.apply(clean.geometry, to: input)
+        let framed = HealRenderer.apply(clean.activeRetouch,
+                                        to: GeometryRenderer.apply(clean.geometry, to: input))
         var image = apply(clean.base, to: framed)
         let layers = clean.activeLayers
         guard !layers.isEmpty else { return image }

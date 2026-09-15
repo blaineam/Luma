@@ -20,6 +20,7 @@ Luma learns the look of photos you've already developed ("styles" — reference 
 | `LumaCore/Adjustments/LumaGeometry.swift` + `GeometryRenderer.swift` | Reframing: crop, straighten, perspective, quarter turns, mirroring — all as normalized parameters, applied before every other stage. The covering zoom that keeps empty corners out of the frame is bisected against the real content quad, since with a projective transform in play there is no closed form. |
 | `LumaCore/Photos/LumaVideoRenderer.swift` | The same recipe applied to every frame, via `AVVideoComposition` + `AVAssetExportSession`. Content-aware masks are dropped from motion; the composition's render size is measured from the geometry rather than re-derived. |
 | `LumaCore/Culling/` | `PhotoQuality` (sharpness, face capture quality, clipping, contrast, and the score that orders a group) and `CullingAnalyzer` (the measures, feature prints, and the clustering). The clustering is a pure function over a distance closure, separate from Vision — it is the part with logic in it, and feature prints are unavailable on the simulator, so a Vision-coupled test would simply not run. |
+| `LumaCore/Adjustments/HealSpot.swift` + `HealRenderer.swift` | Retouching, kept parametric: a spot is a centre, a radius, a feather and where its replacement comes from, so a blemish removal is still re-editable a month later. Applied straight after reframing and *before* the grade, so the repair is graded along with everything around it. The automatic source search scores candidates on **flatness first** — a patch containing another blemish is exactly what must not be cloned in, and it shows up as spread within the patch whichever way its edge runs. |
 | `LumaCore/Masks/` | Masking: `LumaMask` / `MaskedLayer` / `LumaRecipe` (the model — masks are parameters, never stored pixels) and `MaskRenderer` (gradients from Core Image, range masks derived from the current render, subject/people from Vision, all delivered as alpha for `CIBlendWithMask`). |
 | `LumaCore/Storage/PresetStore.swift` | Named presets and the recipe clipboard, both in the shared container. Deliberately not `UIPasteboard`: a look should not be lost because a phone number was copied in between, and it has to reach the extension. |
 | `LumaCore/Storage/` | The style library on disk: `LumaStorage` (the shared App Group container plus the one-time move out of Documents), `ImageManager` (files + the id→hash mapping), `StyleLibrary` (the library as picker items). |
@@ -27,7 +28,7 @@ Luma learns the look of photos you've already developed ("styles" — reference 
 
 ### Masks
 
-An edit is a `LumaRecipe`: global `LumaAdjustments` plus an ordered list of `MaskedLayer`s, each pairing a `LumaMask` with its own full recipe. Layers composite in order through `CIBlendWithMask`, each seeing what the previous ones produced.
+An edit is a `LumaRecipe`: reframing, global `LumaAdjustments`, an ordered list of `MaskedLayer`s each pairing a `LumaMask` with its own full recipe, and a list of retouch spots. Layers composite in order through `CIBlendWithMask`, each seeing what the previous ones produced.
 
 | Mask | How it's built |
 | --- | --- |
@@ -36,6 +37,14 @@ An edit is a `LumaRecipe`: global `LumaAdjustments` plus an ordered list of `Mas
 | Colour range | A generated colour cube mapping RGB to a hue-distance weight, gated by saturation so greys are excluded. |
 | Subject / Background | `VNGenerateForegroundInstanceMaskRequest`; Background is the same mask inverted. |
 | People | `VNGeneratePersonSegmentationRequest`. |
+
+### Retouch
+
+Blemish removal is the one edit here that is genuinely local pixel work, and the obvious implementation bakes the result into the image. Luma does not. A `HealSpot` stores a centre, a radius, a feather and a source offset — nothing else — so the repair is a parameter like every other, it can be moved or undone at any point in the future, and fifty of them still fit comfortably in the `PHAdjustmentData` payload that rides along with the asset.
+
+Spots apply **after reframing and before the grade**. Healing last would paste ungraded pixels into a graded picture; healing first means a repair is cloned from pixels that already match its surroundings and then graded along with them.
+
+The source is chosen automatically when a spot is placed, and adjustable afterwards by dragging its handle. The search tries sixteen directions at three distances and scores each candidate on two things: how closely it matches the brightness of a ring drawn well clear of the blemish, and how **flat** the candidate itself is. Flatness dominates — a slightly mismatched but clean patch blends, a well-matched but busy one does not, and matching brightness alone will happily choose a second blemish whose average happens to come out right.
 
 Everything arrives as a white image carrying the mask in **alpha**, because that is what `CIBlendWithMask` reads — anything computed from image content comes out as brightness and gets moved across. Vision masks are cached per render target (`MaskCache`): once per photo for the preview, once more for the full-resolution save, never per frame.
 
@@ -54,7 +63,7 @@ What *is* supported, and what Luma does:
 
 - **Luma's own payload, round-tripped through `PHAdjustmentData`** — the edit is non-destructive, the original is never touched, **Revert to Original** works from Photos, it syncs through iCloud Photos, and reopening the photo restores every slider instead of starting again from pixels.
 - **A Photos editing extension** (`LumaPhotoEditing/`) — the only supported way to edit from inside Photos. **Edit → ••• → Luma** opens Luma's sliders on that photo, reads back a recipe Luma wrote earlier, and hands Photos a new render plus an updated recipe.
-- **Interchange for everything else** — Camera Raw XMP for Lightroom, and a real `.cube` LUT.
+- **Interchange for everything else** — Camera Raw XMP for Lightroom, and a real `.cube` LUT. Neither format has anywhere to put a local edit, so exporting an edit that uses masks or retouching says what is being left out rather than quietly handing over a different picture.
 
 **The extension must link PhotosUI explicitly.** PhotosUI vends both `PHContentEditingController` and the extension context class `ExtensionFoundation` looks up when Photos opens an editing extension. `import PhotosUI` is *not* enough to guarantee a link — with nothing from the module used at runtime beyond a protocol conformance it goes unlinked, and the extension then traps inside `+[EXConcreteExtensionContextVendor _extensionContextClass]` before any of its own code runs. The symptom is a black sheet with nothing in the extension's logs, which looks exactly like an editor bug and is not one. Diagnose this class of failure by pulling the device's crash reports:
 

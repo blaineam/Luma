@@ -23,7 +23,7 @@ struct AdjustmentsEditorContent: View {
 
     /// The sections along the bottom (or down the side) of the editor.
     enum Section: String, CaseIterable, Identifiable {
-        case crop, light, color, detail, effects, curves, mixer, toning, masks, presets
+        case crop, light, color, detail, effects, curves, mixer, toning, retouch, masks, presets
         var id: String { rawValue }
 
         var localizedName: String {
@@ -36,6 +36,7 @@ struct AdjustmentsEditorContent: View {
             case .mixer:   return String(localized: "Color Mixer")
             case .toning:  return String(localized: "Split Toning")
             case .crop:    return String(localized: "Crop")
+            case .retouch: return String(localized: "Retouch")
             case .masks:   return String(localized: "Masks")
             case .presets: return String(localized: "Presets")
             }
@@ -51,6 +52,7 @@ struct AdjustmentsEditorContent: View {
             case .mixer:   return "circle.hexagongrid"
             case .toning:  return "circle.lefthalf.striped.horizontal"
             case .crop:    return "crop.rotate"
+            case .retouch: return "bandage"
             case .masks:   return "theatermasks"
             case .presets: return "square.stack"
             }
@@ -141,6 +143,7 @@ struct AdjustmentsEditorContent: View {
         .onChange(of: section) { _, newValue in
             // The preview is rendered uncropped while the crop tool is open.
             session.isCropping = newValue == .crop
+            if newValue != .retouch { session.selectedSpotID = nil }
         }
         .onDisappear { session.isCropping = false }
     }
@@ -158,6 +161,14 @@ struct AdjustmentsEditorContent: View {
                                        geometry: Binding(get: { session.recipe.geometry },
                                                          set: { session.recipe.geometry = $0 }),
                                        interaction: interaction)
+                        .padding(6)
+                } else if section == .retouch {
+                    // Same reasoning as the mask handles: tapping to place a
+                    // spot and pinching to zoom cannot share one surface
+                    // without guessing which was meant.
+                    RetouchPreview(image: session.preview,
+                                   session: session,
+                                   interaction: interaction)
                         .padding(6)
                 } else if isPlacingMask {
                     // Direct manipulation wins over pinch-and-pan here:
@@ -210,8 +221,8 @@ struct AdjustmentsEditorContent: View {
                 .background(.ultraThinMaterial, in: Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(!session.canRender || session.adjustments.isIdentity)
-        .opacity(session.adjustments.isIdentity ? 0.45 : 1)
+        .disabled(!session.canRender || !session.hasVisibleEdit)
+        .opacity(session.hasVisibleEdit ? 1 : 0.45)
         .accessibilityLabel(Text("Compare with the original"))
         .accessibilityValue(isComparing ? Text("Showing the original") : Text("Showing the edit"))
     }
@@ -237,6 +248,8 @@ struct AdjustmentsEditorContent: View {
                         SplitToningEditor(toning: $session.adjustments.splitToning, interaction: interaction)
                     case .crop:
                         CropSection(session: session, interaction: interaction)
+                    case .retouch:
+                        RetouchSection(session: session, interaction: interaction)
                     case .presets:
                         PresetsSection(session: session)
                     case .masks:
