@@ -39,6 +39,14 @@ An edit is a `LumaRecipe`: reframing, global `LumaAdjustments`, an ordered list 
 | Subject / Background | `VNGenerateForegroundInstanceMaskRequest`; Background is the same mask inverted. |
 | People | `VNGeneratePersonSegmentationRequest`. |
 
+### Design language
+
+`LumaCore/Design/LumaDesign.swift` holds the rules and the scales. Two worth knowing before changing anything:
+
+**Photo surfaces are a fixed neutral dark, chrome is not.** The reason is perceptual rather than stylistic — a bright surround biases how you read an image's exposure, so you over-brighten to compensate — and it applies in light mode too, which is why `photoGround` is a literal colour instead of a system one.
+
+**Do not pair `lumaPhotoGround()` with `.environment(\.colorScheme, .dark)`.** It reads as the obvious companion and it does not stay where it is put: applied to the editor's preview it darkened the navigation bar, the slider panel and the section strip as well, turning the whole editor dark in light mode. Only the ground behind the photo is fixed.
+
 ### Judging a photo
 
 `PhotoQuality.factors` is the design: a list of `(name, value, weight)` for **whatever could actually be measured**, and `score` is their weighted mean, renormalized over what is present.

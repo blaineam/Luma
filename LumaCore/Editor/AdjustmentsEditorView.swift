@@ -170,7 +170,12 @@ struct AdjustmentsEditorContent: View {
     @ViewBuilder
     private var previewArea: some View {
         ZStack(alignment: .top) {
-            Color(UIColor.systemBackground)
+            // Neutral dark, and fixed rather than following the appearance:
+            // a bright surround makes a photo read darker and flatter than
+            // it is, so you over-brighten to compensate and the edit is
+            // wrong everywhere else. The reason does not change with the
+            // system appearance, so neither does the colour.
+            LumaDesign.photoGround
 
             if session.canRender {
                 if section == .crop {

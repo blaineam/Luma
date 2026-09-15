@@ -43,159 +43,201 @@ struct ContentView: View {
     @State var showAlert: Bool = false
     @State var alertMessage: String?
     
-    var header: some View {
-        GeometryReader { geometry in
-            HStack {
-                HStack {
-                    // The Styles button is always visible: with no styles yet it
-                    // opens the photo picker; afterwards it opens "My Styles",
-                    // where styles can be renamed, deleted, and updated.
-                    Button(action: {
-                        if refImages.isEmpty {
-                            PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
-                                if authorized{
-                                    isRefsPickerPresented = true
-                                } else {
-                                    alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
-                                    showAlert = true
-                                }
-                            }
-                        } else {
-                            isStylesManagerPresented = true
-                        }
-                    }) {
-                        Text("Styles")
-                            .padding(.vertical, 4)
-                            .padding(.horizontal, 8)
-                            .background(Color.blue)
-                            .foregroundColor(colorScheme == .dark ? .black : .white)
-                            .cornerRadius(8)
-                    }
-                    if !refImages.isEmpty {
-                        Button(action: {
-                            isConfigurationPresented = true
-                        }) {
-                            Image(systemName: "gear.badge.questionmark")
-                                .padding(.vertical, 4)
-                                .padding(.horizontal, 4)
-                                .background(Color.blue)
-                                .foregroundColor(colorScheme == .dark ? .black : .white)
-                                .cornerRadius(8)
-                        }
-                    }
-                    Spacer()
-                }.padding(.horizontal, 8).frame(width:  geometry.size.width / 2 - 25 - 8)
-                Image(colorScheme == .dark ? "Dark": "Default")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 50, height: 50)
-                    .cornerRadius(8)
-                Spacer()
-                HStack {
-                    Spacer()
-                    Button(action: {
-                        PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
-                            if authorized {
-                                isCullPickerPresented = true
-                            } else {
-                                alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
-                                showAlert = true
-                            }
-                        }
-                    }) {
-                        Text("Cull")
-                            .padding(.vertical, 4)
-                            .padding(.horizontal, 8)
-                            .background(Color.orange)
-                            .foregroundColor(colorScheme == .dark ? .black : .white)
-                            .cornerRadius(8)
-                    }
-                    if refImages.count > 0 {
-                        Spacer()
-                        Button(action: {
-                            PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
-                                if authorized{
-                                    isEditsPickerPresented = true
-                                } else {
-                                    alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
-                                    showAlert = true
-                                }
-                            }
-                        }) {
-                            Text("Edit")
-                                .padding(.vertical, 4)
-                                .padding(.horizontal, 8)
-                                .background(Color.green)
-                                .foregroundColor(colorScheme == .dark ? .black : .white)
-                                .cornerRadius(8)
-                        }
-                    }
-                    
-                    if isDone() {
-                        Spacer()
-                        Button(action: {
-                            savingToLibrary = true
-                            DispatchQueue.global(qos: .utility).async {
-                                PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
-                                    if authorized{
-                                        let group = DispatchGroup()
-                                        var failures: Int = 0
-                                        let lock = NSLock()
-                                        var firstFailureReason: String?
-                                        for result in resultsModel.results {
-                                            group.enter()
-                                            LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
-                                                if !success {
-                                                    lock.lock()
-                                                    failures += 1
-                                                    // Keep the first reason: a generic
-                                                    // "couldn't save" tells the user
-                                                    // nothing and tells us less.
-                                                    if firstFailureReason == nil {
-                                                        firstFailureReason = error?.localizedDescription
-                                                    }
-                                                    lock.unlock()
-                                                }
-                                                group.leave()
-                                            }
-                                        }
+    // MARK: - Toolbar
 
-                                        group.notify(queue: .main) {
-                                            savingToLibrary = false
-                                            if failures > 0 {
-                                                let reason = firstFailureReason.map { "\n\n\($0)" } ?? ""
-                                                alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library.\(reason)"
-                                                showAlert = true
-                                                resultsModel.results.removeAll()
-                                            } else {
-                                                // Track successful save for app store rating
-                                                AppStoreRatingManager.shared.incrementSignificantActionCount()
-                                                AppStoreRatingManager.shared.requestReviewIfAppropriate()
-                                                alertMessage = String(localized: "Your style edits have been saved to your Photos Library in the Luma Edits Album.")
-                                                showAlert = true
-                                                resultsModel.results.removeAll()
-                                            }
-                                        }
-                                    } else {
-                                        alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
-                                        showAlert = true
-                                    }
-                                }
-                            }
-                        }) {
-                            Text("Save")
-                                .padding(.vertical, 4)
-                                .padding(.horizontal, 8)
-                                .background(Color("AccentColor"))
-                                .foregroundColor(colorScheme == .dark ? .black : .white)
-                                .cornerRadius(8)
-                        }.disabled(savingToLibrary)
+    /// The workflow, as the toolbar.
+    ///
+    /// Luma's stages are: build a library of styles, cull a shoot down to
+    /// what is worth working on, develop those photos, refine them, save
+    /// them back. The toolbar says where you are and offers exactly one
+    /// accented action — the next step — with everything else in a menu.
+    ///
+    /// It used to be four buttons in four colours (blue Styles, orange Cull,
+    /// green Edit, teal Save) laid out with `geometry.size.width / 2 - 25 -
+    /// 8`, which made a navigation link and a commit action look equally
+    /// urgent and neither of them look like the thing to do next.
+    @ToolbarContentBuilder
+    var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Menu {
+                Button {
+                    openStyles()
+                } label: {
+                    Label(refImages.isEmpty
+                          ? String(localized: "Add Styles")
+                          : String(localized: "My Styles"),
+                          systemImage: "photo.artframe")
+                }
+                Button {
+                    openCull()
+                } label: {
+                    Label("Cull a Shoot", systemImage: "square.stack.3d.down.right")
+                }
+                if !refImages.isEmpty {
+                    Button {
+                        openEdits()
+                    } label: {
+                        Label("Add Photos", systemImage: "plus.rectangle.on.rectangle")
                     }
-                }.padding(.horizontal,8).frame(width: geometry.size.width / 2 - 25 - 8, height: 66)
+                }
+                Divider()
+                if !refImages.isEmpty {
+                    Button {
+                        isConfigurationPresented = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
-        }.frame(height: 66)
+            .accessibilityLabel(Text("Luma menu"))
+        }
+
+        ToolbarItem(placement: .principal) {
+            VStack(spacing: 0) {
+                Text("Luma").font(LumaDesign.Face.title)
+                if let stage = stageDescription {
+                    Text(stage)
+                        .font(LumaDesign.Face.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+
+        ToolbarItem(placement: .topBarTrailing) {
+            primaryAction
+        }
     }
-    
+
+    /// Where you are, in a phrase. A studio tells you what is on the bench.
+    private var stageDescription: String? {
+        if savingToLibrary { return String(localized: "Saving…") }
+        if isEditsLoading || isRefsLoading { return String(localized: "Loading…") }
+        let count = resultsModel.results.count
+        guard count > 0 else { return nil }
+        let developed = resultsModel.results.filter(\.isDeveloped).count
+        if developed < count {
+            return String(localized: "Developing \(developed) of \(count)")
+        }
+        return count == 1
+            ? String(localized: "1 photo ready")
+            : String(localized: "\(count) photos ready")
+    }
+
+    /// Exactly one accented action, and it is whatever comes next: styles
+    /// before anything else, then photos, then saving what is finished.
+    @ViewBuilder
+    private var primaryAction: some View {
+        if refImages.isEmpty {
+            Button { openStyles() } label: {
+                Label("Add Styles", systemImage: "plus")
+            }
+            .fontWeight(.semibold)
+        } else if resultsModel.results.isEmpty {
+            Button { openEdits() } label: {
+                Label("Add Photos", systemImage: "plus")
+            }
+            .fontWeight(.semibold)
+        } else if isDone() {
+            Button { saveAll() } label: {
+                if savingToLibrary {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text("Save")
+                }
+            }
+            .fontWeight(.semibold)
+            .disabled(savingToLibrary)
+        } else {
+            Button { openEdits() } label: {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel(Text("Add photos"))
+        }
+    }
+
+    // MARK: - Toolbar actions
+
+    /// Every entry point needs the library, and every one of them used to
+    /// spell out the same authorization dance inline.
+    private func withPhotoLibrary(_ action: @escaping () -> Void) {
+        PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { authorized in
+            guard authorized else {
+                alertMessage = String(localized: "Luma is unable to access your Photos Library. Check your devices privacy settings to ensure Luma has access to your photos.")
+                showAlert = true
+                return
+            }
+            action()
+        }
+    }
+
+    private func openStyles() {
+        // With no styles yet this is "pick some"; afterwards it is the
+        // library, where they can be renamed, deleted and updated.
+        guard refImages.isEmpty else {
+            isStylesManagerPresented = true
+            return
+        }
+        withPhotoLibrary { isRefsPickerPresented = true }
+    }
+
+    private func openCull() {
+        withPhotoLibrary { isCullPickerPresented = true }
+    }
+
+    private func openEdits() {
+        withPhotoLibrary { isEditsPickerPresented = true }
+    }
+
+    /// Saves every finished edit back to the library.
+    ///
+    /// Lifted out of the button that used to contain it: a hundred lines of
+    /// dispatch groups and failure counting inside a `Button(action:)` is
+    /// not something anyone can read past to see what the toolbar does.
+    private func saveAll() {
+        savingToLibrary = true
+        DispatchQueue.global(qos: .utility).async {
+            withPhotoLibrary {
+                let group = DispatchGroup()
+                var failures = 0
+                let lock = NSLock()
+                var firstFailureReason: String?
+
+                for result in resultsModel.results {
+                    group.enter()
+                    LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
+                        if !success {
+                            lock.lock()
+                            failures += 1
+                            // Keep the first reason: a generic "couldn't
+                            // save" tells the user nothing and us less.
+                            if firstFailureReason == nil {
+                                firstFailureReason = error?.localizedDescription
+                            }
+                            lock.unlock()
+                        }
+                        group.leave()
+                    }
+                }
+
+                group.notify(queue: .main) {
+                    savingToLibrary = false
+                    if failures > 0 {
+                        let reason = firstFailureReason.map { "\n\n\($0)" } ?? ""
+                        alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library.\(reason)"
+                    } else {
+                        AppStoreRatingManager.shared.incrementSignificantActionCount()
+                        AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                        alertMessage = String(localized: "Your style edits have been saved to your Photos Library in the Luma Edits Album.")
+                    }
+                    showAlert = true
+                    resultsModel.results.removeAll()
+                }
+            }
+        }
+    }
+
     var body: some View {
         // Screenshot automation: the editor scenes open the real editor on a
         // bundled sample, so what is captured is the shipping screen rather
@@ -214,18 +256,21 @@ struct ContentView: View {
     }
 
     private var mainContent: some View {
-        VStack {
-            header
-            if resultsModel.results.count == 0 {
-                WelcomeView(previousEditsModel: previousEditsModel).onTapGesture {
-                    self.isDevelopedPickerPresented.toggle()
+        NavigationStack {
+            Group {
+                if resultsModel.results.count == 0 {
+                    WelcomeView(previousEditsModel: previousEditsModel).onTapGesture {
+                        self.isDevelopedPickerPresented.toggle()
+                    }
+                } else {
+                    List(resultsModel.results, id: \.id) { result in
+                        EditCard(editCardId: result.id, resultsModel: resultsModel, isRefPickerPresented: $isRefPickerPresented,updateOriginals: $updateOriginals,  intensityAdjustmentIsPresented: $intensityAdjustmentIsPresented, isDone: $isEditingDone)
+                    }
+                    .listStyle(PlainListStyle())
                 }
-            } else {
-                List(resultsModel.results, id: \.id) { result in
-                    EditCard(editCardId: result.id, resultsModel: resultsModel, isRefPickerPresented: $isRefPickerPresented,updateOriginals: $updateOriginals,  intensityAdjustmentIsPresented: $intensityAdjustmentIsPresented, isDone: $isEditingDone)
-                }
-                .listStyle(PlainListStyle())
             }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
         }
         .onAppear {
             // Screenshot automation: land on the requested scene with bundled

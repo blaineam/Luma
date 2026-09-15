@@ -36,6 +36,11 @@ struct EditCard: View {
     
     var body: some View {
         if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
+            VStack(spacing: 0) {
+            // Outside the card's own button: "Adjust" reads as an action, so
+            // it has to be one. Nested inside, every tap on it would have
+            // gone to the card and toggled the tool strip instead.
+            captionRow(selectedPhotoStyle)
             Button {
                 if isDone {
                     showTools.toggle()
@@ -233,6 +238,7 @@ struct EditCard: View {
             }
             .cornerRadius(12)
             .frame(height: 300 + (showTools ? 140 : 0))
+            }
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets())
             .selectionDisabled()
@@ -261,6 +267,98 @@ struct EditCard: View {
         }
     }
     
+
+    /// Height of the caption row, so the card's fixed frame can account for
+    /// it in one place rather than two numbers drifting apart.
+    static let captionHeight: CGFloat = 34
+
+    /// What this shot is and where it has got to.
+    ///
+    /// The card used to be three unlabelled thumbnails: the original, the
+    /// style it was matched against, and the result, with nothing saying
+    /// which was which or whether it had finished. Naming them is most of
+    /// the difference between a row you can read at a glance and one you
+    /// have to decode.
+    private func captionRow(_ selectedPhotoStyle: PhotoStyle) -> some View {
+        HStack(spacing: LumaDesign.Space.tight) {
+            Image(systemName: statusSymbol(selectedPhotoStyle))
+                .font(.footnote)
+                .foregroundStyle(statusTint(selectedPhotoStyle))
+                .symbolEffect(.pulse, options: .repeat(.continuous), isActive: !isFinished(selectedPhotoStyle))
+
+            if let name = styleName(selectedPhotoStyle) {
+                Text(name)
+                    .font(LumaDesign.Face.section)
+                    .lineLimit(1)
+            }
+
+            if selectedPhotoStyle.isDeveloped {
+                Text(verbatim: "\(Int(selectedPhotoStyle.intensity))%")
+                    .font(LumaDesign.Face.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: LumaDesign.Space.hairline)
+
+            if selectedPhotoStyle.isDeveloped {
+                // The way into the editor, said out loud. It was previously
+                // reachable only by tapping the card to reveal a tool strip,
+                // which is not a thing anyone discovers.
+                Button {
+                    openEditor(for: selectedPhotoStyle)
+                } label: {
+                    Label("Adjust", systemImage: "slider.horizontal.3")
+                        .font(LumaDesign.Face.caption)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+            } else {
+                Text(statusText(selectedPhotoStyle))
+                    .font(LumaDesign.Face.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, LumaDesign.Space.snug)
+        .frame(height: Self.captionHeight)
+    }
+
+    private func isFinished(_ selectedPhotoStyle: PhotoStyle) -> Bool {
+        selectedPhotoStyle.isDeveloped || selectedPhotoStyle.cantDevelop
+    }
+
+    /// The style's name, when it has one worth showing.
+    ///
+    /// Returns nil rather than a generic stand-in: "Matched style" repeated
+    /// down eighteen rows is noise wearing the costume of information, and
+    /// the status symbol beside it already says the same thing.
+    private func styleName(_ selectedPhotoStyle: PhotoStyle) -> String? {
+        if let refId = selectedPhotoStyle.refId,
+           let title = ImageManager.styleMetadata(folderName: "refs")[refId]?.title,
+           !title.isEmpty {
+            return title
+        }
+        if selectedPhotoStyle.cantRef { return String(localized: "No matching style") }
+        return nil
+    }
+
+    private func statusSymbol(_ selectedPhotoStyle: PhotoStyle) -> String {
+        if selectedPhotoStyle.cantDevelop || selectedPhotoStyle.cantRef { return "exclamationmark.triangle" }
+        if selectedPhotoStyle.isDeveloped { return "checkmark.circle.fill" }
+        return "circle.dotted"
+    }
+
+    private func statusTint(_ selectedPhotoStyle: PhotoStyle) -> Color {
+        if selectedPhotoStyle.cantDevelop || selectedPhotoStyle.cantRef { return .orange }
+        if selectedPhotoStyle.isDeveloped { return .accentColor }
+        return .secondary
+    }
+
+    private func statusText(_ selectedPhotoStyle: PhotoStyle) -> String {
+        if selectedPhotoStyle.cantDevelop { return String(localized: "Couldn't develop") }
+        if selectedPhotoStyle.cantRef { return String(localized: "No style matched") }
+        if selectedPhotoStyle.ref == nil { return String(localized: "Matching…") }
+        return String(localized: "Developing…")
+    }
 
     // MARK: - Editor
 
