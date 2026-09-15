@@ -30,7 +30,6 @@ struct EditCard: View {
     @Binding var intensityAdjustmentIsPresented: Bool
     @Binding var isDone: Bool
     @State private var isVisible = false
-    @State private var showTools: Bool = false
     @State private var editorRequest: EditorRequest?
     @State private var saveFailure: String?
     
@@ -66,11 +65,13 @@ struct EditCard: View {
             // it has to be one. Nested inside, every tap on it would have
             // gone to the card and toggled the tool strip instead.
             captionRow(selectedPhotoStyle)
-            Button {
-                if isDone {
-                    showTools.toggle()
-                }
-            } label: {
+            // Not a button any more. Tapping the photo used to reveal a
+            // strip of actions laid over it — actions you could not read,
+            // because they were translucent over a photograph, and could not
+            // reliably hit, because they overlapped the picture and each
+            // other. They live in the caption's menu now, where they are
+            // opaque, legible and out of the way.
+            Group {
                     // Original and style on the left, the result on the
                     // right — the app's whole proposition in one row. It
                     // survives from the old card; what changes is that the
@@ -102,14 +103,11 @@ struct EditCard: View {
                     .frame(height: rowHeight(for: selectedPhotoStyle))
 
                 }
-                .buttonStyle(.plain)
 
-                // Outside the card's button, which is the whole point: these
-                // used to be nested inside its label, so every tap on them
-                // was swallowed by the card and merely closed the strip.
-                // Five buttons that looked like actions and were not.
-                if showTools {
-                    toolRow(selectedPhotoStyle)
+                // The one control that has to be inline, because a slider
+                // cannot live in a menu.
+                if selectedPhotoStyle.isDeveloped {
+                    intensityRow(selectedPhotoStyle)
                 }
             }
             .onAppear {
@@ -134,66 +132,33 @@ struct EditCard: View {
     }
     
 
-    /// The card's actions, and the intensity of its match.
+    /// Intensity, inline under the photo.
     ///
-    /// This replaces a row of five buttons in five colours — green Copy,
-    /// teal Save, blue Adjust, orange Export, red Delete — laid over the
-    /// bottom of the photo. Colour was doing no work there: it did not group
-    /// anything or rank anything, it just made five equally loud controls
-    /// sitting on top of the picture they acted on. Only Delete earns a
-    /// tint, because only Delete cannot be undone.
-    private func toolRow(_ style: PhotoStyle) -> some View {
-        VStack(spacing: LumaDesign.Space.tight) {
-            HStack(spacing: LumaDesign.Space.tight) {
-                toolButton("Copy", symbol: "document.on.document") { copyResult(style) }
-                toolButton("Save", symbol: "square.and.arrow.down") { saveOne(style) }
-                toolButton("Export", symbol: "square.and.arrow.up") {
-                    showTools = false
-                    DispatchQueue.main.async { exportAdjustments(for: style) }
-                }
-                Spacer(minLength: 0)
-                Button(role: .destructive) {
-                    resultsModel.remove(id: style.id)
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                        .labelStyle(.iconOnly)
-                        .frame(height: LumaDesign.minimumTarget)
-                        .frame(minWidth: LumaDesign.minimumTarget)
-                }
-                .buttonStyle(.bordered)
-            }
-
-            HStack(spacing: LumaDesign.Space.snug) {
-                Text("Intensity").font(LumaDesign.Face.caption)
-                Slider(value: Binding<Double>(
-                    get: { Double(resultsModel.get(id: style.id)?.intensity ?? 50) },
-                    set: { resultsModel.updateIntensity(id: style.id, newIntensity: Float($0)) }),
-                       in: 0...100, step: 10) { editing in
-                    if !editing, let result = resultsModel.get(id: style.id) {
-                        rerender(result)
-                    }
-                }
-                Text(verbatim: "\(Int(style.intensity))%")
-                    .font(LumaDesign.Face.value)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 42, alignment: .trailing)
-            }
-        }
-        .padding(.vertical, LumaDesign.Space.tight)
-    }
-
-    private func toolButton(_ title: LocalizedStringKey, symbol: String,
-                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
+    /// Everything else moved into the caption's menu. This stays because a
+    /// slider is not a menu item, and because it is the control most likely
+    /// to be touched twice in a row.
+    private func intensityRow(_ style: PhotoStyle) -> some View {
+        HStack(spacing: LumaDesign.Space.snug) {
+            Text("Intensity")
                 .font(LumaDesign.Face.caption)
-                .frame(height: LumaDesign.minimumTarget)
+                .foregroundStyle(.secondary)
+            Slider(value: Binding<Double>(
+                get: { Double(resultsModel.get(id: style.id)?.intensity ?? 50) },
+                set: { resultsModel.updateIntensity(id: style.id, newIntensity: Float($0)) }),
+                   in: 0...100, step: 10) { editing in
+                if !editing, let result = resultsModel.get(id: style.id) {
+                    rerender(result)
+                }
+            }
+            Text(verbatim: "\(Int(style.intensity))%")
+                .font(LumaDesign.Face.value)
+                .foregroundStyle(.secondary)
+                .frame(width: 42, alignment: .trailing)
         }
-        .buttonStyle(.bordered)
+        .padding(.top, LumaDesign.Space.tight)
     }
 
     private func copyResult(_ style: PhotoStyle) {
-        showTools = false
         DispatchQueue.global(qos: .userInitiated).async {
             let developed = ImageManager.loadImagesFromDisk(folderName: "developed",
                                                             ids: [style.id.uuidString])
@@ -206,7 +171,6 @@ struct EditCard: View {
     }
 
     private func saveOne(_ style: PhotoStyle) {
-        showTools = false
         DispatchQueue.global(qos: .userInitiated).async {
             PhotoLibraryManager.shared.requestPhotoLibraryAuthorization { allowed in
                 guard allowed, let result = resultsModel.get(id: style.id) else { return }
@@ -232,7 +196,6 @@ struct EditCard: View {
     /// three numbers nobody could justify and a layout that changed shape
     /// on every device.
     static let chipWidth: CGFloat = 92
-    static let toolStripHeight: CGFloat = 140
     /// Bounds on how tall a row may get. A panorama must not collapse to a
     /// slot and a tall portrait must not take the whole screen.
     private static let minimumRowHeight: CGFloat = 210
@@ -399,6 +362,34 @@ struct EditCard: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
+
+                Menu {
+                    Button {
+                        copyResult(selectedPhotoStyle)
+                    } label: {
+                        Label("Copy Photo", systemImage: "document.on.document")
+                    }
+                    Button {
+                        saveOne(selectedPhotoStyle)
+                    } label: {
+                        Label("Save to Photos", systemImage: "square.and.arrow.down")
+                    }
+                    Button {
+                        exportAdjustments(for: selectedPhotoStyle)
+                    } label: {
+                        Label("Export Adjustments", systemImage: "square.and.arrow.up")
+                    }
+                    Divider()
+                    Button(role: .destructive) {
+                        resultsModel.remove(id: selectedPhotoStyle.id)
+                    } label: {
+                        Label("Remove", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(LumaDesign.Face.control)
+                }
+                .accessibilityLabel(Text("More actions"))
             } else {
                 Text(statusText(selectedPhotoStyle))
                     .font(LumaDesign.Face.caption)
