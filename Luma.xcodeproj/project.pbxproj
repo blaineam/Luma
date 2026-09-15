@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		25574E4B1E6AA21BD1AE3CA5 /* LumaPhotoEditing.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22126BB644B4725608AC7DA5 /* LumaPhotoEditing.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		0D1234562D500001007B605A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -21,12 +25,34 @@
 			remoteGlobalIDString = 0D087A572D44A4FA007B605A;
 			remoteInfo = Luma;
 		};
+		771E5D12F972AC938E76A2D0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0D087A502D44A4FA007B605A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4291D8CB44812429E5660098;
+			remoteInfo = LumaPhotoEditing;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8F58B2A0A2CAFE243B148F30 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				25574E4B1E6AA21BD1AE3CA5 /* LumaPhotoEditing.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0D087A582D44A4FA007B605A /* Luma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Luma.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0D1234522D500001007B605A /* LumaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LumaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0D12345C2D500002007B605A /* LumaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LumaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		22126BB644B4725608AC7DA5 /* LumaPhotoEditing.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LumaPhotoEditing.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -38,10 +64,17 @@
 			);
 			target = 0D087A572D44A4FA007B605A /* Luma */;
 		};
+		0DEE00012E00000100000001 /* Exceptions for "LumaPhotoEditing" folder in "LumaPhotoEditing" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 4291D8CB44812429E5660098 /* LumaPhotoEditing */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		0D698CB72D46120A00B342C4 /* Exceptions for "Luma" folder in "Copy Bundle Resources" phase from "Luma" target */ = {
+		0D698CB72D46120A00B342C4 /* Exceptions */ = {
 			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
 			buildPhase = 0D087A562D44A4FA007B605A /* Resources */;
 			membershipExceptions = (
@@ -55,19 +88,38 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				0DC723E12D44DC5B0024AA92 /* Exceptions for "Luma" folder in "Luma" target */,
-				0D698CB72D46120A00B342C4 /* Exceptions for "Luma" folder in "Copy Bundle Resources" phase from "Luma" target */,
+				0D698CB72D46120A00B342C4 /* Exceptions */,
 			);
 			path = Luma;
 			sourceTree = "<group>";
 		};
 		0D1234532D500001007B605A /* LumaTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = LumaTests;
 			sourceTree = "<group>";
 		};
 		0D12345D2D500002007B605A /* LumaUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = LumaUITests;
+			sourceTree = "<group>";
+		};
+		3AC352081AF632F5B0A723A0 /* LumaCore */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = LumaCore;
+			sourceTree = "<group>";
+		};
+		7DFF405FE40BFDA9E6444C59 /* LumaPhotoEditing */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0DEE00012E00000100000001 /* Exceptions for "LumaPhotoEditing" folder in "LumaPhotoEditing" target */,
+			);
+			path = LumaPhotoEditing;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -94,6 +146,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3646BE13246BB7417AE96F2A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -101,6 +160,8 @@
 			isa = PBXGroup;
 			children = (
 				0D087A5A2D44A4FA007B605A /* Luma */,
+				3AC352081AF632F5B0A723A0 /* LumaCore */,
+				7DFF405FE40BFDA9E6444C59 /* LumaPhotoEditing */,
 				0D1234532D500001007B605A /* LumaTests */,
 				0D12345D2D500002007B605A /* LumaUITests */,
 				0D087A592D44A4FA007B605A /* Products */,
@@ -113,6 +174,7 @@
 				0D087A582D44A4FA007B605A /* Luma.app */,
 				0D1234522D500001007B605A /* LumaTests.xctest */,
 				0D12345C2D500002007B605A /* LumaUITests.xctest */,
+				22126BB644B4725608AC7DA5 /* LumaPhotoEditing.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -127,13 +189,16 @@
 				0D087A542D44A4FA007B605A /* Sources */,
 				0D087A552D44A4FA007B605A /* Frameworks */,
 				0D087A562D44A4FA007B605A /* Resources */,
+				8F58B2A0A2CAFE243B148F30 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				678B9865683317EF69599A98 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				0D087A5A2D44A4FA007B605A /* Luma */,
+				3AC352081AF632F5B0A723A0 /* LumaCore */,
 			);
 			name = Luma;
 			packageProductDependencies = (
@@ -160,8 +225,6 @@
 				0D1234532D500001007B605A /* LumaTests */,
 			);
 			name = LumaTests;
-			packageProductDependencies = (
-			);
 			productName = LumaTests;
 			productReference = 0D1234522D500001007B605A /* LumaTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -183,11 +246,30 @@
 				0D12345D2D500002007B605A /* LumaUITests */,
 			);
 			name = LumaUITests;
-			packageProductDependencies = (
-			);
 			productName = LumaUITests;
 			productReference = 0D12345C2D500002007B605A /* LumaUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		4291D8CB44812429E5660098 /* LumaPhotoEditing */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B04ABC4170B554EB02D63E88 /* Build configuration list for PBXNativeTarget "LumaPhotoEditing" */;
+			buildPhases = (
+				06C5C2C49BC1D943C6B20E35 /* Sources */,
+				3646BE13246BB7417AE96F2A /* Frameworks */,
+				66E2AE58043364AD256473F2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				3AC352081AF632F5B0A723A0 /* LumaCore */,
+				7DFF405FE40BFDA9E6444C59 /* LumaPhotoEditing */,
+			);
+			name = LumaPhotoEditing;
+			productName = LumaPhotoEditing;
+			productReference = 22126BB644B4725608AC7DA5 /* LumaPhotoEditing.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -228,10 +310,10 @@
 				it,
 			);
 			mainGroup = 0D087A4F2D44A4FA007B605A;
+			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */,
 			);
-			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0D087A592D44A4FA007B605A /* Products */;
 			projectDirPath = "";
@@ -240,6 +322,7 @@
 				0D087A572D44A4FA007B605A /* Luma */,
 				0D1234512D500001007B605A /* LumaTests */,
 				0D12345B2D500002007B605A /* LumaUITests */,
+				4291D8CB44812429E5660098 /* LumaPhotoEditing */,
 			);
 		};
 /* End PBXProject section */
@@ -266,9 +349,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		66E2AE58043364AD256473F2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		06C5C2C49BC1D943C6B20E35 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0D087A542D44A4FA007B605A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -303,17 +400,20 @@
 			target = 0D087A572D44A4FA007B605A /* Luma */;
 			targetProxy = 0D1234602D500002007B605A /* PBXContainerItemProxy */;
 		};
+		678B9865683317EF69599A98 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = LumaPhotoEditing;
+			target = 4291D8CB44812429E5660098 /* LumaPhotoEditing */;
+			targetProxy = 771E5D12F972AC938E76A2D0 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		0D087A652D44A4FB007B605A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				"ARCHS[sdk=macosx*]" = arm64;
-				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
-				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
-				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				"ARCHS[sdk=macosx*]" = arm64;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
@@ -350,6 +450,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -358,6 +459,7 @@
 					"DEBUG=1",
 					"$(inherited)",
 				);
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
@@ -371,17 +473,15 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 			};
 			name = Debug;
 		};
 		0D087A662D44A4FB007B605A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				"ARCHS[sdk=macosx*]" = arm64;
-				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
-				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
-				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				"ARCHS[sdk=macosx*]" = arm64;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
@@ -418,8 +518,10 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
@@ -431,6 +533,7 @@
 				MTL_FAST_MATH = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 			};
 			name = Release;
 		};
@@ -644,26 +747,67 @@
 			};
 			name = Release;
 		};
-/* End XCBuildConfiguration section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/blaineam/MillerKit";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.1.0;
+		6EDA5092B7F34D2B98588CD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 8ZVSPZYSVF;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LumaPhotoEditing/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.6.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.Luma.PhotoEditing;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
+			name = Debug;
 		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		MK0000000000000000000002 /* MillerKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */;
-			productName = MillerKit;
+		DE4D896327F80BF07F1CCD0A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 8ZVSPZYSVF;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LumaPhotoEditing/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.6.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blainemiller.Luma.PhotoEditing;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
 		};
-/* End XCSwiftPackageProductDependency section */
+/* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
 		0D087A532D44A4FA007B605A /* Build configuration list for PBXProject "Luma" */ = {
@@ -702,7 +846,35 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		B04ABC4170B554EB02D63E88 /* Build configuration list for PBXNativeTarget "LumaPhotoEditing" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DE4D896327F80BF07F1CCD0A /* Release */,
+				6EDA5092B7F34D2B98588CD6 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/blaineam/MillerKit";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		MK0000000000000000000002 /* MillerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */;
+			productName = MillerKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 0D087A502D44A4FA007B605A /* Project object */;
 }

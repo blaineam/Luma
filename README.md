@@ -8,18 +8,34 @@ Luma learns the look of photos you've already developed ("styles" — reference 
 
 | Piece | What it does |
 | --- | --- |
-| `Luma/Logic/Adjustments/LumaAdjustments.swift` | The recipe. Photos-app vocabulary (Exposure, Brilliance, Highlights, Shadows, Contrast, Brightness, Black Point, Saturation, Vibrance, Warmth, Tint, Sharpness, Definition, Noise Reduction, Vignette) plus White Point, Grain, four-channel tone curves, an eight-band hue/saturation/luminance colour mixer and split toning. Bipolar sliders are −1…1, unipolar 0…1. |
-| `Luma/Logic/Adjustments/LumaToneMap.swift` | Every Light slider and both curve layers collapsed into one pure `Float -> Float`, fed to a single `CIColorCurves` pass. Monotone by construction (the shadow/highlight kernel is the integral of a strictly positive derivative), which the preview, the saved render and the solver's bisection all depend on. |
-| `Luma/Logic/Adjustments/LumaColorCube.swift` | The mixer and split toning, baked into a 32³ colour cube. Band weights form a partition of unity, so hues between two families split proportionally. |
-| `Luma/Logic/Adjustments/LumaRenderer.swift` | The Core Image chain, and RAW loading via `CIRAWFilter`. One shared `CIContext`. |
-| `Luma/Logic/Adjustments/ImageSignature.swift` | A compact description of how a photo *looks*: histograms, chroma spread, per-hue-family statistics, shadow/highlight cast. The solver compares these, never pixels. |
-| `Luma/Logic/Adjustments/StyleSolver.swift` | Fits a recipe to a reference: bisect the tonal sliders against the real transfer function, fit the residual as curves / mixer / split toning, then a bounded coordinate descent scored on real renders. |
-| `Luma/Logic/Photos/` | The Photos round-trip: `LumaEditPayload` (the `PHAdjustmentData` codec), `LumaPhotoEditor` (`PHContentEditingInput`/`Output`), `LumaEditSaver` (one place that knows how an edit reaches the library). |
-| `Luma/UI/Editor/` | The editor — live preview, sliders, curve editor, colour mixer, split toning, intensity, Match a Style. |
+| `LumaCore/Adjustments/LumaAdjustments.swift` | The recipe. Photos-app vocabulary (Exposure, Brilliance, Highlights, Shadows, Contrast, Brightness, Black Point, Saturation, Vibrance, Warmth, Tint, Sharpness, Definition, Noise Reduction, Vignette) plus White Point, Grain, four-channel tone curves, an eight-band hue/saturation/luminance colour mixer and split toning. Bipolar sliders are −1…1, unipolar 0…1. |
+| `LumaCore/Adjustments/LumaToneMap.swift` | Every Light slider and both curve layers collapsed into one pure `Float -> Float`, fed to a single `CIColorCurves` pass. Monotone by construction (the shadow/highlight kernel is the integral of a strictly positive derivative), which the preview, the saved render and the solver's bisection all depend on. |
+| `LumaCore/Adjustments/LumaColorCube.swift` | The mixer and split toning, baked into a 32³ colour cube. Band weights form a partition of unity, so hues between two families split proportionally. |
+| `LumaCore/Adjustments/LumaRenderer.swift` | The Core Image chain, and RAW loading via `CIRAWFilter`. One shared `CIContext`. |
+| `LumaCore/Adjustments/ImageSignature.swift` | A compact description of how a photo *looks*: histograms, chroma spread, per-hue-family statistics, shadow/highlight cast. The solver compares these, never pixels. |
+| `LumaCore/Adjustments/StyleSolver.swift` | Fits a recipe to a reference: bisect the tonal sliders against the real transfer function, fit the residual as curves / mixer / split toning, then a bounded coordinate descent scored on real renders. |
+| `LumaCore/Photos/` | The Photos round-trip: `LumaEditPayload` (the `PHAdjustmentData` codec) and `LumaPhotoEditor` (`PHContentEditingInput`/`Output`). `Luma/Logic/Photos/LumaEditSaver.swift` is the app-side piece that knows how an edit reaches the library. |
+| `LumaCore/Editor/` | The editor — live preview, sliders, curve editor, colour mixer, split toning, intensity, Match a Style. `AdjustmentsEditorContent` is the chrome-less editor the Photos extension embeds; `AdjustmentsEditorView` wraps it for in-app presentation. |
+| `LumaPhotoEditing/` | The Photos editing extension (`PHContentEditingController`), so Luma's sliders are available from **Edit → ••• → Luma** inside the Photos app. |
 
 ### On "Photos app compatible"
 
-There is no public API that writes into the Photos app's *own* Light/Color/B&W sliders — that adjustment format is private to Photos, and no third-party app can produce it. What the system does support, and what Luma does, is the other half of the same contract: an app's own adjustment payload round-tripped through `PHAdjustmentData`, so the edit is non-destructive, revertible from Photos, synced through iCloud Photos, and re-editable with its sliders intact.
+The ideal — save an edit and have it show up *in the Photos app's own* Light/Color/B&W sliders — is not reachable from any public API, and it is worth being precise about why:
+
+- Photos stores its own edits as a `PHAdjustmentData` whose `formatIdentifier` is Apple's (`com.apple.photo`) and whose payload is an opaque, versioned archive produced by the private PhotoImaging stack. There is no published schema and no API to construct one.
+- The public contract PhotoKit offers third parties is deliberately the mirror image: you write **your own** format identifier and **your own** blob, and you declare `canHandleAdjustmentData` for it. Photos treats any format it does not own as opaque — it will render your output and let the user revert, but it will not interpret your parameters, and there is no call anywhere in PhotoKit, PhotosUI or Core Image that writes a value into a built-in slider.
+- Several of Photos' sliders are not plain numbers anyway. Brilliance, Definition, Noise Reduction and the Auto behaviour are content-adaptive: Photos derives per-image analysis (histograms, sky/face/depth masks) and the slider is a strength applied to *that*. The number alone would not reproduce the look in another renderer even if the container format were known.
+- Reverse-engineering the blob would mean private API (App Store rejection) and a format that changes between iOS releases.
+
+The consequence is symmetric, and worth knowing: Photos cannot read Luma's recipe, and Luma cannot read Photos'. When a photo has been edited in Photos first, PhotoKit hands Luma the **rendered** result as its base, so the two stack rather than merge.
+
+What *is* supported, and what Luma does:
+
+- **Luma's own payload, round-tripped through `PHAdjustmentData`** — the edit is non-destructive, the original is never touched, **Revert to Original** works from Photos, it syncs through iCloud Photos, and reopening the photo restores every slider instead of starting again from pixels.
+- **A Photos editing extension** (`LumaPhotoEditing/`) — the only supported way to edit from inside Photos. **Edit → ••• → Luma** opens Luma's sliders on that photo, reads back a recipe Luma wrote earlier, and hands Photos a new render plus an updated recipe.
+- **Interchange for everything else** — Camera Raw XMP for Lightroom, and a real `.cube` LUT.
+
+Extension notes: the style library lives in the app's own container, so **Match a Style** is app-only for now (an App Group would lift that). The extension's `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` must stay in step with the app target's, or App Store validation rejects the bundle.
 
 ## Style intelligence (1.5.0 build 8+)
 
@@ -46,7 +62,7 @@ Intent results are persisted through `EditedPhotoSaver` (`Luma/AppIntents/Edited
 
 ## Development
 
-- Open `Luma.xcodeproj` (filesystem-synchronized groups — new files under `Luma/` and `LumaTests/` are picked up automatically).
+- Open `Luma.xcodeproj` (filesystem-synchronized groups — new files under `Luma/`, `LumaCore/`, `LumaPhotoEditing/` and `LumaTests/` are picked up automatically). `LumaCore/` is compiled into **both** the app and the Photos editing extension, so anything added there must not reach for app-only types.
 - Unit tests: `xcodebuild test -project Luma.xcodeproj -scheme Luma -only-testing:LumaTests -parallel-testing-enabled NO -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'`
 - The App Intents route through `StyleEditPipelineProtocol` (`Luma/AppIntents/StyleEditPipeline.swift`); tests inject a mock via `EditPipelineProvider.make`.
 

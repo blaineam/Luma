@@ -10,7 +10,11 @@
 import SwiftUI
 import Photos
 
-struct AdjustmentsEditorView: View {
+/// The editor proper: preview on top, controls below. No navigation chrome
+/// of its own, because the Photos editing extension supplies its own Cancel
+/// and Done — this view is embedded directly there and wrapped in a
+/// `NavigationStack` by `AdjustmentsEditorView` inside the app.
+struct AdjustmentsEditorContent: View {
 
     /// The sections along the bottom of the editor.
     enum Section: String, CaseIterable, Identifiable {
@@ -52,71 +56,24 @@ struct AdjustmentsEditorView: View {
         }
     }
 
-    @StateObject private var session: EditSession
-    @Environment(\.dismiss) private var dismiss
-
-    /// Styles the user can fit a new look from, ranked best-first.
-    let styles: [StylePickerItem]
-    let onSave: (LumaEditPayload) -> Void
+    @ObservedObject var session: EditSession
+    /// Styles the user can fit a new look from. Empty hides the affordance —
+    /// which is how the Photos extension runs, since the style library lives
+    /// in the app's own container.
+    var styles: [StylePickerItem] = []
 
     @State private var section: Section = .light
     @State private var isComparing = false
     @State private var isStylePickerPresented = false
-    @State private var isRefsPickerPresented = false
-
-    init?(image: UIImage,
-          payload: LumaEditPayload? = nil,
-          styles: [StylePickerItem] = [],
-          onSave: @escaping (LumaEditPayload) -> Void) {
-        guard let session = EditSession(image: image,
-                                        adjustments: payload?.adjustments ?? .identity,
-                                        intensity: payload?.intensity ?? 100,
-                                        styleIdentifier: payload?.styleIdentifier,
-                                        styleTitle: payload?.styleTitle) else { return nil }
-        _session = StateObject(wrappedValue: session)
-        self.styles = styles
-        self.onSave = onSave
-    }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                previewArea
-                controlArea
-            }
-            .navigationTitle(session.styleTitle ?? String(localized: "Adjust"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .principal) {
-                    if session.isSolving {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Matching style")
-                        }
-                        .font(.footnote)
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        onSave(session.payload)
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(session.isSolving)
-                }
-            }
-            .sheet(isPresented: $isStylePickerPresented) {
-                ImagePicker(isPresented: $isStylePickerPresented,
-                            isRefsPickerPresented: $isRefsPickerPresented,
-                            items: styles,
-                            onImageSelected: { id, image in
-                    isStylePickerPresented = false
-                    let title = styles.first { $0.id == id }?.title
-                    session.matchStyle(image, identifier: id, title: title)
-                })
+        VStack(spacing: 0) {
+            previewArea
+            controlArea
+        }
+        .sheet(isPresented: $isStylePickerPresented) {
+            StyleGridPicker(items: styles) { item in
+                session.matchStyle(item.image, identifier: item.id, title: item.title)
             }
         }
     }
@@ -282,5 +239,60 @@ struct AdjustmentsEditorView: View {
     private func binding(for slider: LumaAdjustments.Slider) -> Binding<Float> {
         Binding(get: { session.adjustments[keyPath: slider.keyPath] },
                 set: { session.adjustments[keyPath: slider.keyPath] = $0 })
+    }
+}
+
+
+/// The in-app presentation: the same editor, wrapped in navigation chrome
+/// with Cancel / Done.
+struct AdjustmentsEditorView: View {
+    @StateObject private var session: EditSession
+    @Environment(\.dismiss) private var dismiss
+
+    let styles: [StylePickerItem]
+    let onSave: (LumaEditPayload) -> Void
+
+    init?(image: UIImage,
+          payload: LumaEditPayload? = nil,
+          styles: [StylePickerItem] = [],
+          onSave: @escaping (LumaEditPayload) -> Void) {
+        guard let session = EditSession(image: image,
+                                        adjustments: payload?.adjustments ?? .identity,
+                                        intensity: payload?.intensity ?? 100,
+                                        styleIdentifier: payload?.styleIdentifier,
+                                        styleTitle: payload?.styleTitle) else { return nil }
+        _session = StateObject(wrappedValue: session)
+        self.styles = styles
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        NavigationStack {
+            AdjustmentsEditorContent(session: session, styles: styles)
+                .navigationTitle(session.styleTitle ?? String(localized: "Adjust"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .principal) {
+                        if session.isSolving {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                Text("Matching style")
+                            }
+                            .font(.footnote)
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            onSave(session.payload)
+                            dismiss()
+                        }
+                        .fontWeight(.semibold)
+                        .disabled(session.isSolving)
+                    }
+                }
+        }
     }
 }

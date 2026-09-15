@@ -442,25 +442,6 @@ class ColorMatchFilter {
     
 }
 
-extension UIImage {
-    func fixOrientation() -> UIImage {
-        if imageOrientation == .up {
-            return self
-        }
-        
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = self.scale
-        
-        let renderer = UIGraphicsImageRenderer(bounds: CGRect(origin: .zero, size: self.size), format: format)
-        
-        let result = renderer.image { _ in
-            self.draw(in: CGRect(origin: .zero, size: self.size))
-        }
-        
-        return result
-    }
-}
-
 // MARK: - MTLTextureDescriptor Helper
 fileprivate extension MTLTextureDescriptor {
     func configuredForShaderWrite(device: MTLDevice) -> MTLTextureDescriptor {
