@@ -187,12 +187,16 @@ struct CullingView: View {
         NavigationStack {
             Group {
                 if model.isAnalyzing {
-                    VStack(spacing: 14) {
+                    VStack(spacing: LumaDesign.Space.regular) {
                         ProgressView(value: model.progress)
                             .frame(maxWidth: 240)
                         Text("Looking at \(assets.count) photos…")
-                            .font(.footnote)
+                            .font(LumaDesign.Face.control)
+                        Text("Measuring focus on the subject, expression, motion and composition.")
+                            .font(LumaDesign.Face.caption)
                             .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, LumaDesign.Space.wide)
                     }
                 } else if model.groups.isEmpty {
                     ContentUnavailableView(String(localized: "Nothing to Cull"),
@@ -206,11 +210,20 @@ struct CullingView: View {
                     list
                 }
             }
-            .navigationTitle(Text("Cull"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { isPresented = false }
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text("Cull").font(LumaDesign.Face.title)
+                        if let stage = stageDescription {
+                            Text(stage)
+                                .font(LumaDesign.Face.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -249,6 +262,17 @@ struct CullingView: View {
                 CullReviewView(model: model, groupID: request.id, onEdit: onEditAsset)
             }
         }
+    }
+
+    /// Where you are, in a phrase — the same contract as the main toolbar.
+    private var stageDescription: String? {
+        if model.isAnalyzing { return String(localized: "Analysing…") }
+        if model.isApplying { return String(localized: "Filing results…") }
+        let sets = model.decisions.count
+        guard sets > 0 else { return nil }
+        return sets == 1
+            ? String(localized: "1 set to review")
+            : String(localized: "\(sets) sets to review")
     }
 
     /// Identifiable wrapper so the sheet binds to the value rather than to a

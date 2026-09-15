@@ -44,27 +44,65 @@ struct StylesManagerView: View {
     }
 
     var body: some View {
-        NavigationView {
-            List {
+        NavigationStack {
+            Group {
                 if items.isEmpty {
-                    Text("No styles yet. Tap Update Styles to pick photos you love the look of — Luma names each style for you.")
-                        .foregroundColor(.secondary)
+                    ContentUnavailableView {
+                        Label("No Styles Yet", systemImage: "photo.artframe")
+                    } description: {
+                        Text("Pick photos you love the look of — your own past work, or someone else's. Luma names each one for you and can fit it to anything.")
+                    } actions: {
+                        Button("Pick Photos") { pickStyles() }
+                            .buttonStyle(.borderedProminent)
+                    }
                 } else {
-                    ForEach(items) { item in
-                        row(for: item)
+                    List {
+                        Section {
+                            ForEach(items) { item in
+                                row(for: item)
+                            }
+                        } footer: {
+                            Text("Swipe a style for rename, delete or a fresh generated name.")
+                        }
                     }
                 }
             }
             .navigationTitle("My Styles")
-            .navigationBarItems(
-                leading: Button("Update Styles") {
-                    self.isPresented = false
-                    self.isRefsPickerPresented = true
-                },
-                trailing: Button("Done") {
-                    self.isPresented = false
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // One accented action. "Update Styles" used to sit opposite
+                // Done as a second bare text button, which made leaving the
+                // screen and replacing its whole contents look equally
+                // routine.
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Button {
+                            pickStyles()
+                        } label: {
+                            Label("Add or Replace Styles", systemImage: "photo.badge.plus")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel(Text("Style options"))
                 }
-            )
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text("My Styles").font(LumaDesign.Face.title)
+                        if !items.isEmpty {
+                            Text(items.count == 1
+                                 ? String(localized: "1 style")
+                                 : String(localized: "\(items.count) styles"))
+                                .font(LumaDesign.Face.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { isPresented = false }
+                        .fontWeight(.semibold)
+                }
+            }
             .alert("Rename Style", isPresented: Binding(
                 get: { renamingItemId != nil },
                 set: { if !$0 { renamingItemId = nil } }
@@ -85,15 +123,21 @@ struct StylesManagerView: View {
         }
     }
 
+    private func pickStyles() {
+        isPresented = false
+        isRefsPickerPresented = true
+    }
+
     private func row(for item: StylePickerItem) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: LumaDesign.Space.snug) {
             Image(uiImage: item.image)
                 .resizable()
                 .scaledToFill()
                 .frame(width: 56, height: 56)
-                .cornerRadius(8)
                 .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: LumaDesign.Radius.small))
             Text(item.title)
+                .font(LumaDesign.Face.control)
                 .lineLimit(2)
             Spacer()
             Button {

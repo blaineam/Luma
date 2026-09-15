@@ -129,16 +129,12 @@ struct ContentView: View {
     /// before anything else, then photos, then saving what is finished.
     @ViewBuilder
     private var primaryAction: some View {
-        if refImages.isEmpty {
-            Button { openStyles() } label: {
-                Label("Add Styles", systemImage: "plus")
-            }
-            .fontWeight(.semibold)
-        } else if resultsModel.results.isEmpty {
-            Button { openEdits() } label: {
-                Label("Add Photos", systemImage: "plus")
-            }
-            .fontWeight(.semibold)
+        if resultsModel.results.isEmpty {
+            // The welcome screen is showing and carries its own accented
+            // action. Two buttons doing the same thing on one screen is
+            // exactly the "nothing looks like the next step" problem the
+            // one-accent rule exists to prevent.
+            EmptyView()
         } else if isDone() {
             Button { saveAll() } label: {
                 if savingToLibrary {
@@ -242,7 +238,14 @@ struct ContentView: View {
         // Screenshot automation: the editor scenes open the real editor on a
         // bundled sample, so what is captured is the shipping screen rather
         // than a mock-up of it.
-        if ScreenshotMode.isActive,
+        if ScreenshotMode.isActive, ScreenshotMode.isGuideScene {
+            NavigationStack { GuideView() }
+        } else if ScreenshotMode.isActive, ScreenshotMode.isSettingsScene {
+            ConfigurationView(updateOriginals: $updateOriginals,
+                              defaultIntensity: $defaultIntensity,
+                              isConfigurationPresented: .constant(true),
+                              isRefsPickerPresented: .constant(false))
+        } else if ScreenshotMode.isActive,
            let section = ScreenshotMode.editorSection,
            let image = ScreenshotMode.editorImage {
             AdjustmentsEditorView(image: image,
@@ -259,9 +262,9 @@ struct ContentView: View {
         NavigationStack {
             Group {
                 if resultsModel.results.count == 0 {
-                    WelcomeView(previousEditsModel: previousEditsModel).onTapGesture {
-                        self.isDevelopedPickerPresented.toggle()
-                    }
+                    WelcomeView(previousEditsModel: previousEditsModel,
+                                onAddPhotos: { refImages.isEmpty ? openStyles() : openEdits() },
+                                onOpenPrevious: { isDevelopedPickerPresented = true })
                 } else {
                     List(resultsModel.results, id: \.id) { result in
                         EditCard(editCardId: result.id, resultsModel: resultsModel, isRefPickerPresented: $isRefPickerPresented,updateOriginals: $updateOriginals,  intensityAdjustmentIsPresented: $intensityAdjustmentIsPresented, isDone: $isEditingDone)

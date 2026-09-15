@@ -26,6 +26,10 @@ enum ScreenshotMode {
         return "welcome"
     }
 
+    /// Chrome-only scenes that are not the editor.
+    static var isGuideScene: Bool { scene == "guide" }
+    static var isSettingsScene: Bool { scene == "settings" }
+
     /// The editor scenes, and the section each one opens on.
     ///
     /// Every scene shows a *real* edit — the sliders below the photo are the

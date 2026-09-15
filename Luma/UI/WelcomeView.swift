@@ -15,12 +15,80 @@ struct WelcomeView: View {
     @State private var animationTask: Task<Void, Never>? = nil
     var cardHeight: CGFloat = 300
     var multiplier: CGFloat = 4
-    
+    /// Start developing. The wall behind is decoration; this is the screen's
+    /// actual purpose, and it used to be an invisible tap gesture on the
+    /// whole view — an affordance nobody finds.
+    var onAddPhotos: (() -> Void)?
+    /// Reopen something already saved.
+    var onOpenPrevious: (() -> Void)?
+
+    private var hasPreviousWork: Bool { !previousEditsModel.results.isEmpty }
+
     public var body: some View {
-        VStack {
-            Text("Welcome to Luma!").font(.title)
-            Text("An image editing app that automatically edits your photos in your own style")
-        }.padding(10)
+        VStack(spacing: 0) {
+            header
+            wall
+            actions
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: LumaDesign.Space.tight) {
+            Text("A photographer's toolkit")
+                .font(LumaDesign.Face.title)
+            Text("Match a look you love, then keep every slider — crop, curves, masks, retouch and all.")
+                .font(LumaDesign.Face.control)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, LumaDesign.Space.wide)
+        .padding(.vertical, LumaDesign.Space.regular)
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        VStack(spacing: LumaDesign.Space.snug) {
+            Button {
+                onAddPhotos?()
+            } label: {
+                Label("Add Photos", systemImage: "plus")
+            }
+            .buttonStyle(StudioPrimaryButtonStyle())
+
+            if hasPreviousWork {
+                Button {
+                    onOpenPrevious?()
+                } label: {
+                    Text("Reopen a Previous Edit")
+                }
+                .buttonStyle(.plain)
+                .font(LumaDesign.Face.control)
+                .foregroundStyle(Color.accentColor)
+                .frame(height: LumaDesign.minimumTarget)
+            }
+        }
+        .padding(.horizontal, LumaDesign.Space.wide)
+        .padding(.bottom, LumaDesign.Space.regular)
+    }
+
+    @ViewBuilder
+    private var wall: some View {
+        if hasPreviousWork {
+            scrollingWall
+        } else {
+            // Nothing to show yet. The wall is previous work, and on a first
+            // launch there is none — an empty scroller reads as a bug.
+            ContentUnavailableView {
+                Label("Nothing developed yet", systemImage: "photo.stack")
+            } description: {
+                Text("Pick photos whose look you love to use as styles, then add the photos you want to develop.")
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
+    private var scrollingWall: some View {
         GeometryReader { geometry in
             ZStack {
                 // Background color
@@ -56,7 +124,6 @@ struct WelcomeView: View {
                     .offset(y: (geometry.size.height / 2) - 25).zIndex(2)// Position at the bottom of the screen
             }
         }
-        
     }
     
     func determineCardScrollShift(_ geometry: GeometryProxy) -> CGFloat {
