@@ -197,6 +197,22 @@ struct ContentView: View {
     }
     
     var body: some View {
+        // Screenshot automation: the editor scenes open the real editor on a
+        // bundled sample, so what is captured is the shipping screen rather
+        // than a mock-up of it.
+        if ScreenshotMode.isActive,
+           let section = ScreenshotMode.editorSection,
+           let image = ScreenshotMode.editorImage {
+            AdjustmentsEditorView(image: image,
+                                  payload: LumaEditPayload(recipe: ScreenshotMode.editorRecipe),
+                                  initialSection: section,
+                                  onSave: { _ in })
+        } else {
+            mainContent
+        }
+    }
+
+    private var mainContent: some View {
         VStack {
             header
             if resultsModel.results.count == 0 {

@@ -17,13 +17,77 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 /// it is inert in normal/shipped use. When `-LumaScreenshotMode` is passed, the
 /// app uses bundled sample content instead of the real Photo Library (so no
 /// permission prompt fires and no personal photos appear), and
-/// `-LumaScreenshotScene` selects which screen to land on (welcome | editor).
+/// `-LumaScreenshotScene` selects which screen to land on.
 enum ScreenshotMode {
     static let isActive = ProcessInfo.processInfo.arguments.contains("-LumaScreenshotMode")
     static var scene: String {
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-LumaScreenshotScene"), i + 1 < args.count { return args[i + 1] }
         return "welcome"
+    }
+
+    /// The editor scenes, and the section each one opens on.
+    ///
+    /// Every scene shows a *real* edit — the sliders below the photo are the
+    /// ones that produced the picture above them. A screenshot assembled from
+    /// a posed recipe and an unrelated render would be a lie about the app,
+    /// and the whole point of the gated mode is that it drives the shipping
+    /// code path.
+    static var editorSection: AdjustmentsEditorContent.Section? {
+        switch scene {
+        case "adjust":  return .light
+        case "curves":  return .curves
+        case "masks":   return .masks
+        case "crop":    return .crop
+        case "retouch": return .retouch
+        default:        return nil
+        }
+    }
+
+    /// The photo an editor scene opens on.
+    static var editorImage: UIImage? {
+        UIImage(named: scene == "retouch" || scene == "masks" ? "edit-2" : "edit-1")
+    }
+
+    /// A worked edit for each scene, so the sliders are somewhere
+    /// interesting rather than all at zero.
+    static var editorRecipe: LumaRecipe {
+        var base = LumaAdjustments()
+        base.exposure = 0.12
+        base.contrast = 0.2
+        base.highlights = -0.35
+        base.shadows = 0.28
+        base.vibrance = 0.24
+        base.warmth = 0.1
+
+        switch scene {
+        case "masks":
+            var layer = MaskedLayer(mask: LumaMask(kind: .linearGradient))
+            layer.name = String(localized: "Sky")
+            layer.adjustments.exposure = -0.3
+            layer.adjustments.saturation = 0.25
+            var subject = MaskedLayer(mask: LumaMask(kind: .subject))
+            subject.name = String(localized: "Subject")
+            subject.adjustments.brilliance = 0.3
+            subject.adjustments.sharpness = 0.3
+            return LumaRecipe(base: base, layers: [layer, subject])
+        case "crop":
+            var geometry = LumaGeometry()
+            geometry.straighten = -2.5
+            return LumaRecipe(geometry: geometry, base: base)
+        case "retouch":
+            return LumaRecipe(base: base, retouch: [
+                HealSpot(center: NormalizedPoint(x: 0.42, y: 0.34), radius: 0.035),
+                HealSpot(center: NormalizedPoint(x: 0.56, y: 0.47), radius: 0.028)
+            ])
+        case "curves":
+            var curved = base
+            // A gentle S: blacks lifted a touch, midtones spread.
+            curved.curves.master = ToneCurvePoints(values: [0.04, 0.2, 0.5, 0.8, 0.97])
+            return LumaRecipe(base: curved)
+        default:
+            return LumaRecipe(base: base)
+        }
     }
 }
 

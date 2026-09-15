@@ -84,6 +84,10 @@ struct AdjustmentsEditorContent: View {
     /// Where a picked style should land.
     private enum StyleTarget { case wholePhoto, selectedMask }
 
+    /// Which section the editor opens on. Only the screenshot rig passes
+    /// anything but the default.
+    var initialSection: Section = .light
+
     @State private var section: Section = .light
     @State private var isComparing = false
     @State private var isStylePickerPresented = false
@@ -146,6 +150,11 @@ struct AdjustmentsEditorContent: View {
             if newValue != .retouch { session.selectedSpotID = nil }
         }
         .onDisappear { session.isCropping = false }
+        .onAppear {
+            guard section != initialSection else { return }
+            section = initialSection
+            session.isCropping = initialSection == .crop
+        }
     }
 
     // MARK: - Preview
@@ -441,9 +450,13 @@ struct AdjustmentsEditorView: View {
 
     let onSave: (LumaEditPayload) -> Void
 
+    private let initialSection: AdjustmentsEditorContent.Section
+
     init(image: UIImage,
          payload: LumaEditPayload? = nil,
+         initialSection: AdjustmentsEditorContent.Section = .light,
          onSave: @escaping (LumaEditPayload) -> Void) {
+        self.initialSection = initialSection
         _session = StateObject(wrappedValue: EditSession(image: image,
                                                          recipe: payload?.recipe ?? .identity,
                                                          intensity: payload?.intensity ?? 100,
@@ -454,7 +467,9 @@ struct AdjustmentsEditorView: View {
 
     var body: some View {
         NavigationStack {
-            AdjustmentsEditorContent(session: session, styleLibrary: styleLibrary)
+            AdjustmentsEditorContent(session: session,
+                                     styleLibrary: styleLibrary,
+                                     initialSection: initialSection)
                 .navigationTitle(session.styleTitle ?? String(localized: "Adjust"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

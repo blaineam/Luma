@@ -46,6 +46,11 @@ OUT_DIR="$PROJECT_ROOT/screenshots"
 SCENES=(
     "01-welcome:welcome"
     "02-editor:editor"
+    "03-adjust:adjust"
+    "04-masks:masks"
+    "05-crop:crop"
+    "06-retouch:retouch"
+    "07-curves:curves"
 )
 
 # Launch Luma in screenshot mode on a given scene (two launch args).
