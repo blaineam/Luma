@@ -4,7 +4,7 @@
 //
 //  "Apply Style" — develops a photo in one of the user's Luma styles and
 //  returns the edited image, fully routed through the existing edit
-//  pipeline (ImageMatcher auto-match + Metal ColorMatchFilter).
+//  pipeline (ImageMatcher auto-match + StyleSolver + LumaRenderer).
 //
 //  In Shortcuts, photo-library photos are handed to the Photo parameter
 //  as image files automatically, so both files and library photos work.

@@ -60,7 +60,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				Logic/GPU/ColorMatchShaders.metal,
 			);
 			target = 0D087A572D44A4FA007B605A /* Luma */;
 		};
@@ -75,13 +74,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		0D698CB72D46120A00B342C4 /* Exceptions */ = {
-			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
-			buildPhase = 0D087A562D44A4FA007B605A /* Resources */;
-			membershipExceptions = (
-				Logic/GPU/ColorMatchShaders.metal,
-			);
-		};
 /* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -89,7 +81,6 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				0DC723E12D44DC5B0024AA92 /* Exceptions for "Luma" folder in "Luma" target */,
-				0D698CB72D46120A00B342C4 /* Exceptions */,
 			);
 			path = Luma;
 			sourceTree = "<group>";
@@ -470,6 +461,9 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
+				MTL_COMPILER_FLAGS = "-fcikernel";
+				OTHER_METAL_COMPILER_FLAGS = "-fcikernel";
+				MTLLINKER_FLAGS = "-cikernel";
 				ONLY_ACTIVE_ARCH = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
@@ -532,6 +526,9 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				MTL_COMPILER_FLAGS = "-fcikernel";
+				OTHER_METAL_COMPILER_FLAGS = "-fcikernel";
+				MTLLINKER_FLAGS = "-cikernel";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
@@ -546,7 +543,7 @@
 				CODE_SIGN_ENTITLEMENTS = Luma/Luma.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 36;
+				CURRENT_PROJECT_VERSION = 37;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"Luma/Preview Content\"";
 				DEVELOPMENT_TEAM = 8ZVSPZYSVF;
@@ -606,7 +603,7 @@
 				CODE_SIGN_ENTITLEMENTS = Luma/Luma.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 36;
+				CURRENT_PROJECT_VERSION = 37;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"Luma/Preview Content\"";
 				DEVELOPMENT_TEAM = 8ZVSPZYSVF;
@@ -754,7 +751,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = LumaPhotoEditing/LumaPhotoEditing.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 36;
+				CURRENT_PROJECT_VERSION = 37;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8ZVSPZYSVF;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -790,7 +787,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = LumaPhotoEditing/LumaPhotoEditing.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 36;
+				CURRENT_PROJECT_VERSION = 37;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8ZVSPZYSVF;
 				GENERATE_INFOPLIST_FILE = NO;

@@ -35,6 +35,12 @@ public struct LumaGeometry: Codable, Equatable, Sendable {
     public var verticalPerspective: Float = 0
     public var horizontalPerspective: Float = 0
 
+    /// Lens distortion, −1…1. Positive straightens the outward bow of
+    /// barrel distortion (what a wide lens does); negative corrects
+    /// pincushion. Zero at the centre by construction, so the sharpest
+    /// part of the frame is never moved.
+    public var distortion: Float = 0
+
     public init() {}
 
     public static let identity = LumaGeometry()
@@ -69,6 +75,7 @@ public struct LumaGeometry: Codable, Equatable, Sendable {
         copy.quarterTurns = ((quarterTurns % 4) + 4) % 4
         copy.verticalPerspective = LumaAdjustments.clampUnit(verticalPerspective)
         copy.horizontalPerspective = LumaAdjustments.clampUnit(horizontalPerspective)
+        copy.distortion = LumaAdjustments.clampUnit(distortion)
 
         copy.cropWidth = LumaAdjustments.clamp(cropWidth, Self.minimumCropFraction, 1)
         copy.cropHeight = LumaAdjustments.clamp(cropHeight, Self.minimumCropFraction, 1)

@@ -57,6 +57,90 @@ final class LensCorrectionTests: XCTestCase {
                        colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
     }
 
+    // MARK: - Distortion
+
+    /// If the kernel does not load there is no distortion at all, and every
+    /// assertion below would pass vacuously. This is the one that would not.
+    func testTheDistortionKernelLoads() {
+        XCTAssertTrue(LensDistortion.isAvailable,
+                      "the Core Image kernel did not load: \(LensDistortion.loadFailure ?? "no reason recorded")")
+    }
+
+    func testDistortionIsIdentityAtZero() {
+        var geometry = LumaGeometry()
+        geometry.distortion = 0
+        let input = grid()
+        XCTAssertEqual(GeometryRenderer.apply(geometry, to: input).extent, input.extent)
+    }
+
+    func testDistortionKeepsTheFrameFilledAndItsSize() {
+        for amount in [Float(-1), -0.5, 0.5, 1] {
+            var geometry = LumaGeometry()
+            geometry.distortion = amount
+            let output = GeometryRenderer.apply(geometry, to: grid())
+            XCTAssertEqual(output.extent.width, 120, accuracy: 1)
+            XCTAssertEqual(output.extent.height, 120, accuracy: 1)
+            for corner in [(1, 1), (118, 1), (1, 118), (118, 118)] {
+                XCTAssertGreaterThan(sample(output, x: corner.0, y: corner.1).a, 0.99,
+                                     "transparent corner at \(corner) with distortion \(amount)")
+            }
+        }
+    }
+
+    /// The centre is the fixed point of a radial correction — the r³ term is
+    /// zero there, which is why a lens is straightest dead centre and why a
+    /// correction must leave it exactly alone.
+    func testDistortionLeavesTheCentreAlone() {
+        let input = grid()
+        var geometry = LumaGeometry()
+        geometry.distortion = 1
+        let output = GeometryRenderer.apply(geometry, to: input)
+        XCTAssertEqual(sample(output, x: 60, y: 60).r, sample(input, x: 60, y: 60).r, accuracy: 0.05)
+    }
+
+    func testDistortionMovesTheOuterGridLines() {
+        let input = grid()
+        for amount in [Float(1), -1] {
+            var geometry = LumaGeometry()
+            geometry.distortion = amount
+            let output = GeometryRenderer.apply(geometry, to: input)
+            var moved = false
+            for x in 85..<118 where abs(sample(output, x: x, y: 60).r - sample(input, x: x, y: 60).r) > 0.3 {
+                moved = true
+                break
+            }
+            XCTAssertTrue(moved, "distortion \(amount) did not move the outer grid lines")
+        }
+    }
+
+    /// Positive and negative have to be opposite corrections, not two
+    /// flavours of the same one.
+    func testThePositiveAndNegativeDirectionsDisagree() {
+        var positive = LumaGeometry()
+        positive.distortion = 1
+        var negative = LumaGeometry()
+        negative.distortion = -1
+
+        let a = GeometryRenderer.apply(positive, to: grid())
+        let b = GeometryRenderer.apply(negative, to: grid())
+
+        var differ = false
+        for x in 80..<118 where abs(sample(a, x: x, y: 60).r - sample(b, x: x, y: 60).r) > 0.3 {
+            differ = true
+            break
+        }
+        XCTAssertTrue(differ, "the two directions produced the same picture")
+    }
+
+    func testDistortionIsPartOfTheFramingAndSurvivesIntensity() {
+        var geometry = LumaGeometry()
+        geometry.distortion = 0.5
+        let recipe = LumaRecipe(geometry: geometry)
+        XCTAssertEqual(recipe.scaled(by: 0.25).geometry.distortion, 0.5,
+                       "a lens correction is a correction, not an effect to fade")
+        XCTAssertFalse(recipe.isIdentity)
+    }
+
     // MARK: - Chromatic aberration
 
     func testChromaticAberrationIsIdentityAtZero() {
@@ -120,9 +204,12 @@ final class LensCorrectionTests: XCTestCase {
         var a = LumaAdjustments()
         a.chromaticAberration = -0.4
         a.defringe = 0.7
-        let recipe = LumaRecipe(base: a)
+        var geometry = LumaGeometry()
+        geometry.distortion = 0.25
+        let recipe = LumaRecipe(geometry: geometry, base: a)
         let decoded = try JSONDecoder().decode(LumaRecipe.self, from: JSONEncoder().encode(recipe))
         XCTAssertEqual(decoded.base.chromaticAberration, -0.4, accuracy: 1e-5)
         XCTAssertEqual(decoded.base.defringe, 0.7, accuracy: 1e-5)
+        XCTAssertEqual(decoded.geometry.distortion, 0.25, accuracy: 1e-5)
     }
 }

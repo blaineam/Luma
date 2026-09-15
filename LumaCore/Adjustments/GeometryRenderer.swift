@@ -90,7 +90,15 @@ enum GeometryRenderer {
         image = image.transformed(by: CGAffineTransform(translationX: -oriented.minX, y: -oriented.minY))
         let size = oriented.size
 
-        // 2. Perspective. The quad tracks where the real content ends up,
+        // 2. Lens distortion, before the keystone: a lens bends straight
+        //    lines before the camera's angle skews them, so undoing them in
+        //    that order is the only one that leaves lines straight.
+        if geometry.distortion != 0 {
+            image = LensDistortion.apply(geometry.distortion, to: image,
+                                         extent: CGRect(origin: .zero, size: size))
+        }
+
+        // 3. Perspective. The quad tracks where the real content ends up,
         //    which is what the crop has to stay inside.
         var quad = Quad(rect: CGRect(origin: .zero, size: size))
         if geometry.verticalPerspective != 0 || geometry.horizontalPerspective != 0 {
@@ -106,7 +114,7 @@ enum GeometryRenderer {
             image = filter.outputImage ?? image
         }
 
-        // 3. The crop window, in the oriented image's own pixels. Core Image
+        // 4. The crop window, in the oriented image's own pixels. Core Image
         //    measures from the bottom-left; the stored rectangle is from the
         //    top-left, the way it is drawn on screen.
         let crop = CGRect(x: CGFloat(geometry.cropX) * size.width,
@@ -115,7 +123,7 @@ enum GeometryRenderer {
                           height: CGFloat(geometry.cropHeight) * size.height)
         guard crop.isRenderable else { return input }
 
-        // 4. Straighten, about the crop's centre so the framing holds still
+        // 5. Straighten, about the crop's centre so the framing holds still
         //    while the picture turns underneath it, then zoom just enough
         //    that no empty corner can enter the crop.
         let angle = -CGFloat(geometry.straighten) * .pi / 180

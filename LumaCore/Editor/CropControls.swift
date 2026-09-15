@@ -60,7 +60,13 @@ struct CropSection: View {
                            value: Binding(get: { geometry.wrappedValue.horizontalPerspective },
                                           set: { geometry.wrappedValue.horizontalPerspective = $0 }),
                            range: -1...1, interaction: interaction)
-            Text("Vertical corrects a photo taken looking up or down at something tall. Horizontal corrects one taken from off to the side.")
+            if LensDistortion.isAvailable {
+                labelledSlider(String(localized: "Lens Distortion"),
+                               value: Binding(get: { geometry.wrappedValue.distortion },
+                                              set: { geometry.wrappedValue.distortion = $0 }),
+                               range: -1...1, interaction: interaction)
+            }
+            Text("Vertical corrects a photo taken looking up or down at something tall. Horizontal corrects one taken from off to the side. Lens Distortion straightens lines a wide lens has bowed outward.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

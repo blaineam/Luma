@@ -2,10 +2,10 @@
 //  StyleEditPipeline.swift
 //  Luma
 //
-//  A thin, testable façade over the existing edit pipeline
-//  (ImageManager refs storage + ImageMatcher + ColorMatchFilter)
-//  so App Intents can route through the exact same code path the
-//  UI uses, and tests can substitute a mock.
+//  A thin, testable façade over the edit pipeline (ImageManager refs
+//  storage + ImageMatcher + StyleSolver + LumaRenderer) so App Intents can
+//  route through the exact same code path the UI uses, and tests can
+//  substitute a mock.
 //
 
 import UIKit
@@ -16,7 +16,6 @@ enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
     case noStyles
     case styleNotFound(String)
     case invalidImage
-    case gpuUnavailable
     case developFailed
     case matchRankOutOfRange(rank: Int, styleCount: Int)
     case saveAccessDenied
@@ -30,8 +29,6 @@ enum EditPipelineError: Error, CustomLocalizedStringResourceConvertible {
             return "The selected style could not be found (\(id)). It may have been replaced — open Luma to update your styles."
         case .invalidImage:
             return "The input couldn't be read as an image."
-        case .gpuUnavailable:
-            return "Luma's image pipeline isn't available on this device."
         case .developFailed:
             return "Luma couldn't develop this photo."
         case .matchRankOutOfRange(let rank, let styleCount):
