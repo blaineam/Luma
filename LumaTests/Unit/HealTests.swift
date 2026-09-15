@@ -71,7 +71,8 @@ final class HealTests: XCTestCase {
         XCTAssertLessThan(sample(image, at: centre), 0.3, "fixture should start dark in the middle")
 
         let spot = HealSpot(center: centre, radius: 0.08,
-                            sourceOffset: NormalizedPoint(x: 0.3, y: 0))
+                            sourceOffset: NormalizedPoint(x: 0.3, y: 0),
+                            fill: .clone)
         let healed = HealRenderer.apply([spot], to: image)
 
         XCTAssertGreaterThan(sample(healed, at: centre), 0.45,
@@ -81,7 +82,8 @@ final class HealTests: XCTestCase {
     func testHealingLeavesTheRestOfThePhotoAlone() {
         let image = blemished(at: NormalizedPoint(x: 0.3, y: 0.3))
         let spot = HealSpot(center: NormalizedPoint(x: 0.3, y: 0.3), radius: 0.08,
-                            sourceOffset: NormalizedPoint(x: 0.35, y: 0.35))
+                            sourceOffset: NormalizedPoint(x: 0.35, y: 0.35),
+                            fill: .clone)
         let healed = HealRenderer.apply([spot], to: image)
 
         let far = NormalizedPoint(x: 0.85, y: 0.85)
@@ -94,7 +96,8 @@ final class HealTests: XCTestCase {
         let centre = NormalizedPoint(x: 0.5, y: 0.5)
         let image = blemished(at: centre)
         let spot = HealSpot(center: centre, radius: 0.1,
-                            sourceOffset: NormalizedPoint(x: 0.01, y: 0))
+                            sourceOffset: NormalizedPoint(x: 0.01, y: 0),
+                            fill: .clone)
         XCTAssertTrue(spot.isDegenerate)
 
         let healed = HealRenderer.apply([spot], to: image)
@@ -120,12 +123,39 @@ final class HealTests: XCTestCase {
                                              kCIInputBackgroundImageKey: image])!.outputImage!
 
         let healed = HealRenderer.apply([
-            HealSpot(center: first, radius: 0.08, sourceOffset: NormalizedPoint(x: 0, y: 0.3)),
-            HealSpot(center: second, radius: 0.08, sourceOffset: NormalizedPoint(x: 0, y: 0.3))
+            HealSpot(center: first, radius: 0.08,
+                     sourceOffset: NormalizedPoint(x: 0, y: 0.3), fill: .clone),
+            HealSpot(center: second, radius: 0.08,
+                     sourceOffset: NormalizedPoint(x: 0, y: 0.3), fill: .clone)
         ], to: combined)
 
         XCTAssertGreaterThan(sample(healed, at: first), 0.45)
         XCTAssertGreaterThan(sample(healed, at: second), 0.45)
+    }
+
+    /// The default path: synthesis rather than cloning, on a spot sized to
+    /// cover the blemish.
+    func testAContentAwareSpotRebuildsTheField() {
+        let centre = NormalizedPoint(x: 0.5, y: 0.5)
+        // Generous radius: the spot has to actually contain the blemish.
+        let image = blemished(at: centre, radius: 0.05)
+        let spot = HealSpot(center: centre, radius: 0.1, fill: .contentAware)
+        let healed = HealRenderer.apply([spot], to: image)
+        XCTAssertGreaterThan(sample(healed, at: centre), 0.45,
+                             "the field around the blot should be rebuilt over it")
+    }
+
+    /// A limit worth stating: synthesis samples from whatever surrounds the
+    /// spot, so a spot smaller than the blemish rebuilds the hole partly out
+    /// of the blemish's own leftovers. Cloning from a distant source does
+    /// not have this failure, which is one reason Clone remains available.
+    func testAContentAwareSpotSmallerThanTheBlemishSamplesTheBlemish() {
+        let centre = NormalizedPoint(x: 0.5, y: 0.5)
+        let image = blemished(at: centre, radius: 0.12)
+        let spot = HealSpot(center: centre, radius: 0.03, fill: .contentAware)
+        let healed = HealRenderer.apply([spot], to: image)
+        XCTAssertLessThan(sample(healed, at: centre), 0.45,
+                          "documents the limitation rather than pretending it is not there")
     }
 
     // MARK: - Source search
@@ -202,7 +232,8 @@ final class HealTests: XCTestCase {
     func testADegenerateSpotAloneIsStillIdentity() {
         let spot = HealSpot(center: NormalizedPoint(x: 0.5, y: 0.5),
                             radius: 0.1,
-                            sourceOffset: NormalizedPoint(x: 0, y: 0))
+                            sourceOffset: NormalizedPoint(x: 0, y: 0),
+                            fill: .clone)
         XCTAssertTrue(LumaRecipe(retouch: [spot]).isIdentity)
     }
 

@@ -29,6 +29,12 @@ enum HealRenderer {
             let spot = raw.sanitized()
             guard !spot.isDegenerate else { continue }
 
+            if spot.fill == .contentAware,
+               let synthesised = contentAwareRepair(spot, in: result, extent: extent) {
+                result = synthesised
+                continue
+            }
+
             let radius = CGFloat(spot.radius) * shortEdge
             guard radius >= 1 else { continue }
             // Normalized coordinates are top-left; Core Image measures from
@@ -60,6 +66,139 @@ enum HealRenderer {
         }
         return result
     }
+
+    // MARK: - Content-aware fill
+
+    /// The region around a spot is resampled to this before synthesis.
+    ///
+    /// Fixed, and deliberately: PatchMatch at two different scales produces
+    /// two different repairs, so synthesising at the preview's resolution
+    /// and again at the full image's would mean the edit you approved is not
+    /// the edit that gets saved. One scale, one answer.
+    private static let workingSize = 168
+    /// How much context around the spot the synthesis gets to sample, as a
+    /// multiple of the spot's radius. Too tight and there is nothing to
+    /// build from; too wide and the sampled texture stops being local.
+    private static let contextScale: CGFloat = 3.5
+
+    /// Rebuilds a spot's area by synthesis rather than by copying one patch.
+    private static func contentAwareRepair(_ spot: HealSpot,
+                                           in image: CIImage,
+                                           extent: CGRect) -> CIImage? {
+        let shortEdge = min(extent.width, extent.height)
+        let radius = CGFloat(spot.radius) * shortEdge
+        guard radius >= 1 else { return nil }
+
+        // Normalized coordinates are top-left; Core Image's origin is
+        // bottom-left.
+        let centre = CGPoint(x: extent.minX + CGFloat(spot.center.x) * extent.width,
+                             y: extent.minY + CGFloat(1 - spot.center.y) * extent.height)
+        let context = (radius * contextScale).rounded(.up)
+        let region = CGRect(x: centre.x - context, y: centre.y - context,
+                            width: context * 2, height: context * 2)
+            .intersection(extent)
+        guard region.width > 8, region.height > 8 else { return nil }
+
+        guard var buffer = sample(image, region: region, size: workingSize) else { return nil }
+
+        // The hole, in working-buffer coordinates.
+        let scale = CGFloat(buffer.width) / region.width
+        let holeCentre = CGPoint(x: (centre.x - region.minX) * scale,
+                                 y: CGFloat(buffer.height) - (centre.y - region.minY) * scale)
+        let holeRadius = radius * scale
+        var mask = [Bool](repeating: false, count: buffer.width * buffer.height)
+        for y in 0..<buffer.height {
+            for x in 0..<buffer.width {
+                let dx = CGFloat(x) + 0.5 - holeCentre.x
+                let dy = CGFloat(y) + 0.5 - holeCentre.y
+                mask[y * buffer.width + x] = (dx * dx + dy * dy) <= holeRadius * holeRadius
+            }
+        }
+
+        // Seeded from the spot, so the same spot always synthesises the same
+        // pixels — in the preview, in the save, and a month later.
+        let seed = spot.id.uuid.0 == 0 ? UInt64(bitPattern: Int64(spot.center.x.bitPattern))
+            : deterministicSeed(spot)
+        guard ContentAwareFill.fill(&buffer, mask: mask, seed: seed) else { return nil }
+        guard let patch = makeImage(buffer, region: region) else { return nil }
+
+        // Feather the synthesised disc back in, exactly as a clone would be.
+        let gradient = CIFilter.radialGradient()
+        gradient.center = centre
+        gradient.radius0 = Float(radius * CGFloat(1 - spot.feather))
+        gradient.radius1 = Float(radius)
+        gradient.color0 = CIColor(red: 1, green: 1, blue: 1, alpha: 1)
+        gradient.color1 = CIColor(red: 1, green: 1, blue: 1, alpha: 0)
+        guard let softMask = gradient.outputImage?.cropped(to: extent) else { return nil }
+
+        let blend = CIFilter.blendWithMask()
+        blend.inputImage = patch.clampedToExtent()
+        blend.backgroundImage = image
+        blend.maskImage = softMask
+        return blend.outputImage?.cropped(to: extent)
+    }
+
+    private static func deterministicSeed(_ spot: HealSpot) -> UInt64 {
+        let bytes = spot.id.uuid
+        var seed: UInt64 = 0
+        for byte in [bytes.0, bytes.1, bytes.2, bytes.3, bytes.4, bytes.5, bytes.6, bytes.7] {
+            seed = seed &* 31 &+ UInt64(byte)
+        }
+        return seed == 0 ? 0x9E3779B97F4A7C15 : seed
+    }
+
+    /// Reads a region into an RGB float buffer at the working size.
+    private static func sample(_ image: CIImage, region: CGRect, size: Int)
+        -> ContentAwareFill.Buffer? {
+        let aspect = region.height / region.width
+        let width = size
+        let height = max(Int((CGFloat(size) * aspect).rounded()), 8)
+        guard let cg = sharedContext.createCGImage(image, from: region,
+                                                   format: .RGBA8,
+                                                   colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        else { return nil }
+
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        guard let ctx = CGContext(data: &bytes, width: width, height: height,
+                                  bitsPerComponent: 8, bytesPerRow: width * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        var pixels = [Float](repeating: 0, count: width * height * 3)
+        for i in 0..<(width * height) {
+            pixels[i * 3] = Float(bytes[i * 4]) / 255
+            pixels[i * 3 + 1] = Float(bytes[i * 4 + 1]) / 255
+            pixels[i * 3 + 2] = Float(bytes[i * 4 + 2]) / 255
+        }
+        return ContentAwareFill.Buffer(pixels: pixels, width: width, height: height)
+    }
+
+    /// Turns a filled buffer back into an image positioned over the region.
+    private static func makeImage(_ buffer: ContentAwareFill.Buffer,
+                                  region: CGRect) -> CIImage? {
+        var bytes = [UInt8](repeating: 255, count: buffer.width * buffer.height * 4)
+        for i in 0..<(buffer.width * buffer.height) {
+            bytes[i * 4] = UInt8(max(0, min(1, buffer.pixels[i * 3])) * 255)
+            bytes[i * 4 + 1] = UInt8(max(0, min(1, buffer.pixels[i * 3 + 1])) * 255)
+            bytes[i * 4 + 2] = UInt8(max(0, min(1, buffer.pixels[i * 3 + 2])) * 255)
+        }
+        let data = Data(bytes)
+        let image = CIImage(bitmapData: data,
+                            bytesPerRow: buffer.width * 4,
+                            size: CGSize(width: buffer.width, height: buffer.height),
+                            format: .RGBA8,
+                            colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        // Scale the working-size patch back over the region it came from.
+        let transform = CGAffineTransform(scaleX: region.width / CGFloat(buffer.width),
+                                          y: region.height / CGFloat(buffer.height))
+            .concatenating(CGAffineTransform(translationX: region.minX, y: region.minY))
+        return image.transformed(by: transform)
+    }
+
+    /// One context for the round trips; creating one per spot is expensive.
+    private static let sharedContext = CIContext(options: [.useSoftwareRenderer: false])
 
     // MARK: - Choosing a source
 

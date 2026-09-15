@@ -19,12 +19,31 @@ struct RetouchSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Tap a blemish on the photo. Luma finds nearby skin or sky to replace it with, and you can drag the green handle to choose somewhere else.")
+            Text("Tap a blemish on the photo. Luma rebuilds the spot from what surrounds it — switch to Clone if you would rather say exactly where the pixels come from.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let spot = spotBinding {
+                Picker(selection: Binding(get: { spot.wrappedValue.fill },
+                                          set: { value in
+                                              interaction.discrete { spot.wrappedValue.fill = value }
+                                          })) {
+                    ForEach(HealSpot.Fill.allCases, id: \.self) { mode in
+                        Text(mode.localizedName).tag(mode)
+                    }
+                } label: {
+                    Text("Fill")
+                }
+                .pickerStyle(.segmented)
+
+                if spot.wrappedValue.fill == .contentAware {
+                    Text("Rebuilds the spot from the texture around it, so a repair can follow an edge instead of stamping over it.")
+                        .font(LumaDesign.Face.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 labelledSlider(String(localized: "Size"),
                                value: Binding(get: { spot.wrappedValue.radius },
                                               set: { spot.wrappedValue.radius = $0 }),
@@ -37,13 +56,17 @@ struct RetouchSection: View {
                                interaction: interaction)
 
                 HStack {
-                    Button {
-                        if let id = session.selectedSpotID { session.restoreAutomaticSource(for: id) }
-                    } label: {
-                        Label("Find Source", systemImage: "wand.and.stars")
-                            .font(.caption)
+                    // Only a clone has a source to find; content-aware fill
+                    // samples from everywhere around the spot.
+                    if spot.wrappedValue.fill == .clone {
+                        Button {
+                            if let id = session.selectedSpotID { session.restoreAutomaticSource(for: id) }
+                        } label: {
+                            Label("Find Source", systemImage: "wand.and.stars")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.bordered)
 
                     Spacer()
 
@@ -168,10 +191,11 @@ struct RetouchPreview: View {
                 session.recipe.retouch[index].center = normalized(value.location, in: rect)
             })
 
-        if isSelected {
-            // Where the pixels come from. Only the selected spot shows its
-            // source: every spot showing one turns a retouched face into a
-            // diagram.
+        if isSelected, spot.fill == .clone {
+            // Where the pixels come from. Only a selected *clone* shows a
+            // source: content-aware fill samples from all around the spot,
+            // so a single handle would describe something that is not
+            // happening.
             Path { path in
                 path.move(to: centre)
                 path.addLine(to: source)
