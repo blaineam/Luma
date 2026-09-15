@@ -40,6 +40,55 @@ final class EditSessionTests: XCTestCase {
         XCTAssertFalse(session.canUndo)
     }
 
+    // MARK: - Retouch
+
+    /// The whole placement path the Retouch tab runs: pick a source from the
+    /// reframed original, record one undo step, and leave a spot that will
+    /// actually render.
+    func testPlacingASpotPicksASourceAndRecordsOneStep() {
+        let session = makeSession()
+        let id = session.addSpot(at: NormalizedPoint(x: 0.5, y: 0.5))
+
+        XCTAssertEqual(session.recipe.retouch.count, 1)
+        XCTAssertEqual(session.selectedSpotID, id)
+        let spot = try? XCTUnwrap(session.selectedSpot)
+        XCTAssertNotNil(spot)
+        XCTAssertFalse(session.recipe.retouch[0].isDegenerate,
+                       "the chosen source must clear the spot, or it clones the blemish over itself")
+        XCTAssertFalse(session.recipe.isIdentity)
+
+        XCTAssertTrue(session.canUndo)
+        session.undo()
+        XCTAssertTrue(session.recipe.retouch.isEmpty)
+    }
+
+    func testRemovingTheSelectedSpotClearsTheSelection() {
+        let session = makeSession()
+        let id = session.addSpot(at: NormalizedPoint(x: 0.3, y: 0.3))
+        session.removeSpot(id)
+
+        XCTAssertTrue(session.recipe.retouch.isEmpty)
+        XCTAssertNil(session.selectedSpotID)
+    }
+
+    /// The compare toggle is gated on this, and a retouch-only edit used to
+    /// leave it disabled with nothing to flip between.
+    func testARetouchOnlyEditIsWorthComparing() {
+        let session = makeSession()
+        XCTAssertFalse(session.hasVisibleEdit)
+        session.addSpot(at: NormalizedPoint(x: 0.5, y: 0.5))
+        XCTAssertTrue(session.hasVisibleEdit)
+    }
+
+    /// Reframing alone has nothing to compare against: the comparison image
+    /// is rendered with the geometry already applied.
+    func testReframingAloneIsNotWorthComparing() {
+        let session = makeSession()
+        session.commit { session.recipe.geometry.straighten = 10 }
+        XCTAssertFalse(session.recipe.isIdentity)
+        XCTAssertFalse(session.hasVisibleEdit)
+    }
+
     func testUndoAndRedoStepThroughSeparateEdits() {
         let session = makeSession()
         session.commit { session.adjustments.exposure = 0.4 }
