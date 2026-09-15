@@ -38,6 +38,12 @@ An edit is a `LumaRecipe`: reframing, global `LumaAdjustments`, an ordered list 
 | Subject / Background | `VNGenerateForegroundInstanceMaskRequest`; Background is the same mask inverted. |
 | People | `VNGeneratePersonSegmentationRequest`. |
 
+### Localization
+
+Eight languages, in `Luma/Localizable.xcstrings`. Fill gaps with `levi translate Luma`.
+
+**Audit with `levi audit Luma --deep`, not by reading the source.** The 2.0 editor shipped with 200 strings that never reached the catalog: `String(localized:)` calls compile and run perfectly with no catalog entry, falling back to the English literal, so nothing fails and nothing warns — the app simply speaks English to everyone while the store shows eight localized listings. The deep audit builds with `SWIFT_EMIT_LOC_STRINGS=YES` and diffs what the *compiler* emits against the catalog, which is the only way to see a string the catalog never knew to ask about. `levi translate` alone will not find them: it fills gaps in keys the catalog already has, so a missing key reads as "everything already current".
+
 ### Retouch
 
 Blemish removal is the one edit here that is genuinely local pixel work, and the obvious implementation bakes the result into the image. Luma does not. A `HealSpot` stores a centre, a radius, a feather and a source offset — nothing else — so the repair is a parameter like every other, it can be moved or undone at any point in the future, and fifty of them still fit comfortably in the `PHAdjustmentData` payload that rides along with the asset.
