@@ -23,6 +23,7 @@
   - Every mask has invert, opacity, a **Show Mask** overlay, and can be renamed or switched off without being deleted. Masks are stored as *parameters* — two points, a tonal range, "ask Vision" — never as pixels, so a masked edit is still small enough to ride along in `PHAdjustmentData` and still fully re-editable.
   - Vision segmentation is cached per photo, so a mask costs one request rather than one per slider frame.
 - **Match a style inside a mask.** With a mask selected, **Match a Style Here** fits a look to that area alone. For a mask that describes content — the subject, the shadows, a colour family — the *same* mask is applied to the style photo too, so the fit is region against region: your subject against their subject, your shadows against their shadows. A gradient has no such meaning on someone else's photo, so a geometric mask measures your region against their whole frame. If the region is too small to describe a look — no subject found, a colour that isn't in the photo — Luma says so instead of fitting to a handful of pixels.
+- **Reorder, duplicate and rename masks** from a touch-and-hold. Order matters — layers apply in sequence, so a darkening pass under a warming pass is a different edit from the reverse.
 - **Undo and redo, per step.** A whole slider drag is one step, not one per emitted value; resets, curve drags, mixer changes, an intensity change and a style match are each one step too. Bounded at 60 steps.
 - **Pinch to zoom and drag to pan the preview**, with double-tap to zoom in or back to fit, and panning bounded so the photo can't be dragged off screen.
 - **Compare is a toggle, not a press-and-hold.** The old gesture fought with panning and could strand you on the original if it lost its `onEnded`. Both images share one transform, so you can zoom into a detail and flip back and forth on exactly that detail.
@@ -38,6 +39,7 @@
 - The photo picker button is labelled **Edit** rather than "Edits".
 
 ### Changed
+- **Export says what it can't carry.** Neither Camera Raw settings nor a `.cube` LUT can express "only here", so exporting an edit that has masks now says up front how many masked adjustments are being left out, instead of handing over a file that quietly isn't the edit on screen.
 - App Intents (**Apply Style**, and the in-app batch) develop through the new solver and renderer, so a Shortcut produces the same edit as the app.
 - The in-app usage guide describes the Adjust editor in place of the old style-swap button (the style picker moved inside the editor).
 - **Mac app is Apple silicon only** — the Mac Catalyst build now compiles arm64 only (project-level `ARCHS[sdk=macosx*] = arm64`, `EXCLUDED_ARCHS[sdk=macosx*] = x86_64`). Apple's September 2026 guidance lets apps that require macOS 13+ drop Intel, and macOS 27 runs only on Apple silicon. iPhone/iPad builds are unchanged.

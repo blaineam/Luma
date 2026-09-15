@@ -27,6 +27,13 @@ struct MasksSection: View {
                 addMenu
             }
 
+            if session.recipe.layers.count > 1 {
+                Text("Masks apply from the top down — each one works on what the ones above it produced. Touch and hold a mask to reorder, duplicate or rename it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if session.recipe.layers.isEmpty {
                 Text("A mask limits an adjustment to part of the photo — a gradient across the sky, only the shadows, only the blues, or just the subject.")
                     .font(.footnote)
@@ -149,6 +156,25 @@ struct MasksSection: View {
             } label: {
                 Label("Rename", systemImage: "pencil")
             }
+            Button {
+                session.duplicateLayer(layer.id)
+            } label: {
+                Label("Duplicate", systemImage: "plus.square.on.square")
+            }
+            // Order is not cosmetic: layers composite in sequence, so a
+            // darkening pass under a warming pass is a different edit.
+            Button {
+                session.moveLayer(layer.id, by: -1)
+            } label: {
+                Label("Move Up", systemImage: "arrow.up")
+            }
+            .disabled(!session.canMoveLayer(layer.id, by: -1))
+            Button {
+                session.moveLayer(layer.id, by: 1)
+            } label: {
+                Label("Move Down", systemImage: "arrow.down")
+            }
+            .disabled(!session.canMoveLayer(layer.id, by: 1))
             Button(role: .destructive) {
                 session.removeLayer(layer.id)
             } label: {

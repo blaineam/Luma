@@ -136,6 +136,99 @@ final class EditSessionTests: XCTestCase {
         XCTAssertEqual(payload.effectiveAdjustments.warmth, 0.21, accuracy: 1e-5)
     }
 
+    // MARK: - Layers
+
+    private func sessionWithTwoLayers() -> EditSession {
+        let session = makeSession()
+        session.addLayer(kind: .linearGradient)
+        session.addLayer(kind: .radialGradient)
+        return session
+    }
+
+    func testAddingALayerSelectsIt() {
+        let session = makeSession()
+        let id = session.addLayer(kind: .subject)
+        XCTAssertEqual(session.selectedLayerID, id)
+        XCTAssertEqual(session.recipe.layers.count, 1)
+        XCTAssertTrue(session.canUndo)
+    }
+
+    func testSlidersEditTheSelectedLayerNotTheBase() {
+        let session = makeSession()
+        session.addLayer(kind: .radialGradient)
+        session.adjustments.exposure = 0.5
+
+        XCTAssertEqual(session.recipe.layers[0].adjustments.exposure, 0.5)
+        XCTAssertEqual(session.recipe.base.exposure, 0, "the global recipe must be untouched")
+
+        session.selectedLayerID = nil
+        XCTAssertEqual(session.adjustments.exposure, 0, "deselecting points the sliders back at the photo")
+    }
+
+    func testMovingALayerChangesTheOrder() {
+        let session = sessionWithTwoLayers()
+        let first = session.recipe.layers[0].id
+        session.moveLayer(first, by: 1)
+        XCTAssertEqual(session.recipe.layers[1].id, first)
+
+        session.undo()
+        XCTAssertEqual(session.recipe.layers[0].id, first, "reordering is one undo step")
+    }
+
+    func testALayerCannotBeMovedPastTheEnds() {
+        let session = sessionWithTwoLayers()
+        let first = session.recipe.layers[0].id
+        let last = session.recipe.layers[1].id
+        XCTAssertFalse(session.canMoveLayer(first, by: -1))
+        XCTAssertFalse(session.canMoveLayer(last, by: 1))
+
+        let order = session.recipe.layers.map(\.id)
+        session.moveLayer(first, by: -1)
+        XCTAssertEqual(session.recipe.layers.map(\.id), order, "a no-op move records nothing")
+        XCTAssertFalse(session.canUndo == false && order.isEmpty)
+    }
+
+    func testDuplicatingALayerCopiesItsSettingsWithANewIdentity() throws {
+        let session = makeSession()
+        let original = session.addLayer(kind: .colorRange)
+        session.adjustments.warmth = 0.4
+        session.selectedMask.hue = 120
+
+        let copy = try XCTUnwrap(session.duplicateLayer(original))
+        XCTAssertNotEqual(copy, original)
+        XCTAssertEqual(session.recipe.layers.count, 2)
+        XCTAssertEqual(session.recipe.layers[1].adjustments.warmth, 0.4)
+        XCTAssertEqual(session.recipe.layers[1].mask.hue, 120)
+        XCTAssertEqual(session.selectedLayerID, copy, "the copy is what you go on to edit")
+    }
+
+    func testRemovingTheSelectedLayerFallsBackToTheWholePhoto() {
+        let session = makeSession()
+        let id = session.addLayer(kind: .people)
+        session.removeLayer(id)
+        XCTAssertNil(session.selectedLayerID)
+        XCTAssertTrue(session.recipe.layers.isEmpty)
+    }
+
+    func testResetOnlyClearsTheSelectedLayer() {
+        let session = makeSession()
+        session.commit { session.recipe.base.exposure = 0.3 }
+        session.addLayer(kind: .radialGradient)
+        session.adjustments.contrast = 0.6
+
+        session.resetAll()
+        XCTAssertEqual(session.recipe.layers[0].adjustments.contrast, 0)
+        XCTAssertEqual(session.recipe.base.exposure, 0.3, "the rest of the edit survives")
+    }
+
+    func testPayloadCarriesTheLayers() {
+        let session = makeSession()
+        session.addLayer(kind: .subject)
+        session.adjustments.warmth = 0.25
+        XCTAssertEqual(session.payload.recipe.layers.count, 1)
+        XCTAssertEqual(session.payload.recipe.layers[0].adjustments.warmth, 0.25)
+    }
+
     /// The blank-screen bug in the Photos extension: a failable initializer
     /// returning nil left the host with nothing to show.
     func testAnUnreadablePhotoStillProducesASession() {

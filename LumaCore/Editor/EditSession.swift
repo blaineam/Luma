@@ -182,6 +182,36 @@ final class EditSession: ObservableObject {
         commit { recipe.layers[index].isEnabled = isEnabled }
     }
 
+    /// Layers composite in order, so moving one changes the result — a
+    /// darkening pass under a warming pass is not the same edit as the
+    /// reverse.
+    func moveLayer(_ id: UUID, by offset: Int) {
+        guard let index = recipe.layers.firstIndex(where: { $0.id == id }) else { return }
+        let destination = index + offset
+        guard recipe.layers.indices.contains(destination) else { return }
+        commit {
+            recipe.layers.swapAt(index, destination)
+        }
+    }
+
+    func canMoveLayer(_ id: UUID, by offset: Int) -> Bool {
+        guard let index = recipe.layers.firstIndex(where: { $0.id == id }) else { return false }
+        return recipe.layers.indices.contains(index + offset)
+    }
+
+    @discardableResult
+    func duplicateLayer(_ id: UUID) -> UUID? {
+        guard let index = recipe.layers.firstIndex(where: { $0.id == id }) else { return nil }
+        var copy = recipe.layers[index]
+        copy.id = UUID()
+        copy.name = (copy.name ?? copy.mask.kind.localizedName) + " " + String(localized: "copy")
+        commit {
+            recipe.layers.insert(copy, at: index + 1)
+            selectedLayerID = copy.id
+        }
+        return copy.id
+    }
+
     func renameLayer(_ id: UUID, to name: String) {
         guard let index = recipe.layers.firstIndex(where: { $0.id == id }) else { return }
         commit { recipe.layers[index].name = name.isEmpty ? nil : name }
