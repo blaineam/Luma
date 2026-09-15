@@ -162,9 +162,9 @@ final class LumaRendererTests: XCTestCase {
     /// already-upright photo a second time, so every saved edit came back 90°
     /// out.
     func testEncodingClearsAStaleOrientationTag() throws {
-        let landscape = CIImage(color: CIColor(red: 0.4, green: 0.6, blue: 0.8))
+        let base = CIImage(color: CIColor(red: 0.4, green: 0.6, blue: 0.8))
             .cropped(to: CGRect(x: 0, y: 0, width: 40, height: 20))
-        let tagged = landscape.settingProperties([kCGImagePropertyOrientation as String: UInt32(6)])
+        let tagged = base.settingProperties([kCGImagePropertyOrientation as String: UInt32(6)])
         XCTAssertNotNil(tagged.properties[kCGImagePropertyOrientation as String])
 
         var adjustments = LumaAdjustments()
@@ -185,6 +185,49 @@ final class LumaRendererTests: XCTestCase {
         let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
         XCTAssertEqual(orientation, 1)
+    }
+
+    func testEncodeStampsTheOrientationItIsGiven() throws {
+        let landscape = CIImage(color: CIColor(red: 0.4, green: 0.6, blue: 0.8))
+            .cropped(to: CGRect(x: 0, y: 0, width: 40, height: 20))
+        let data = try XCTUnwrap(renderer.encode(landscape, orientation: .right))
+
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        XCTAssertEqual(properties[kCGImagePropertyOrientation] as? UInt32, CGImagePropertyOrientation.right.rawValue,
+                       "a file going back into a Photos asset has to declare the orientation the asset expects")
+        XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 40, "the pixels are not rotated by the tag")
+    }
+
+    /// Every EXIF orientation is its own inverse except the two quarter
+    /// turns. Getting this wrong puts the saved photo 180° out instead of 90°.
+    func testInverseOrientationRoundTripsEveryOrientation() {
+        for orientation: Int32 in 1...8 {
+            let inverse = LumaPhotoEditor.inverseOrientation(orientation)
+            XCTAssertEqual(LumaPhotoEditor.inverseOrientation(inverse), orientation,
+                           "orientation \(orientation) is not restored by its inverse")
+        }
+        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(6), 8)
+        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(8), 6)
+        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(1), 1)
+        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(5), 5)
+        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(7), 7)
+    }
+
+    /// Rendering happens in display space — that is where a gradient was
+    /// placed — and is rotated back into the original's stored layout before
+    /// encoding. The round trip has to be exact, or the saved photo is
+    /// reframed as well as rotated.
+    func testDisplaySpaceRoundTripsBackToStoredLayout() {
+        let stored = CIImage(color: CIColor(red: 0.9, green: 0.2, blue: 0.2))
+            .cropped(to: CGRect(x: 0, y: 0, width: 40, height: 20))
+
+        for orientation: Int32 in 1...8 {
+            let display = stored.oriented(forExifOrientation: orientation)
+            let back = display.oriented(forExifOrientation: LumaPhotoEditor.inverseOrientation(orientation))
+            XCTAssertEqual(back.extent, stored.extent,
+                           "orientation \(orientation) did not round trip back to the stored extent")
+        }
     }
 
     func testRAWIdentifiersAreRecognized() {

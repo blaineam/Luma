@@ -16,6 +16,7 @@
 import Foundation
 import Photos
 import CoreImage
+import ImageIO
 import UIKit
 import os
 
@@ -123,10 +124,7 @@ enum LumaPhotoEditor {
         output.adjustmentData = adjustmentData
 
         let preferHEIF = loaded.input.uniformTypeIdentifier.map { $0.contains("heic") || $0.contains("heif") } ?? false
-        guard let data = LumaRenderer.shared.imageData(payload.effectiveRecipe,
-                                                       from: loaded.baseImage,
-                                                       preferHEIF: preferHEIF,
-                                                       masks: MaskCache()) else {
+        guard let data = renderedData(payload, using: loaded, preferHEIF: preferHEIF) else {
             completion(.failure(LumaPhotoEditorError.renderFailed))
             return
         }
@@ -151,6 +149,48 @@ enum LumaPhotoEditor {
                 }
             }
         })
+    }
+
+    /// Renders the edit into the file Photos gets back.
+    ///
+    /// The render happens in **display** space — that is where the user
+    /// placed a gradient and where a vignette belongs — and is then rotated
+    /// back into the original's **stored** pixel layout and stamped with the
+    /// original's orientation tag.
+    ///
+    /// The point of that round trip is to make the rendered file describe
+    /// itself exactly the way the original does: same pixel layout, same
+    /// tag. Whatever Photos does with the original's orientation it then
+    /// does with ours, and the result is right either way. Writing upright
+    /// pixels instead — with or without a tag — only works if Photos leaves
+    /// the rendered file's orientation alone, and on device it does not:
+    /// the saved photo came back 90° out both with the inherited tag and
+    /// with the tag cleared.
+    static func renderedData(_ payload: LumaEditPayload,
+                             using loaded: LoadedEdit,
+                             preferHEIF: Bool) -> Data? {
+        let rendered = LumaRenderer.shared.apply(payload.effectiveRecipe,
+                                                 to: loaded.baseImage,
+                                                 masks: MaskCache())
+        let orientation = loaded.input.fullSizeImageOrientation
+        let stored = rendered.oriented(forExifOrientation: inverseOrientation(orientation))
+        return LumaRenderer.shared.encode(stored,
+                                          orientation: CGImagePropertyOrientation(rawValue: UInt32(max(orientation, 1))) ?? .up,
+                                          preferHEIF: preferHEIF)
+    }
+
+    /// The EXIF orientation that undoes another.
+    ///
+    /// Every orientation is its own inverse except the two quarter turns:
+    /// 6 (rotate 90° clockwise to display) and 8 (rotate 90° anticlockwise)
+    /// undo each other. The mirrored ones — 2, 4, 5, 7 — are reflections,
+    /// and a reflection applied twice is the identity.
+    static func inverseOrientation(_ orientation: Int32) -> Int32 {
+        switch orientation {
+        case 6: return 8
+        case 8: return 6
+        default: return orientation
+        }
     }
 
     /// Convenience: load, apply and save in one call.

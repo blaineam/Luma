@@ -248,20 +248,44 @@ final class LumaRenderer: @unchecked Sendable {
         return UIImage(cgImage: rendered, scale: image.scale, orientation: .up)
     }
 
-    /// Strips a stale EXIF orientation before encoding.
+    /// Stamps the EXIF orientation the encoded file should declare.
     ///
-    /// A `CIImage` loaded from a file keeps the file's metadata in
-    /// `properties`, and that metadata survives `oriented(forExifOrientation:)`
-    /// — which rotates the *pixels* but leaves the tag saying "rotate me".
-    /// `CIContext`'s encoders write those properties into the output, so the
-    /// decoder rotates the already-upright result a second time and the saved
-    /// photo comes back 90° out. Observed on save; the tag has to go.
-    private func encodable(_ image: CIImage) -> CIImage {
+    /// Two things make this necessary. A `CIImage` loaded from a file keeps
+    /// that file's metadata in `properties`, and it survives
+    /// `oriented(forExifOrientation:)` — which rotates the *pixels* but
+    /// leaves the tag saying "rotate me" — and `CIContext`'s encoders write
+    /// those properties straight into the output. And the orientation a
+    /// rendered file *should* declare is not always "none": when the render
+    /// is going back into a Photos asset it has to describe itself exactly
+    /// the way the original did. So the tag is always set explicitly rather
+    /// than inherited.
+    private func orientationTagged(_ image: CIImage, _ orientation: CGImagePropertyOrientation) -> CIImage {
         var properties = image.properties
-        guard let existing = properties[kCGImagePropertyOrientation as String] as? UInt32,
-              existing != CGImagePropertyOrientation.up.rawValue else { return image }
-        properties[kCGImagePropertyOrientation as String] = CGImagePropertyOrientation.up.rawValue
+        properties[kCGImagePropertyOrientation as String] = orientation.rawValue
         return image.settingProperties(properties)
+    }
+
+    /// Encodes an image that has already been rendered.
+    ///
+    /// Separate from `imageData` because the Photos save path needs to take
+    /// the rendered result, rotate it back into the original's stored pixel
+    /// layout, and only then encode.
+    func encode(_ image: CIImage,
+                orientation: CGImagePropertyOrientation = .up,
+                preferHEIF: Bool = false,
+                quality: CGFloat = 0.95) -> Data? {
+        let output = orientationTagged(image, orientation)
+        guard output.extent.isRenderable else { return nil }
+        if preferHEIF,
+           let heif = context.heifRepresentation(of: output,
+                                                 format: .RGBA8,
+                                                 colorSpace: workingColorSpace,
+                                                 options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality]) {
+            return heif
+        }
+        return context.jpegRepresentation(of: output,
+                                          colorSpace: workingColorSpace,
+                                          options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality])
     }
 
     /// Renders straight to JPEG data at the given quality — the path used
@@ -272,11 +296,7 @@ final class LumaRenderer: @unchecked Sendable {
     }
 
     func jpegData(_ recipe: LumaRecipe, from input: CIImage, quality: CGFloat = 0.95, masks: MaskCache? = nil) -> Data? {
-        let output = encodable(apply(recipe, to: input, masks: masks))
-        guard output.extent.isRenderable else { return nil }
-        return context.jpegRepresentation(of: output,
-                                          colorSpace: workingColorSpace,
-                                          options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality])
+        encode(apply(recipe, to: input, masks: masks), quality: quality)
     }
 
     /// Renders a HEIF representation when the source was HEIF, falling back
@@ -290,17 +310,7 @@ final class LumaRenderer: @unchecked Sendable {
                    preferHEIF: Bool,
                    quality: CGFloat = 0.95,
                    masks: MaskCache? = nil) -> Data? {
-        if preferHEIF {
-            let output = encodable(apply(recipe, to: input, masks: masks))
-            guard output.extent.isRenderable else { return nil }
-            if let heif = context.heifRepresentation(of: output,
-                                                     format: .RGBA8,
-                                                     colorSpace: workingColorSpace,
-                                                     options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality]) {
-                return heif
-            }
-        }
-        return jpegData(recipe, from: input, quality: quality, masks: masks)
+        encode(apply(recipe, to: input, masks: masks), preferHEIF: preferHEIF, quality: quality)
     }
 }
 

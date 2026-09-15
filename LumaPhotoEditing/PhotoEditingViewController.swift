@@ -26,6 +26,15 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        // Something on screen before Photos has handed over the photo.
+        //
+        // The extension came up as a black sheet on device and stayed that
+        // way, and an empty view cannot tell you whether the extension never
+        // launched, launched and failed, or launched and is still waiting.
+        // This does: if the sheet is blank, `startContentEditing` was never
+        // called and the problem is upstream of any of this code.
+        install(LoadingPlaceholder())
+        logger.log("viewDidLoad: placeholder installed")
     }
 
 
@@ -115,13 +124,11 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
             output.adjustmentData = payload.adjustmentData()
 
             let preferHEIF = input.uniformTypeIdentifier.map { $0.contains("heic") || $0.contains("heif") } ?? false
-            // A fresh mask cache: the full-resolution render works on a
-            // different pixel buffer than the preview, so Vision has to look
-            // at this one.
-            guard let data = LumaRenderer.shared.imageData(payload.effectiveRecipe,
-                                                           from: base,
-                                                           preferHEIF: preferHEIF,
-                                                           masks: MaskCache()) else {
+            // Shares the app's save path, including the rotation back into
+            // the original's stored layout — a second implementation here is
+            // how the two would drift apart.
+            let loaded = LoadedEdit(input: input, payload: nil, baseImage: base)
+            guard let data = LumaPhotoEditor.renderedData(payload, using: loaded, preferHEIF: preferHEIF) else {
                 logger.error("Render failed at finish")
                 completionHandler(nil)
                 return
@@ -148,5 +155,26 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
     func cancelContentEditing() {
         input = nil
         session = nil
+    }
+}
+
+/// Shown from the moment the extension's view loads, so a blank sheet can
+/// only mean the extension itself never got that far.
+private struct LoadingPlaceholder: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "camera.filters")
+                .font(.system(size: 42))
+                .foregroundStyle(.secondary)
+            Text("Luma")
+                .font(.title3.weight(.semibold))
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Opening this photo…").font(.footnote)
+            }
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(UIColor.systemBackground))
     }
 }
