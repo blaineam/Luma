@@ -11,6 +11,13 @@ import StoreKit
 @main
 struct LumaApp: App {
     init() {
+        // The style library moved into the shared App Group container so the
+        // Photos editing extension can offer Match a Style. Run the move
+        // before anything reads a style — it is idempotent and a no-op once
+        // done, and only the app can do it (the extension has its own,
+        // unrelated Documents directory).
+        LumaStorage.migrateLegacyDocumentsIfNeeded()
+
         // Track app launch for rating prompt
         AppStoreRatingManager.shared.incrementLaunchCount()
     }

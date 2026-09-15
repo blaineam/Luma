@@ -24,7 +24,6 @@ struct EditCard: View {
     @State private var showTools: Bool = false
     @State private var isEditorPresented = false
     @State private var editorImage: UIImage?
-    @State private var editorStyles: [StylePickerItem] = []
     
     var body: some View {
         if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
@@ -230,7 +229,6 @@ struct EditCard: View {
                 if let editorImage,
                    let editor = AdjustmentsEditorView(image: editorImage,
                                                       payload: payload(for: editCardId),
-                                                      styles: editorStyles,
                                                       onSave: { saved in applyEditorResult(saved) }) {
                     editor
                 }
@@ -257,13 +255,6 @@ struct EditCard: View {
     /// re-renders the full image only when the edit is saved.
     private func openEditor(for style: PhotoStyle) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let styles = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: 512)
-            let metadata = ImageManager.styleMetadata(folderName: "refs")
-            let sortedIds = styles.keys.sorted()
-            let items = styles.map { id, image -> StylePickerItem in
-                let fallback = String(localized: "Style \((sortedIds.firstIndex(of: id) ?? 0) + 1)")
-                return StylePickerItem(id: id, image: image, score: -1, title: metadata[id]?.title ?? fallback)
-            }
             let source: UIImage?
             if let asset = PhotoLibraryManager.shared.asset(id: style.assetId ?? "") {
                 source = PhotoLibraryManager.shared.fetchOriginal(for: asset,
@@ -274,7 +265,6 @@ struct EditCard: View {
             }
             guard let source else { return }
             DispatchQueue.main.async {
-                editorStyles = items.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
                 editorImage = source
                 isEditorPresented = true
             }

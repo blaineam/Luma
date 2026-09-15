@@ -16,6 +16,7 @@ Luma learns the look of photos you've already developed ("styles" — reference 
 | `LumaCore/Adjustments/StyleSolver.swift` | Fits a recipe to a reference: bisect the tonal sliders against the real transfer function, fit the residual as curves / mixer / split toning, then a bounded coordinate descent scored on real renders. |
 | `LumaCore/Photos/` | The Photos round-trip: `LumaEditPayload` (the `PHAdjustmentData` codec) and `LumaPhotoEditor` (`PHContentEditingInput`/`Output`). `Luma/Logic/Photos/LumaEditSaver.swift` is the app-side piece that knows how an edit reaches the library. |
 | `LumaCore/Editor/` | The editor — live preview, sliders, curve editor, colour mixer, split toning, intensity, Match a Style. `AdjustmentsEditorContent` is the chrome-less editor the Photos extension embeds; `AdjustmentsEditorView` wraps it for in-app presentation. |
+| `LumaCore/Storage/` | The style library on disk: `LumaStorage` (the shared App Group container plus the one-time move out of Documents), `ImageManager` (files + the id→hash mapping), `StyleLibrary` (the library as picker items). |
 | `LumaPhotoEditing/` | The Photos editing extension (`PHContentEditingController`), so Luma's sliders are available from **Edit → ••• → Luma** inside the Photos app. |
 
 ### On "Photos app compatible"
@@ -35,7 +36,7 @@ What *is* supported, and what Luma does:
 - **A Photos editing extension** (`LumaPhotoEditing/`) — the only supported way to edit from inside Photos. **Edit → ••• → Luma** opens Luma's sliders on that photo, reads back a recipe Luma wrote earlier, and hands Photos a new render plus an updated recipe.
 - **Interchange for everything else** — Camera Raw XMP for Lightroom, and a real `.cube` LUT.
 
-Extension notes: the style library lives in the app's own container, so **Match a Style** is app-only for now (an App Group would lift that). The extension's `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` must stay in step with the app target's, or App Store validation rejects the bundle.
+Extension notes: the style library lives in the shared App Group container `group.com.blainemiller.Luma` (entitled on both targets), so **Match a Style** works in the extension exactly as it does in the app. A library still sitting in the app's Documents directory is moved across on first launch by `LumaStorage.migrateLegacyDocumentsIfNeeded()` — idempotent, and it merges rather than replaces. The extension's `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` must stay in step with the app target's, or App Store validation rejects the bundle.
 
 ## Style intelligence (1.5.0 build 8+)
 

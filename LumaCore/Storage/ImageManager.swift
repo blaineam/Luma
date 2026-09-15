@@ -43,8 +43,7 @@ class ImageManager {
 
     /// Returns a mapping file URL that stores id-to-hash associations for a folder.
     private static func mappingFileURL(folderName: String) -> URL {
-        let documentDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return documentDirectory.appendingPathComponent(folderName, isDirectory: true).appendingPathComponent(".id_mapping.json")
+        LumaStorage.folderURL(folderName).appendingPathComponent(".id_mapping.json")
     }
 
     /// Loads the id-to-record mapping from disk. Reads the v2 schema
@@ -87,8 +86,7 @@ class ImageManager {
     /// styles exist" (cheap: no image decoding).
     public static func styleIds(folderName: String) -> [String] {
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(folderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(folderName)
 
         let mapping = loadMapping(folderName: folderName)
         let reverseMapping = Dictionary(mapping.map { ($0.value.hash, $0.key) }, uniquingKeysWith: { first, _ in first })
@@ -113,9 +111,7 @@ class ImageManager {
     /// SHA-256 stem.
     private static func adoptedFilenameStem(for id: String, folderName: String) -> String {
         if let legacyStem = id.base64Encoded() {
-            let documentDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let legacyURL = documentDirectory
-                .appendingPathComponent(folderName, isDirectory: true)
+            let legacyURL = LumaStorage.folderURL(folderName)
                 .appendingPathComponent("\(legacyStem).jpg")
             if FileManager.default.fileExists(atPath: legacyURL.path) {
                 return legacyStem
@@ -160,8 +156,7 @@ class ImageManager {
 
     public static func saveImagesToDisk(_ images: [String:UIImage], folderName: String) {
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(folderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(folderName)
 
         do {
             try fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
@@ -184,9 +179,7 @@ class ImageManager {
     }
 
     public static func loadImagesFromDisk(folderName: String, ids: [String]? = nil, maxWidth: CGFloat? = nil) -> [String:UIImage] {
-        let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(folderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(folderName)
 
         var images = [String:UIImage]()
         let mapping = loadMapping(folderName: folderName)
@@ -245,8 +238,7 @@ class ImageManager {
     @discardableResult
     public static func removeImageFromDisk(id: String, folderName: String) -> Bool {
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(folderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(folderName)
 
         var mapping = loadMapping(folderName: folderName)
         guard let record = mapping.removeValue(forKey: id) else { return false }
@@ -258,8 +250,7 @@ class ImageManager {
 
     public static func clearImagesOnDisk(folderName: String){
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(folderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(folderName)
         do {
             let fileURLs = try fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)
             for url in fileURLs.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {

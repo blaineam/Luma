@@ -43,8 +43,7 @@ final class StyleTitleGeneratorTests: XCTestCase {
     override func tearDown() {
         ImageManager.clearImagesOnDisk(folderName: testFolderName)
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        try? fileManager.removeItem(at: documentDirectory.appendingPathComponent(testFolderName, isDirectory: true))
+        try? fileManager.removeItem(at: LumaStorage.folderURL(testFolderName))
         testDefaults.removePersistentDomain(forName: suiteName)
         super.tearDown()
     }
@@ -247,8 +246,7 @@ final class StyleTitleGeneratorTests: XCTestCase {
     @discardableResult
     private func saveLegacyStyle(id: String, data: Data) -> URL {
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(testFolderName)
         try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
         let url = folderURL.appendingPathComponent("\(id.base64Encoded()!).jpg")
         try? data.write(to: url)

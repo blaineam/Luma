@@ -28,4 +28,18 @@ extension UIImage {
             self.draw(in: CGRect(origin: .zero, size: self.size))
         }
     }
+
+    /// Scales to an exact width, preserving aspect ratio.
+    func scaleImage(toWidth width: CGFloat) -> UIImage? {
+        let oldWidth = size.width
+        guard oldWidth > 0 else { return nil }
+        let scaleFactor = width / oldWidth
+        let target = CGSize(width: oldWidth * scaleFactor, height: size.height * scaleFactor)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            draw(in: CGRect(origin: .zero, size: target))
+        }
+    }
 }

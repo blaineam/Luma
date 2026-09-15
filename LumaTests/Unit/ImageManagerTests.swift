@@ -18,8 +18,7 @@ final class ImageManagerTests: XCTestCase {
 
         // Remove test folder completely
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(testFolderName)
         try? fileManager.removeItem(at: folderURL)
 
         super.tearDown()
@@ -34,8 +33,7 @@ final class ImageManagerTests: XCTestCase {
         ImageManager.saveImagesToDisk(images, folderName: testFolderName)
 
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(testFolderName)
 
         var isDirectory: ObjCBool = false
         let exists = fileManager.fileExists(atPath: folderURL.path, isDirectory: &isDirectory)
@@ -53,8 +51,7 @@ final class ImageManagerTests: XCTestCase {
 
         // Verify file exists
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(testFolderName)
 
         do {
             // The folder contains the saved JPEGs plus the .id_mapping.json
@@ -78,8 +75,7 @@ final class ImageManagerTests: XCTestCase {
         ImageManager.saveImagesToDisk(images, folderName: testFolderName)
 
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(testFolderName)
 
         do {
             // Count only the images; the folder also holds .id_mapping.json.
@@ -169,8 +165,7 @@ final class ImageManagerTests: XCTestCase {
     func testClearImagesOnDisk_handlesEmptyFolder() {
         // Create empty folder
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(testFolderName)
         try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
 
         // Should not crash
@@ -207,8 +202,7 @@ final class ImageManagerTests: XCTestCase {
     // MARK: - Mapping schema v2 (style titles)
 
     private var mappingFileURL: URL {
-        let documentDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return documentDirectory.appendingPathComponent(testFolderName, isDirectory: true).appendingPathComponent(".id_mapping.json")
+        return LumaStorage.folderURL(testFolderName).appendingPathComponent(".id_mapping.json")
     }
 
     func testLegacyV1Mapping_isReadAndMigratedToV2OnNextSave() throws {
@@ -278,8 +272,7 @@ final class ImageManagerTests: XCTestCase {
     /// disk with NO `.id_mapping.json` record.
     private func saveLegacyStyle(id: String) {
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folderURL = documentDirectory.appendingPathComponent(testFolderName, isDirectory: true)
+        let folderURL = LumaStorage.folderURL(testFolderName)
         try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
         let data = TestImageFactory.createSolidColorImage(color: .red).jpegData(compressionQuality: 0.9)!
         try? data.write(to: folderURL.appendingPathComponent("\(id.base64Encoded()!).jpg"))
@@ -311,8 +304,7 @@ final class ImageManagerTests: XCTestCase {
         // The adopted record must point at the legacy file so delete removes it.
         XCTAssertTrue(ImageManager.removeImageFromDisk(id: "legacy-id", folderName: testFolderName))
         let fileManager = FileManager.default
-        let documentDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let legacyURL = documentDirectory
+        let legacyURL = LumaStorage.root
             .appendingPathComponent(testFolderName, isDirectory: true)
             .appendingPathComponent("\("legacy-id".base64Encoded()!).jpg")
         XCTAssertFalse(fileManager.fileExists(atPath: legacyURL.path), "Deleting an adopted legacy style must remove its legacy-named file")

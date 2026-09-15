@@ -29,6 +29,7 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
     /// The recipe the extension opened with, so cancel-confirmation can tell
     /// "nothing touched" from "edited and not saved".
     private var openingPayload: LumaEditPayload?
+    private let styleLibrary = StyleLibraryStore()
 
     // MARK: - PHContentEditingController
 
@@ -57,9 +58,9 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
         }
         self.session = session
 
-        // The style library lives in the app's own container, so the
-        // extension runs without it: no Match a Style here, just the sliders.
-        let editor = AdjustmentsEditorContent(session: session, styles: [])
+        // The style library lives in the shared App Group container, so
+        // Match a Style works here exactly as it does in the app.
+        let editor = AdjustmentsEditorContent(session: session, styleLibrary: styleLibrary)
         let host = UIHostingController(rootView: AnyView(editor))
         hostingController = host
 

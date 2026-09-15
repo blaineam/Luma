@@ -57,10 +57,12 @@ struct AdjustmentsEditorContent: View {
     }
 
     @ObservedObject var session: EditSession
-    /// Styles the user can fit a new look from. Empty hides the affordance —
-    /// which is how the Photos extension runs, since the style library lives
-    /// in the app's own container.
-    var styles: [StylePickerItem] = []
+    /// The saved styles a new look can be fitted from. Read from the shared
+    /// App Group container, so the app and the Photos extension offer the
+    /// same library.
+    @ObservedObject var styleLibrary: StyleLibraryStore
+
+    private var styles: [StylePickerItem] { styleLibrary.items }
 
     @State private var section: Section = .light
     @State private var isComparing = false
@@ -76,6 +78,7 @@ struct AdjustmentsEditorContent: View {
                 session.matchStyle(item.image, identifier: item.id, title: item.title)
             }
         }
+        .task { styleLibrary.load() }
     }
 
     // MARK: - Preview
@@ -247,14 +250,13 @@ struct AdjustmentsEditorContent: View {
 /// with Cancel / Done.
 struct AdjustmentsEditorView: View {
     @StateObject private var session: EditSession
+    @StateObject private var styleLibrary = StyleLibraryStore()
     @Environment(\.dismiss) private var dismiss
 
-    let styles: [StylePickerItem]
     let onSave: (LumaEditPayload) -> Void
 
     init?(image: UIImage,
           payload: LumaEditPayload? = nil,
-          styles: [StylePickerItem] = [],
           onSave: @escaping (LumaEditPayload) -> Void) {
         guard let session = EditSession(image: image,
                                         adjustments: payload?.adjustments ?? .identity,
@@ -262,13 +264,12 @@ struct AdjustmentsEditorView: View {
                                         styleIdentifier: payload?.styleIdentifier,
                                         styleTitle: payload?.styleTitle) else { return nil }
         _session = StateObject(wrappedValue: session)
-        self.styles = styles
         self.onSave = onSave
     }
 
     var body: some View {
         NavigationStack {
-            AdjustmentsEditorContent(session: session, styles: styles)
+            AdjustmentsEditorContent(session: session, styleLibrary: styleLibrary)
                 .navigationTitle(session.styleTitle ?? String(localized: "Adjust"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
