@@ -53,7 +53,7 @@ enum LumaEditSaver {
                     PhotoLibraryManager.shared.addPhotoToAlbum(asset: asset, albumName: PhotoLibraryManager.editsAlbumName) { _ in }
                     completion(true, nil)
                 case .failure(let error):
-                    logger.error("In-place save failed: \(error.localizedDescription, privacy: .public)")
+                    LumaDiagnostics.log("app: in-place save failed — \(error.localizedDescription)")
                     completion(false, error)
                 }
             }
@@ -62,8 +62,13 @@ enum LumaEditSaver {
 
         // Copy path: render the original at full resolution and add a new
         // asset. The recipe still rides along so the copy can be reopened.
-        guard let original = PhotoLibraryManager.shared.fetchOriginal(for: asset),
-              let rendered = LumaRenderer.shared.render(payload.effectiveRecipe, on: original, masks: MaskCache()) else {
+        guard let original = PhotoLibraryManager.shared.fetchOriginal(for: asset) else {
+            LumaDiagnostics.log("app: could not fetch the original for the copy path")
+            completion(false, LumaPhotoEditorError.inputUnavailable)
+            return
+        }
+        guard let rendered = LumaRenderer.shared.render(payload.effectiveRecipe, on: original, masks: MaskCache()) else {
+            LumaDiagnostics.log("app: render failed on the copy path (\(Int(original.size.width))x\(Int(original.size.height)))")
             completion(false, LumaPhotoEditorError.renderFailed)
             return
         }
@@ -71,6 +76,8 @@ enum LumaEditSaver {
         PhotoLibraryManager.shared.saveImageToAlbum(image: rendered) { success, error, identifier in
             if success, let identifier, let created = PhotoLibraryManager.shared.asset(id: identifier) {
                 writeMetadata(payload, for: created, originalAssetId: originalCloudId)
+            } else {
+                LumaDiagnostics.log("app: adding the copy to the album failed — \(error?.localizedDescription ?? "no error given")")
             }
             completion(success, error)
         }

@@ -79,11 +79,12 @@ enum LumaPhotoEditor {
         asset.requestContentEditingInput(with: options) { input, info in
             guard let input else {
                 let underlying = info[PHContentEditingInputErrorKey] as? Error
-                logger.error("Content editing input unavailable: \(underlying?.localizedDescription ?? "no error", privacy: .public)")
+                LumaDiagnostics.log("app: content editing input unavailable — \(underlying?.localizedDescription ?? "no error given")")
                 completion(.failure(underlying ?? LumaPhotoEditorError.inputUnavailable))
                 return
             }
             guard let base = baseImage(for: input) else {
+                LumaDiagnostics.log("app: original unreadable — url=\(input.fullSizeImageURL?.lastPathComponent ?? "nil") type=\(input.uniformTypeIdentifier ?? "nil")")
                 completion(.failure(LumaPhotoEditorError.imageUnreadable))
                 return
             }
@@ -146,8 +147,9 @@ enum LumaPhotoEditor {
                 if success {
                     completion(.success(()))
                 } else {
-                    logger.error("Saving the edit failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
-                    completion(.failure(error ?? LumaPhotoEditorError.writeFailed("unknown")))
+                    let reason = error?.localizedDescription ?? "Photos gave no reason"
+                    LumaDiagnostics.log("app: performChanges rejected the edit — \(reason)")
+                    completion(.failure(error ?? LumaPhotoEditorError.writeFailed(reason)))
                 }
             }
         })

@@ -32,6 +32,7 @@ struct EditCard: View {
     @State private var isVisible = false
     @State private var showTools: Bool = false
     @State private var editorRequest: EditorRequest?
+    @State private var saveFailure: String?
     
     var body: some View {
         if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
@@ -138,7 +139,13 @@ struct EditCard: View {
                                                         AppStoreRatingManager.shared.incrementSignificantActionCount()
                                                         AppStoreRatingManager.shared.requestReviewIfAppropriate()
                                                     } else {
-                                                        logger.error("Save failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
+                                                        // Previously this only wrote to the log,
+                                                        // so a failed save looked exactly like a
+                                                        // successful one from the outside.
+                                                        DispatchQueue.main.async {
+                                                            saveFailure = error?.localizedDescription
+                                                                ?? String(localized: "Luma couldn't save this edit.")
+                                                        }
                                                     }
                                                 }
                                             }
@@ -238,6 +245,12 @@ struct EditCard: View {
             // of state races it, and SwiftUI builds the sheet body once with
             // the image still nil — which is why the editor came up blank the
             // first time and was fine after.
+            .alert("Couldn't Save", isPresented: Binding(get: { saveFailure != nil },
+                                                         set: { if !$0 { saveFailure = nil } })) {
+                Button("OK", role: .cancel) { saveFailure = nil }
+            } message: {
+                Text(saveFailure ?? "")
+            }
             .sheet(item: $editorRequest) { request in
                 AdjustmentsEditorView(image: request.image,
                                       payload: request.payload,

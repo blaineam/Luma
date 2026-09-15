@@ -119,12 +119,19 @@ struct ContentView: View {
                                         let group = DispatchGroup()
                                         var failures: Int = 0
                                         let lock = NSLock()
+                                        var firstFailureReason: String?
                                         for result in resultsModel.results {
                                             group.enter()
-                                            LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, _ in
+                                            LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
                                                 if !success {
                                                     lock.lock()
                                                     failures += 1
+                                                    // Keep the first reason: a generic
+                                                    // "couldn't save" tells the user
+                                                    // nothing and tells us less.
+                                                    if firstFailureReason == nil {
+                                                        firstFailureReason = error?.localizedDescription
+                                                    }
                                                     lock.unlock()
                                                 }
                                                 group.leave()
@@ -134,7 +141,8 @@ struct ContentView: View {
                                         group.notify(queue: .main) {
                                             savingToLibrary = false
                                             if failures > 0 {
-                                                alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library."
+                                                let reason = firstFailureReason.map { "\n\n\($0)" } ?? ""
+                                                alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library.\(reason)"
                                                 showAlert = true
                                                 resultsModel.results.removeAll()
                                             } else {

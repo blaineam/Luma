@@ -27,7 +27,14 @@ enum LumaDiagnostics {
     private static let maximumBytes = 64 * 1024
     private static let queue = DispatchQueue(label: "com.blainemiller.Luma.diagnostics")
 
-    static var fileURL: URL { LumaStorage.root.appendingPathComponent("diagnostics.log") }
+    /// Inside `Library/`, not at the container root: `devicectl` will only
+    /// read from `Library`, `Documents` and `tmp` inside a container, and a
+    /// log you cannot pull off the device is not a diagnostic.
+    static var fileURL: URL {
+        LumaStorage.root
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("diagnostics.log")
+    }
 
     static func log(_ message: String, category: String = "save") {
         logger.log("\(category, privacy: .public): \(message, privacy: .public)")
