@@ -23,7 +23,7 @@ struct AdjustmentsEditorContent: View {
 
     /// The sections along the bottom (or down the side) of the editor.
     enum Section: String, CaseIterable, Identifiable {
-        case crop, light, color, detail, effects, curves, mixer, toning, masks
+        case crop, light, color, detail, effects, curves, mixer, toning, masks, presets
         var id: String { rawValue }
 
         var localizedName: String {
@@ -37,6 +37,7 @@ struct AdjustmentsEditorContent: View {
             case .toning:  return String(localized: "Split Toning")
             case .crop:    return String(localized: "Crop")
             case .masks:   return String(localized: "Masks")
+            case .presets: return String(localized: "Presets")
             }
         }
 
@@ -51,6 +52,7 @@ struct AdjustmentsEditorContent: View {
             case .toning:  return "circle.lefthalf.striped.horizontal"
             case .crop:    return "crop.rotate"
             case .masks:   return "theatermasks"
+            case .presets: return "square.stack"
             }
         }
 
@@ -235,6 +237,8 @@ struct AdjustmentsEditorContent: View {
                         SplitToningEditor(toning: $session.adjustments.splitToning, interaction: interaction)
                     case .crop:
                         CropSection(session: session, interaction: interaction)
+                    case .presets:
+                        PresetsSection(session: session)
                     case .masks:
                         MasksSection(session: session,
                                      interaction: interaction,
@@ -243,11 +247,29 @@ struct AdjustmentsEditorContent: View {
                                          isStylePickerPresented = true
                                      })
                     default:
+                        if section == .color {
+                            Toggle(isOn: Binding(get: { session.adjustments.blackAndWhite },
+                                                 set: { value in
+                                                     interaction.discrete { session.adjustments.blackAndWhite = value }
+                                                 })) {
+                                Label("Black & White", systemImage: "circle.lefthalf.filled")
+                                    .font(.subheadline)
+                            }
+                            if session.adjustments.blackAndWhite {
+                                Text("Use the Color Mixer's luminance sliders to set how each colour turns out — the way a coloured filter changes a black-and-white print.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Divider()
+                        }
                         if let group = section.group {
                             ForEach(LumaAdjustments.sliders(in: group)) { slider in
                                 AdjustmentSliderRow(slider: slider,
                                                     value: binding(for: slider),
                                                     interaction: interaction)
+                                    .disabled(session.adjustments.blackAndWhite
+                                              && (slider.id == "saturation" || slider.id == "vibrance"))
                             }
                         }
                     }

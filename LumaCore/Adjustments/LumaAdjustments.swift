@@ -237,6 +237,12 @@ public struct LumaAdjustments: Codable, Equatable, Sendable {
     public var vignette: Float = 0
     public var grain: Float = 0
 
+    /// Converts to black and white *after* the colour mixer, so the mixer's
+    /// per-band luminance becomes the channel mix — the same relationship a
+    /// darkroom print has to the filters used to make it, and the same one
+    /// Lightroom's B&W panel has to its HSL panel.
+    public var blackAndWhite: Bool = false
+
     // MARK: Developer controls
 
     public var curves = ToneCurves()
@@ -247,7 +253,49 @@ public struct LumaAdjustments: Codable, Equatable, Sendable {
 
     public static let identity = LumaAdjustments()
 
+    // Decoding tolerates missing keys so a recipe written by an earlier
+    // build — which had no `blackAndWhite` — still reads.
+    private enum CodingKeys: String, CodingKey {
+        case exposure, brilliance, highlights, shadows, contrast, brightness
+        case blackPoint, whitePoint, saturation, vibrance, warmth, tint
+        case sharpness, definition, noiseReduction, vignette, grain, blackAndWhite
+        case curves, colorMixer, splitToning
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value(_ key: CodingKeys) throws -> Float {
+            try container.decodeIfPresent(Float.self, forKey: key) ?? 0
+        }
+        exposure = try value(.exposure)
+        brilliance = try value(.brilliance)
+        highlights = try value(.highlights)
+        shadows = try value(.shadows)
+        contrast = try value(.contrast)
+        brightness = try value(.brightness)
+        blackPoint = try value(.blackPoint)
+        whitePoint = try value(.whitePoint)
+        saturation = try value(.saturation)
+        vibrance = try value(.vibrance)
+        warmth = try value(.warmth)
+        tint = try value(.tint)
+        sharpness = try value(.sharpness)
+        definition = try value(.definition)
+        noiseReduction = try value(.noiseReduction)
+        vignette = try value(.vignette)
+        grain = try value(.grain)
+        blackAndWhite = try container.decodeIfPresent(Bool.self, forKey: .blackAndWhite) ?? false
+        curves = try container.decodeIfPresent(ToneCurves.self, forKey: .curves) ?? ToneCurves()
+        colorMixer = try container.decodeIfPresent(ColorMixer.self, forKey: .colorMixer) ?? ColorMixer()
+        splitToning = try container.decodeIfPresent(SplitToning.self, forKey: .splitToning) ?? SplitToning()
+    }
+
     public var isIdentity: Bool { self == LumaAdjustments.identity }
+
+    /// True when the colour half of the recipe does something.
+    var hasColorWork: Bool {
+        blackAndWhite || !colorMixer.isIdentity || !splitToning.isIdentity
+    }
 
     // MARK: Slider metadata
 
@@ -365,6 +413,10 @@ public struct LumaAdjustments: Codable, Equatable, Sendable {
         })
         copy.splitToning.shadowStrength = splitToning.shadowStrength * t
         copy.splitToning.highlightStrength = splitToning.highlightStrength * t
+        // Black and white is a decision, not a degree. Half a monochrome
+        // conversion is a desaturated photo, which is a different look
+        // rather than a weaker version of this one.
+        copy.blackAndWhite = blackAndWhite
         return copy
     }
 

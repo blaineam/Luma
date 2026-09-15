@@ -33,9 +33,7 @@ enum LumaColorCube {
     /// Cube data for the colour half of `adjustments`, or nil when both the
     /// mixer and split toning are at their defaults (nothing to do).
     static func data(for adjustments: LumaAdjustments) -> Data? {
-        guard !adjustments.colorMixer.isIdentity || !adjustments.splitToning.isIdentity else {
-            return nil
-        }
+        guard adjustments.hasColorWork else { return nil }
         let key = cacheKey(for: adjustments)
         lock.lock()
         if key == cachedKey, let cached = cachedData {
@@ -44,7 +42,9 @@ enum LumaColorCube {
         }
         lock.unlock()
 
-        let built = build(mixer: adjustments.colorMixer, toning: adjustments.splitToning)
+        let built = build(mixer: adjustments.colorMixer,
+                          toning: adjustments.splitToning,
+                          monochrome: adjustments.blackAndWhite)
         lock.lock()
         cachedKey = key
         cachedData = built
@@ -59,6 +59,7 @@ enum LumaColorCube {
         }
         let t = a.splitToning
         parts.append("\(t.shadowHue),\(t.shadowStrength),\(t.highlightHue),\(t.highlightStrength),\(t.balance)")
+        parts.append(a.blackAndWhite ? "mono" : "colour")
         return parts.joined(separator: "|")
     }
 
@@ -137,7 +138,8 @@ enum LumaColorCube {
     /// solver and the tests can evaluate it without building a whole cube.
     static func transform(r: Float, g: Float, b: Float,
                           mixer: ColorMixer,
-                          toning: SplitToning) -> (Float, Float, Float) {
+                          toning: SplitToning,
+                          monochrome: Bool = false) -> (Float, Float, Float) {
         var (h, s, l) = rgbToHSL(r, g, b)
 
         if !mixer.isIdentity, s > 1e-4 {
@@ -160,6 +162,16 @@ enum LumaColorCube {
         }
 
         var (outR, outG, outB) = hslToRGB(h, s, l)
+
+        if monochrome {
+            // Rec.709 luminance of the *mixed* colour, so a band pushed
+            // brighter or darker in the mixer lands as a lighter or darker
+            // grey — that is what makes a red filter darken a blue sky.
+            let grey = LumaToneMap.luminance(outR, outG, outB)
+            outR = grey
+            outG = grey
+            outB = grey
+        }
 
         if !toning.isIdentity {
             let pivot = min(max(0.5 + toning.balance * 0.35, 0.1), 0.9)
@@ -192,7 +204,7 @@ enum LumaColorCube {
 
     // MARK: - Cube construction
 
-    private static func build(mixer: ColorMixer, toning: SplitToning) -> Data {
+    private static func build(mixer: ColorMixer, toning: SplitToning, monochrome: Bool) -> Data {
         let n = dimension
         let denominator = Float(n - 1)
         var cube = [Float](repeating: 0, count: n * n * n * 4)
@@ -204,7 +216,8 @@ enum LumaColorCube {
                 let g = Float(gIndex) / denominator
                 for rIndex in 0..<n {
                     let r = Float(rIndex) / denominator
-                    let (outR, outG, outB) = transform(r: r, g: g, b: b, mixer: mixer, toning: toning)
+                    let (outR, outG, outB) = transform(r: r, g: g, b: b, mixer: mixer,
+                                                       toning: toning, monochrome: monochrome)
                     cube[offset + 0] = outR
                     cube[offset + 1] = outG
                     cube[offset + 2] = outB

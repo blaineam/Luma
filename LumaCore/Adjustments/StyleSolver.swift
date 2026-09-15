@@ -101,6 +101,70 @@ enum StyleSolver {
         return adjustments.sanitized()
     }
 
+    // MARK: - Auto enhance
+
+    /// Where a well-exposed photo puts its tones. Not a style — the tonal
+    /// range a print wants: real black, real white, and the midpoint sitting
+    /// slightly below centre where the eye expects it.
+    private static let idealBlack: Float = 0.02
+    private static let idealMidtone: Float = 0.45
+    private static let idealWhite: Float = 0.97
+
+    /// Fits a recipe that opens the photo up on its own terms.
+    ///
+    /// The same machinery as a style match, pointed at an idealized target
+    /// rather than at another photo: the tonal sliders are bisected against
+    /// the real transfer function to put the shadows, midtones and highlights
+    /// where a well-printed photo has them, the cast is neutralized on a
+    /// grey-world assumption, and flat colour gets a little vibrance. It
+    /// deliberately does not touch curves, the mixer or masks — an automatic
+    /// pass should leave the expressive controls alone for the user.
+    static func autoEnhance(for image: UIImage) -> LumaAdjustments? {
+        guard let probe = SolverProbe(image: image, size: analysisSize),
+              let signature = probe.signature(for: .identity) else { return nil }
+        return autoEnhance(for: signature)
+    }
+
+    static func autoEnhance(for signature: ImageSignature) -> LumaAdjustments {
+        var a = LumaAdjustments()
+
+        let identityCurve = ToneCurvePoints()
+        struct Fit {
+            let keyPath: WritableKeyPath<LumaAdjustments, Float>
+            let percentile: Float
+            let goal: Float
+        }
+        let fits = [
+            Fit(keyPath: \.exposure, percentile: 0.50, goal: idealMidtone),
+            Fit(keyPath: \.blackPoint, percentile: 0.02, goal: idealBlack),
+            Fit(keyPath: \.whitePoint, percentile: 0.98, goal: idealWhite),
+        ]
+        // Two sweeps, because the three interact: moving the black point
+        // shifts the median that exposure was just placed on.
+        for _ in 0..<2 {
+            for fit in fits {
+                let source = signature.luminancePercentile(fit.percentile)
+                a[keyPath: fit.keyPath] = bisect(on: fit.keyPath, in: a) { candidate in
+                    LumaToneMap.map(source, with: candidate, channelCurve: identityCurve) - fit.goal
+                }
+            }
+        }
+
+        // Grey-world white balance: the average of a varied scene is roughly
+        // neutral, so whatever cast the average has is the cast to remove.
+        let cast = whiteBalanceCoordinates(signature.meanRGB)
+        a.warmth = LumaAdjustments.clamp(-cast.warm / warmthResponse, -0.6, 0.6)
+        a.tint = LumaAdjustments.clamp(-cast.green / tintResponse, -0.6, 0.6)
+
+        // A little vibrance for a flat picture, and none for one that is
+        // already colourful — the difference between helping and shouting.
+        if signature.meanChroma > chromaFloor, signature.meanChroma < 0.28 {
+            a.vibrance = LumaAdjustments.clamp((0.28 - signature.meanChroma) * 1.6, 0, 0.4)
+        }
+
+        return a.sanitized()
+    }
+
     // MARK: - Stage 1: tonal seed
 
     /// Bisects each tonal slider so a chosen percentile of the target lands

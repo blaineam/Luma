@@ -89,14 +89,16 @@ final class LumaRenderer: @unchecked Sendable {
         }
 
         // 4. Vibrance before saturation: vibrance is the selective one, so it
-        //    should see the untouched chroma spread.
-        if a.vibrance != 0 {
+        //    should see the untouched chroma spread. Both are skipped in
+        //    black and white — there is no chroma left to move, and the
+        //    controls stay out of the way rather than doing nothing visible.
+        if a.vibrance != 0, !a.blackAndWhite {
             let filter = CIFilter.vibrance()
             filter.inputImage = image
             filter.amount = a.vibrance
             image = filter.outputImage ?? image
         }
-        if a.saturation != 0 {
+        if a.saturation != 0, !a.blackAndWhite {
             let filter = CIFilter.colorControls()
             filter.inputImage = image
             filter.saturation = 1 + a.saturation

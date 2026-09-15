@@ -468,6 +468,76 @@ final class EditSession: ObservableObject {
         }
     }
 
+    // MARK: - Presets, clipboard and auto enhance
+
+    @Published private(set) var isEnhancing = false
+
+    /// Opens the photo up on its own terms.
+    ///
+    /// Replaces the global sliders and leaves the curves, the mixer and any
+    /// masks alone — an automatic pass should not overwrite the expressive
+    /// decisions someone has already made.
+    func autoEnhance() {
+        guard !isEnhancing else { return }
+        isEnhancing = true
+        let source = original
+        Task.detached(priority: .userInitiated) {
+            let enhanced = StyleSolver.autoEnhance(for: source)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.isEnhancing = false
+                guard let enhanced else { return }
+                self.commit {
+                    self.styleIdentifier = nil
+                    self.styleTitle = nil
+                    self.intensity = 100
+                    self.recipe.base = enhanced
+                }
+            }
+        }
+    }
+
+    /// Copies everything except the framing.
+    ///
+    /// A crop belongs to the photo it was drawn on; pasting one onto a
+    /// differently-shaped picture is never what was meant.
+    func copyRecipe() {
+        var travelling = recipe
+        travelling.geometry = LumaGeometry()
+        RecipeClipboard.copy(travelling)
+    }
+
+    func pasteRecipe() {
+        guard let pasted = RecipeClipboard.paste() else { return }
+        apply(pasted)
+    }
+
+    var canPaste: Bool { RecipeClipboard.hasContent }
+
+    @discardableResult
+    func saveAsPreset(named name: String) -> LumaPreset? {
+        var travelling = recipe
+        travelling.geometry = LumaGeometry()
+        return PresetStore.save(name: name, recipe: travelling)
+    }
+
+    func applyPreset(_ preset: LumaPreset) {
+        apply(preset.recipe)
+        styleTitle = preset.name
+    }
+
+    /// Takes on another recipe, keeping this photo's own framing.
+    private func apply(_ incoming: LumaRecipe) {
+        commit {
+            let framing = recipe.geometry
+            recipe = incoming
+            recipe.geometry = framing
+            intensity = 100
+            styleIdentifier = nil
+            styleTitle = nil
+        }
+    }
+
     /// Levels the photo from the horizon Vision can find in it.
     func autoStraighten() {
         guard !isStraightening else { return }
