@@ -1,0 +1,179 @@
+//
+//  PhotoStudioHandoff.swift
+//  Luma
+//
+//  Sending a photo to Ari Helper's Photo Studio.
+//
+//  The two apps do different jobs on purpose. Luma is a developing room: it
+//  measures a photograph and adjusts it, and every edit is a parameter that
+//  can be read back, changed and reversed. Nothing it does invents content —
+//  even content-aware fill rebuilds a spot from the texture that is already
+//  in the frame, which is what spotting a print has always meant.
+//
+//  Ari's Photo Studio is a generative editor. Removing a whole object and
+//  having something plausible appear behind it is a different kind of
+//  operation, and one Luma should not quietly start doing: a photograph that
+//  has had content invented in it is no longer a record of what was there,
+//  and the app should not blur that line on the user's behalf.
+//
+//  So the line is drawn between the apps rather than inside one of them, and
+//  this is the door between. Luma writes the frame into a container both can
+//  read and opens Ari on it; what happens after belongs to Ari.
+//
+//  **This needs the other half to exist.** Ari must handle
+//  `ari://photo-studio?handoff=<id>` and carry the shared App Group. Until
+//  it does, `isAvailable` is false and nothing about the door is shown —
+//  offering a route to a place that cannot receive you is worse than not
+//  offering it.
+//
+
+import Foundation
+import UIKit
+import ImageIO
+import UniformTypeIdentifiers
+import os
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma",
+                            category: "PhotoStudioHandoff")
+
+enum PhotoStudioHandoff {
+
+    /// The container both apps can reach.
+    ///
+    /// Neither app's existing group will do: Luma's is its own and Ari's
+    /// belongs to Mi Speaks. A third one, named for the thing it carries,
+    /// keeps either app's private storage out of the other's reach.
+    static let sharedGroup = "group.com.blainemiller.photostudio"
+    /// Ari's URL scheme. Luma must also list it in `LSApplicationQueriesSchemes`
+    /// or `canOpenURL` answers false whatever is installed.
+    static let scheme = "ari"
+
+    /// Where handed-over frames live inside the shared container.
+    private static let folder = "PhotoStudioHandoff"
+
+    /// How long a handed-over frame is kept.
+    ///
+    /// The receiving app copies what it needs immediately, so this only has
+    /// to outlive the app switch. Photographs are large and a folder of
+    /// forgotten ones in a shared container is the user's disk, not ours.
+    static let lifetime: TimeInterval = 60 * 60
+
+    /// Whether the door leads anywhere: the container exists and Ari is here.
+    ///
+    /// The "can Ari be opened" half is passed in rather than asked directly.
+    /// `UIApplication.shared` does not exist in an app extension, and this
+    /// file compiles into the Photos extension along with the rest of
+    /// LumaCore — so reaching for it here would stop the extension building
+    /// to serve a feature the extension cannot use anyway.
+    static func isAvailable(canOpen: (URL) -> Bool) -> Bool {
+        guard container != nil else { return false }
+        guard let probe = URL(string: "\(scheme)://") else { return false }
+        return canOpen(probe)
+    }
+
+    private static var container: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: sharedGroup)
+    }
+
+    /// What Luma writes beside the image, so the other side knows what it has.
+    struct Manifest: Codable {
+        /// Where it came from, for the receiving app's own labelling.
+        var sourceApp: String = "Luma Editor"
+        /// The Photos asset, when the frame came from the library — so Ari
+        /// can save back over the original rather than creating a duplicate.
+        var assetIdentifier: String?
+        /// What the user was trying to do, so Ari can open on the right tool.
+        var intent: Intent
+        var createdAt: Date = Date()
+
+        enum Intent: String, Codable {
+            /// Remove something, generatively.
+            case removeObject
+            /// Anything else; open the studio and let them choose.
+            case open
+        }
+    }
+
+    enum HandoffError: LocalizedError {
+        case unavailable
+        case cannotEncode
+        case cannotWrite(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .unavailable:
+                return String(localized: "Ari Helper's Photo Studio isn't available on this device.")
+            case .cannotEncode:
+                return String(localized: "Luma couldn't prepare this photo to hand over.")
+            case .cannotWrite(let reason):
+                return reason
+            }
+        }
+    }
+
+    /// Writes a frame into the shared container and returns the URL that
+    /// opens it in Ari.
+    ///
+    /// Returns the URL rather than opening it: the decision to leave the app
+    /// belongs to the view that has the user's attention, not to this.
+    static func prepare(_ image: UIImage,
+                        assetIdentifier: String? = nil,
+                        intent: Manifest.Intent = .removeObject) throws -> URL {
+        guard let container else { throw HandoffError.unavailable }
+        guard let data = image.heicData() ?? image.jpegData(compressionQuality: 0.95) else {
+            throw HandoffError.cannotEncode
+        }
+
+        let directory = container.appendingPathComponent(folder, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            sweep(directory)
+
+            let id = UUID().uuidString
+            let manifest = Manifest(assetIdentifier: assetIdentifier, intent: intent)
+            try data.write(to: directory.appendingPathComponent("\(id).heic"))
+            try JSONEncoder().encode(manifest)
+                .write(to: directory.appendingPathComponent("\(id).json"))
+
+            guard var components = URLComponents(string: "\(scheme)://photo-studio") else {
+                throw HandoffError.unavailable
+            }
+            components.queryItems = [URLQueryItem(name: "handoff", value: id)]
+            guard let url = components.url else { throw HandoffError.unavailable }
+            return url
+        } catch let error as HandoffError {
+            throw error
+        } catch {
+            throw HandoffError.cannotWrite(error.localizedDescription)
+        }
+    }
+
+    /// Removes handovers old enough that nobody is coming back for them.
+    private static func sweep(_ directory: URL) {
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let cutoff = Date().addingTimeInterval(-lifetime)
+        for entry in entries {
+            let modified = (try? entry.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
+            guard let modified, modified < cutoff else { continue }
+            try? FileManager.default.removeItem(at: entry)
+        }
+    }
+}
+
+private extension UIImage {
+    /// HEIC where the device supports it, so a large frame does not cost a
+    /// JPEG's quality on the way across.
+    func heicData() -> Data? {
+        guard let cgImage else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data, "public.heic" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, cgImage, [
+            kCGImageDestinationLossyCompressionQuality: 0.95
+        ] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+    }
+}

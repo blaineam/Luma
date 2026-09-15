@@ -2,9 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Application uses the Photos Libary to develop images based on previously developed style images</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>ari</string>
+	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Application adds the developed images back to your Photos Library</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Application uses the Photos Libary to develop images based on previously developed style images</string>
 </dict>
 </plist>

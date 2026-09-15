@@ -95,6 +95,8 @@ struct AdjustmentsEditorContent: View {
     /// app does, in the navigation bar. The Photos extension has no
     /// navigation bar to put it in, so it keeps the inline control.
     var showsInlineCompareControl = true
+    /// Supplied by the app; nil in the Photos extension.
+    var photoStudio: PhotoStudioBridge?
 
     @State private var section: Section = .light
     @State private var isStylePickerPresented = false
@@ -286,7 +288,8 @@ struct AdjustmentsEditorContent: View {
                     case .crop:
                         CropSection(session: session, interaction: interaction)
                     case .retouch:
-                        RetouchSection(session: session, interaction: interaction)
+                        RetouchSection(session: session, interaction: interaction,
+                                       photoStudio: photoStudio)
                     case .presets:
                         PresetsSection(session: session)
                     case .masks:
@@ -510,14 +513,17 @@ struct AdjustmentsEditorView: View {
 
     private let initialSection: AdjustmentsEditorContent.Section
     private let selectsFirstSpot: Bool
+    private let photoStudio: PhotoStudioBridge?
 
     init(image: UIImage,
          payload: LumaEditPayload? = nil,
          initialSection: AdjustmentsEditorContent.Section = .light,
          selectsFirstSpot: Bool = false,
+         photoStudio: PhotoStudioBridge? = nil,
          onSave: @escaping (LumaEditPayload) -> Void) {
         self.initialSection = initialSection
         self.selectsFirstSpot = selectsFirstSpot
+        self.photoStudio = photoStudio
         _session = StateObject(wrappedValue: EditSession(image: image,
                                                          recipe: payload?.recipe ?? .identity,
                                                          intensity: payload?.intensity ?? 100,
@@ -532,7 +538,8 @@ struct AdjustmentsEditorView: View {
                                      styleLibrary: styleLibrary,
                                      initialSection: initialSection,
                                      selectsFirstSpot: selectsFirstSpot,
-                                     showsInlineCompareControl: false)
+                                     showsInlineCompareControl: false,
+                                     photoStudio: photoStudio)
                 .navigationTitle(session.styleTitle ?? String(localized: "Adjust"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

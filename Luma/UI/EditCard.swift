@@ -127,6 +127,14 @@ struct EditCard: View {
             .sheet(item: $editorRequest) { request in
                 AdjustmentsEditorView(image: request.image,
                                       payload: request.payload,
+                                      photoStudio: PhotoStudioBridge(
+                                        isAvailable: PhotoStudioHandoff.isAvailable {
+                                            UIApplication.shared.canOpenURL($0)
+                                        },
+                                        handOff: { image in
+                                            guard let url = try? PhotoStudioHandoff.prepare(image) else { return }
+                                            UIApplication.shared.open(url)
+                                        }),
                                       onSave: { saved in applyEditorResult(saved) })
             }
     }

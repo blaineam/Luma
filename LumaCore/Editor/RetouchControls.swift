@@ -7,9 +7,23 @@
 
 import SwiftUI
 
+/// How the host reaches the other app.
+///
+/// Passed in rather than reached for. Opening a URL needs
+/// `UIApplication.shared`, which does not exist in an app extension, and
+/// this file compiles into the Photos extension along with the rest of
+/// LumaCore. The extension supplies nothing and the door simply is not
+/// there — which is right anyway: an extension cannot usefully send its
+/// host somewhere else.
+struct PhotoStudioBridge {
+    var isAvailable: Bool
+    var handOff: (UIImage) -> Void
+}
+
 struct RetouchSection: View {
     @ObservedObject var session: EditSession
     var interaction: EditInteraction = .none
+    var photoStudio: PhotoStudioBridge?
 
     private var spotBinding: Binding<HealSpot>? {
         guard let index = session.selectedSpotIndex else { return nil }
@@ -82,6 +96,26 @@ struct RetouchSection: View {
                 Text("Tap a spot on the photo to adjust it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+
+            // The door to the other app, shown only when it leads somewhere.
+            if let photoStudio, photoStudio.isAvailable {
+                Divider()
+                VStack(alignment: .leading, spacing: LumaDesign.Space.tight) {
+                    Button {
+                        photoStudio.handOff(session.preview)
+                    } label: {
+                        Label("Remove Something in Ari", systemImage: "wand.and.stars")
+                            .font(LumaDesign.Face.caption)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Text("Luma rebuilds a spot from the texture already in the frame. Taking a whole object out means inventing what was behind it — that is Ari Photo Studio's job, and a photo that has had content invented in it is a different kind of picture.")
+                        .font(LumaDesign.Face.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                }
             }
 
             if !session.recipe.retouch.isEmpty {
