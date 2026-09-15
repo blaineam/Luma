@@ -230,6 +230,33 @@ final class LumaRendererTests: XCTestCase {
         }
     }
 
+    /// Regression for PHPhotosError 3302 (invalidResource). A `CIImage`
+    /// carries its source file's whole property dictionary and the encoders
+    /// write it out, so a crop or a turn leaves EXIF dimension tags
+    /// describing a photo that no longer exists — and Photos rejects a
+    /// resource that disagrees with itself.
+    func testEncodingCarriesNoInheritedMetadata() throws {
+        let source = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5))
+            .cropped(to: CGRect(x: 0, y: 0, width: 60, height: 40))
+            .settingProperties([
+                kCGImagePropertyPixelWidth as String: 4032,
+                kCGImagePropertyPixelHeight as String: 3024,
+                kCGImagePropertyOrientation as String: UInt32(6),
+                kCGImagePropertyExifDictionary as String: ["LensMake": "Luma"],
+                kCGImagePropertyGPSDictionary as String: ["Latitude": 51.5],
+            ])
+
+        let data = try XCTUnwrap(renderer.encode(source, orientation: .up))
+        let readBack = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(readBack, 0, nil) as? [CFString: Any])
+
+        XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 60,
+                       "the file must describe the pixels it actually contains")
+        XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, 40)
+        XCTAssertNil(properties[kCGImagePropertyGPSDictionary], "inherited GPS has no business in a render")
+        XCTAssertEqual(properties[kCGImagePropertyOrientation] as? UInt32 ?? 1, 1)
+    }
+
     func testRAWIdentifiersAreRecognized() {
         XCTAssertTrue(LumaImageLoader.isRAW(typeIdentifier: "com.canon.cr3-raw-image"))
         XCTAssertTrue(LumaImageLoader.isRAW(typeIdentifier: "com.apple.proraw"))

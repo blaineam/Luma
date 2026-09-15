@@ -265,9 +265,18 @@ final class LumaRenderer: @unchecked Sendable {
     /// the way the original did. So the tag is always set explicitly rather
     /// than inherited.
     private func orientationTagged(_ image: CIImage, _ orientation: CGImagePropertyOrientation) -> CIImage {
-        var properties = image.properties
-        properties[kCGImagePropertyOrientation as String] = orientation.rawValue
-        return image.settingProperties(properties)
+        // Replaces the metadata rather than adding to it. A `CIImage` loaded
+        // from a file carries that file's entire property dictionary, and
+        // `CIContext`'s encoders write it into the output — so a HEIC's
+        // metadata ends up inside a JPEG, and EXIF dimension tags describe
+        // the photo *before* it was cropped or turned. Photos reads the
+        // result back, finds a resource that disagrees with itself, and
+        // rejects it (PHPhotosError 3302, invalidResource). The stale
+        // orientation tag that rotated every saved photo was the same
+        // problem wearing a smaller hat; inheriting none of it closes the
+        // whole family. The original keeps its own metadata — Photos never
+        // replaces that.
+        image.settingProperties([kCGImagePropertyOrientation as String: orientation.rawValue])
     }
 
     /// Encodes an image that has already been rendered.

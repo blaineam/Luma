@@ -183,9 +183,34 @@ enum LumaPhotoEditor {
         // type. Photos names that file, and writing HEIF bytes into a path
         // it called ".jpeg" is a file it cannot read back.
         let preferHEIF = ["heic", "heif"].contains(destination.pathExtension.lowercased())
-        return LumaRenderer.shared.encode(stored,
-                                          orientation: CGImagePropertyOrientation(rawValue: UInt32(max(orientation, 1))) ?? .up,
-                                          preferHEIF: preferHEIF)
+        let data = LumaRenderer.shared.encode(stored,
+                                              orientation: CGImagePropertyOrientation(rawValue: UInt32(max(orientation, 1))) ?? .up,
+                                              preferHEIF: preferHEIF)
+        describe(data, destination: destination, expected: stored.extent.size)
+        return data
+    }
+
+    /// Reads the encoded bytes straight back and says what they are.
+    ///
+    /// Photos will only ever tell us "invalid resource"; checking our own
+    /// output first separates "we wrote a bad file" from "Photos refused a
+    /// good one", which is the difference between two very different hunts.
+    private static func describe(_ data: Data?, destination: URL, expected: CGSize) {
+        guard let data else {
+            LumaDiagnostics.log("encode produced nothing for \(destination.lastPathComponent)")
+            return
+        }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = CGImageSourceGetType(source) as String?,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+            LumaDiagnostics.log("encoded \(data.count) bytes for \(destination.lastPathComponent) but they do not read back as an image")
+            return
+        }
+        let width = properties[kCGImagePropertyPixelWidth] as? Int ?? -1
+        let height = properties[kCGImagePropertyPixelHeight] as? Int ?? -1
+        let tag = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
+        let keys = properties.keys.map { $0 as String }.sorted().joined(separator: ",")
+        LumaDiagnostics.log("encoded \(type) \(width)x\(height) tag=\(tag) bytes=\(data.count) rendered=\(Int(expected.width))x\(Int(expected.height)) keys=[\(keys)]")
     }
 
     /// Writes the rendered photo where Photos asked for it.
