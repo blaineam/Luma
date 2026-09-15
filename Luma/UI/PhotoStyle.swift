@@ -37,7 +37,7 @@ struct PhotoStyle: Identifiable, Equatable, Hashable {
     /// The fitted recipe — the thing that makes this an edit the user can
     /// keep tuning rather than a finished picture. `developed` is just this
     /// rendered at `intensity`.
-    var adjustments: LumaAdjustments = .identity
+    var recipe: LumaRecipe = .identity
     var intensity: Float = 70.0
     var cantRef: Bool = false
     var cantDevelop: Bool = false
@@ -100,12 +100,12 @@ class PhotoStyleModel: ObservableObject {
                         // property, and a full-resolution fit would cost
                         // seconds for an identical answer.
                         let solveSource = edit.scaleImage(toLongEdge: 512) ?? edit
-                        let adjustments = StyleSolver.solve(reference: refImage, target: solveSource)
-                        if let developed = LumaRenderer.shared.render(adjustments.scaled(by: result.intensity / 100), on: edit) {
+                        let recipe = LumaRecipe(base: StyleSolver.solve(reference: refImage, target: solveSource))
+                        if let developed = LumaRenderer.shared.render(recipe.scaled(by: result.intensity / 100), on: edit, masks: MaskCache()) {
                             ImageManager.saveImagesToDisk([result.id.uuidString:developed], folderName: "developed")
                             self?.updateDeveloped(id: result.id,
                                                   newDeveloped: developed.scaleImage(toWidth: 640),
-                                                  adjustments: adjustments)
+                                                  recipe: recipe)
                         } else {
                             self?.updateDeveloped(id: result.id, newDeveloped: nil, cantDevelop: true)
                         }
@@ -179,8 +179,8 @@ class PhotoStyleModel: ObservableObject {
                     }
                     // Restore the recipe so a previous edit reopens with its
                     // sliders intact rather than as a finished picture.
-                    let adjustments = LumaEditSaver.adjustments(from: metadata) ?? .identity
-                    let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1, edit: edit?.1, developed: developed, adjustments: adjustments, intensity: intensity)
+                    let recipe = LumaEditSaver.recipe(from: metadata) ?? .identity
+                    let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1, edit: edit?.1, developed: developed, recipe: recipe, intensity: intensity)
                     tempResults.append(photoStyle)
 
                     if index % 3 == 0 || index == shown.count - 1 {
@@ -214,7 +214,7 @@ class PhotoStyleModel: ObservableObject {
     }
     
     public static func clone(_ seq: [PhotoStyle]) -> [PhotoStyle] {
-        return seq.map({ PhotoStyle(id: UUID(), assetId: $0.assetId, refId: $0.refId, ref: $0.ref, edit: $0.edit, developed: $0.developed, adjustments: $0.adjustments, intensity: $0.intensity, cantRef: $0.cantRef, cantDevelop: $0.cantDevelop) })
+        return seq.map({ PhotoStyle(id: UUID(), assetId: $0.assetId, refId: $0.refId, ref: $0.ref, edit: $0.edit, developed: $0.developed, recipe: $0.recipe, intensity: $0.intensity, cantRef: $0.cantRef, cantDevelop: $0.cantDevelop) })
     }
     
     
@@ -272,20 +272,20 @@ class PhotoStyleModel: ObservableObject {
         }
     }
     
-    func updateDeveloped(id: UUID, newDeveloped: UIImage?, adjustments: LumaAdjustments? = nil, cantDevelop: Bool = false) {
+    func updateDeveloped(id: UUID, newDeveloped: UIImage?, recipe: LumaRecipe? = nil, cantDevelop: Bool = false) {
         if let index = findIndex(of: id) {
             DispatchQueue.main.async {[weak self] in
                 self?.results[index].developed = newDeveloped
-                if let adjustments { self?.results[index].adjustments = adjustments }
+                if let recipe { self?.results[index].recipe = recipe }
                 self?.results[index].cantDevelop = cantDevelop
             }
         }
     }
 
-    func updateAdjustments(id: UUID, _ adjustments: LumaAdjustments, intensity: Float? = nil) {
+    func updateRecipe(id: UUID, _ recipe: LumaRecipe, intensity: Float? = nil) {
         if let index = findIndex(of: id) {
             DispatchQueue.main.async {[weak self] in
-                self?.results[index].adjustments = adjustments
+                self?.results[index].recipe = recipe
                 if let intensity { self?.results[index].intensity = intensity }
             }
         }

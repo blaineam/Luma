@@ -16,12 +16,19 @@
 - **Match a Style works inside Photos too.** The style library moved from the app's Documents directory into a shared App Group container (`group.com.blainemiller.Luma`), so the extension reads the same styles, names and ordering the app shows. Existing libraries are moved across on first launch — the migration is idempotent and merges rather than replaces, so an interrupted run resumes without losing styles.
 - The engine moved to `LumaCore/`, a filesystem-synchronized group compiled into both the app and the extension.
 
+- **Masks — adjustments that apply to part of the photo.** An edit is now a global recipe plus any number of masked layers, each with its own full set of sliders, curves, mixer and toning. Layers stack, so "darken the sky, then warm the subject" behaves the way it reads.
+  - **Linear and radial gradients**, placed by dragging handles on the photo.
+  - **Luminance range** ("only the shadows") and **colour range** ("only the blues"). Both are measured on the photo *as it currently looks*, so the band tracks your other adjustments instead of the untouched original.
+  - **Subject, Background and People**, found on device with Vision — the same foreground-instance and person segmentation Photos uses to lift a subject out of a picture. A photo with no clear subject simply skips the layer rather than doing something surprising.
+  - Every mask has invert, opacity, a **Show Mask** overlay, and can be renamed or switched off without being deleted. Masks are stored as *parameters* — two points, a tonal range, "ask Vision" — never as pixels, so a masked edit is still small enough to ride along in `PHAdjustmentData` and still fully re-editable.
+  - Vision segmentation is cached per photo, so a mask costs one request rather than one per slider frame.
 - **Undo and redo, per step.** A whole slider drag is one step, not one per emitted value; resets, curve drags, mixer changes, an intensity change and a style match are each one step too. Bounded at 60 steps.
 - **Pinch to zoom and drag to pan the preview**, with double-tap to zoom in or back to fit, and panning bounded so the photo can't be dragged off screen.
 - **Compare is a toggle, not a press-and-hold.** The old gesture fought with panning and could strand you on the original if it lost its `onEnded`. Both images share one transform, so you can zoom into a detail and flip back and forth on exactly that detail.
 - **The editor lays out for the screen it's on.** Once there's width to spare — landscape, iPad, a Mac window — the controls move into a panel beside the photo instead of squeezing it from below.
 
 ### Fixed
+- **The stored edit format is version 3** (masked layers). Version 2 payloads — every edit already saved by an earlier build — still decode, and still reopen with their sliders intact.
 - **Saved edits came back rotated 90°.** A `CIImage` loaded from a file keeps that file's metadata, and the metadata survives `oriented(forExifOrientation:)` — which rotates the *pixels* but leaves the EXIF tag saying "rotate me". `CIContext`'s encoders wrote that tag into the output, so Photos rotated the already-upright result a second time. The encoders now clear it.
 - **The Adjust editor came up blank the first time it was opened.** It was presented with `.sheet(isPresented:)` while its content read a *separate* optional holding the photo, so SwiftUI built the sheet body once before the photo was there. It's bound to the value now.
 - **The Photos extension showed a black sheet and never loaded.** `EditSession`'s initializer was failable, and the extension returned from `startContentEditing` without installing anything when it failed — a blank screen with no way to tell whether it was loading, broken or empty. The session no longer fails; a photo Core Image can't open now says so on screen, and every path through `startContentEditing` installs a view.

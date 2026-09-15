@@ -215,9 +215,9 @@ struct ContentView: View {
                                 }
                                 return
                             }
-                            let adjustments = StyleSolver.solve(reference: refImage,
-                                                                target: edit.scaleImage(toLongEdge: 512) ?? edit)
-                            guard let developed = LumaRenderer.shared.render(adjustments.scaled(by: photoStyle.intensity / 100), on: edit) else {
+                            let recipe = LumaRecipe(base: StyleSolver.solve(reference: refImage,
+                                                                            target: edit.scaleImage(toLongEdge: 512) ?? edit))
+                            guard let developed = LumaRenderer.shared.render(recipe.scaled(by: photoStyle.intensity / 100), on: edit, masks: MaskCache()) else {
                                 DispatchQueue.main.async {
                                     resultsModel.updateDeveloped(id: photoStyle.id, newDeveloped: nil, cantDevelop: true)
                                 }
@@ -227,7 +227,7 @@ struct ContentView: View {
                             DispatchQueue.main.async {
                                 resultsModel.updateDeveloped(id: photoStyle.id,
                                                              newDeveloped: developed.scaleImage(toWidth: 640),
-                                                             adjustments: adjustments)
+                                                             recipe: recipe)
                             }
                         }
                     }

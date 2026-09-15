@@ -25,6 +25,8 @@ enum LumaEditSaver {
     /// the "previous edits" list can show the sliders without asking Photos
     /// for a content-editing session per thumbnail.
     static let adjustmentsMetadataKey = "LumaAdjustments"
+    /// Version-3 mirror: the whole recipe, including masked layers.
+    static let recipeMetadataKey = "LumaRecipe"
 
     /// Saves one style edit. `updateOriginals` chooses between editing the
     /// photo in place (non-destructive, revertible, re-editable) and adding a
@@ -38,7 +40,7 @@ enum LumaEditSaver {
         }
 
         let styleCloudId = PhotoLibraryManager.shared.localId2CloudId([style.refId ?? ""]).first ?? ""
-        let payload = LumaEditPayload(adjustments: style.adjustments,
+        let payload = LumaEditPayload(recipe: style.recipe,
                                       styleIdentifier: styleCloudId.isEmpty ? nil : styleCloudId,
                                       styleTitle: ImageManager.styleMetadata(folderName: "refs")[style.refId ?? ""]?.title,
                                       intensity: style.intensity)
@@ -61,7 +63,7 @@ enum LumaEditSaver {
         // Copy path: render the original at full resolution and add a new
         // asset. The recipe still rides along so the copy can be reopened.
         guard let original = PhotoLibraryManager.shared.fetchOriginal(for: asset),
-              let rendered = LumaRenderer.shared.render(payload.effectiveAdjustments, on: original) else {
+              let rendered = LumaRenderer.shared.render(payload.effectiveRecipe, on: original, masks: MaskCache()) else {
             completion(false, LumaPhotoEditorError.renderFailed)
             return
         }
@@ -82,18 +84,26 @@ enum LumaEditSaver {
             "LumaIntensity": String(payload.intensity),
             "LumaOriginalAssetId": originalAssetId ?? "",
         ]
-        if let encoded = try? JSONEncoder().encode(payload.adjustments),
+        if let encoded = try? JSONEncoder().encode(payload.recipe),
            let json = String(data: encoded, encoding: .utf8) {
-            metadata[adjustmentsMetadataKey] = json
+            metadata[recipeMetadataKey] = json
         }
         PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
     }
 
-    /// Reads a recipe back out of Luma's metadata store.
-    static func adjustments(from metadata: [String: Any]) -> LumaAdjustments? {
-        guard let json = metadata[adjustmentsMetadataKey] as? String,
-              let data = json.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(LumaAdjustments.self, from: data) else { return nil }
-        return decoded.sanitized()
+    /// Reads a recipe back out of Luma's metadata store, accepting the
+    /// version-2 mirror (bare adjustments, no layers) as well.
+    static func recipe(from metadata: [String: Any]) -> LumaRecipe? {
+        if let json = metadata[recipeMetadataKey] as? String,
+           let data = json.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(LumaRecipe.self, from: data) {
+            return decoded.sanitized()
+        }
+        if let json = metadata[adjustmentsMetadataKey] as? String,
+           let data = json.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(LumaAdjustments.self, from: data) {
+            return LumaRecipe(base: decoded.sanitized())
+        }
+        return nil
     }
 }

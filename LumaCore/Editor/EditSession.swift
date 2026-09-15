@@ -2,8 +2,9 @@
 //  EditSession.swift
 //  Luma
 //
-//  The live state behind the adjustment editor: one base image, one recipe,
-//  and a preview that keeps up with a finger on a slider.
+//  The live state behind the adjustment editor: one base image, one recipe
+//  (global adjustments plus masked layers), and a preview that keeps up
+//  with a finger on a slider.
 //
 //  Renders are coalesced rather than queued — while a slider is moving the
 //  only frame worth producing is the latest one, so a drag that outruns the
@@ -27,8 +28,18 @@ final class EditSession: ObservableObject {
 
     @Published private(set) var preview: UIImage
     @Published private(set) var original: UIImage
-    @Published var adjustments: LumaAdjustments {
-        didSet { if adjustments != oldValue { scheduleRender() } }
+
+    /// The whole edit.
+    @Published var recipe: LumaRecipe {
+        didSet { if recipe != oldValue { scheduleRender() } }
+    }
+    /// Which layer the sliders are editing. `nil` means the global recipe.
+    @Published var selectedLayerID: UUID? {
+        didSet { if selectedLayerID != oldValue && isShowingMask { scheduleRender() } }
+    }
+    /// Shows the selected layer's mask as a red wash over the preview.
+    @Published var isShowingMask = false {
+        didSet { if isShowingMask != oldValue { scheduleRender() } }
     }
     /// 0…100. Scales the whole recipe toward "no edit".
     @Published var intensity: Float {
@@ -42,6 +53,9 @@ final class EditSession: ObservableObject {
 
     private let baseImage: CIImage?
     private let renderer = LumaRenderer.shared
+    /// Vision masks are expensive and depend only on the photo, so one cache
+    /// serves every frame of this editing session.
+    private let maskCache = MaskCache()
     private let renderQueue = DispatchQueue(label: "com.blainemiller.Luma.preview", qos: .userInitiated)
     /// Bumped on every request; a finished render that is not the newest is
     /// thrown away rather than shown.
@@ -49,13 +63,13 @@ final class EditSession: ObservableObject {
     private var renderInFlight = false
     private var pendingRender = false
 
-    /// The recipe as rendered — the sliders scaled by the intensity control.
-    var effectiveAdjustments: LumaAdjustments {
-        adjustments.scaled(by: intensity / 100)
+    /// The recipe as rendered — everything scaled by the intensity control.
+    var effectiveRecipe: LumaRecipe {
+        recipe.scaled(by: intensity / 100)
     }
 
     var payload: LumaEditPayload {
-        LumaEditPayload(adjustments: adjustments,
+        LumaEditPayload(recipe: recipe,
                         styleIdentifier: styleIdentifier,
                         styleTitle: styleTitle,
                         intensity: intensity)
@@ -66,7 +80,7 @@ final class EditSession: ObservableObject {
     /// nothing is the worst of the three outcomes, and it is exactly what a
     /// failable initializer produced in the Photos extension.
     init(image: UIImage,
-         adjustments: LumaAdjustments = .identity,
+         recipe: LumaRecipe = .identity,
          intensity: Float = 100,
          styleIdentifier: String? = nil,
          styleTitle: String? = nil) {
@@ -74,19 +88,102 @@ final class EditSession: ObservableObject {
         self.baseImage = LumaImageLoader.ciImage(from: scaled)
         self.original = scaled
         self.preview = scaled
-        self.adjustments = adjustments
+        self.recipe = recipe
         self.intensity = intensity
         self.styleIdentifier = styleIdentifier
         self.styleTitle = styleTitle
         if baseImage == nil {
             logger.error("Core Image could not open this photo; the editor will show it as unavailable")
-        } else if !adjustments.isIdentity {
+        } else if !recipe.isIdentity {
             scheduleRender()
         }
     }
 
+    convenience init(image: UIImage,
+                     adjustments: LumaAdjustments,
+                     intensity: Float = 100,
+                     styleIdentifier: String? = nil,
+                     styleTitle: String? = nil) {
+        self.init(image: image,
+                  recipe: LumaRecipe(base: adjustments),
+                  intensity: intensity,
+                  styleIdentifier: styleIdentifier,
+                  styleTitle: styleTitle)
+    }
+
     /// False when the photo could not be opened for rendering.
     var canRender: Bool { baseImage != nil }
+
+    // MARK: - What the sliders are editing
+
+    var selectedLayerIndex: Int? {
+        guard let selectedLayerID else { return nil }
+        return recipe.layers.firstIndex { $0.id == selectedLayerID }
+    }
+
+    var selectedLayer: MaskedLayer? {
+        selectedLayerIndex.map { recipe.layers[$0] }
+    }
+
+    /// The adjustments the sliders are bound to: the selected layer's, or
+    /// the global ones when nothing is selected. Routing through one
+    /// property is what lets the whole control panel stay unaware of masks.
+    var adjustments: LumaAdjustments {
+        get { selectedLayer?.adjustments ?? recipe.base }
+        set {
+            if let index = selectedLayerIndex {
+                recipe.layers[index].adjustments = newValue
+            } else {
+                recipe.base = newValue
+            }
+        }
+    }
+
+    /// The selected layer's mask, for the mask controls.
+    var selectedMask: LumaMask {
+        get { selectedLayer?.mask ?? LumaMask(kind: .linearGradient) }
+        set {
+            guard let index = selectedLayerIndex else { return }
+            recipe.layers[index].mask = newValue
+        }
+    }
+
+    var selectedLayerOpacity: Float {
+        get { selectedLayer?.opacity ?? 1 }
+        set {
+            guard let index = selectedLayerIndex else { return }
+            recipe.layers[index].opacity = newValue
+        }
+    }
+
+    // MARK: - Layers
+
+    @discardableResult
+    func addLayer(kind: MaskKind) -> UUID {
+        let layer = MaskedLayer(mask: LumaMask(kind: kind))
+        commit {
+            recipe.layers.append(layer)
+            selectedLayerID = layer.id
+        }
+        return layer.id
+    }
+
+    func removeLayer(_ id: UUID) {
+        commit {
+            recipe.layers.removeAll { $0.id == id }
+            if selectedLayerID == id { selectedLayerID = nil }
+        }
+    }
+
+    func setLayerEnabled(_ id: UUID, _ isEnabled: Bool) {
+        guard let index = recipe.layers.firstIndex(where: { $0.id == id }) else { return }
+        commit { recipe.layers[index].isEnabled = isEnabled }
+    }
+
+    func renameLayer(_ id: UUID, to name: String) {
+        guard let index = recipe.layers.firstIndex(where: { $0.id == id }) else { return }
+        commit { recipe.layers[index].name = name.isEmpty ? nil : name }
+    }
 
     // MARK: - Rendering
 
@@ -101,22 +198,29 @@ final class EditSession: ObservableObject {
     }
 
     private func startRender() {
-        guard baseImage != nil else { return }
+        guard let base = baseImage else { return }
         renderInFlight = true
         pendingRender = false
         isRendering = true
         let generation = renderGeneration
-        let recipe = effectiveAdjustments
-        guard let base = baseImage else { return }
+        let recipe = effectiveRecipe
+        let overlayLayer = isShowingMask ? selectedLayer : nil
         let renderer = self.renderer
+        let cache = maskCache
 
         renderQueue.async { [weak self] in
-            let rendered = renderer.cgImage(recipe, from: base)
+            let output: CGImage?
+            if let overlayLayer {
+                let image = renderer.maskVisualization(recipe, layer: overlayLayer, on: base, masks: cache)
+                output = renderer.cgImage(LumaRecipe.identity, from: image)
+            } else {
+                output = renderer.cgImage(recipe, from: base, masks: cache)
+            }
             Task { @MainActor in
                 guard let self else { return }
                 self.renderInFlight = false
-                if generation == self.renderGeneration, let rendered {
-                    self.preview = UIImage(cgImage: rendered, scale: self.original.scale, orientation: .up)
+                if generation == self.renderGeneration, let output {
+                    self.preview = UIImage(cgImage: output, scale: self.original.scale, orientation: .up)
                 }
                 if self.pendingRender || generation != self.renderGeneration {
                     self.startRender()
@@ -131,10 +235,11 @@ final class EditSession: ObservableObject {
 
     /// Everything one undo step restores.
     struct Snapshot: Equatable {
-        var adjustments: LumaAdjustments
+        var recipe: LumaRecipe
         var intensity: Float
         var styleIdentifier: String?
         var styleTitle: String?
+        var selectedLayerID: UUID?
     }
 
     /// Deep enough to cover a working session, bounded so a long edit cannot
@@ -152,17 +257,19 @@ final class EditSession: ObservableObject {
     private var interactionStart: Snapshot?
 
     var snapshot: Snapshot {
-        Snapshot(adjustments: adjustments,
+        Snapshot(recipe: recipe,
                  intensity: intensity,
                  styleIdentifier: styleIdentifier,
-                 styleTitle: styleTitle)
+                 styleTitle: styleTitle,
+                 selectedLayerID: selectedLayerID)
     }
 
     private func restore(_ snapshot: Snapshot) {
         styleIdentifier = snapshot.styleIdentifier
         styleTitle = snapshot.styleTitle
         intensity = snapshot.intensity
-        adjustments = snapshot.adjustments
+        selectedLayerID = snapshot.selectedLayerID
+        recipe = snapshot.recipe
     }
 
     private func pushUndo(_ snapshot: Snapshot) {
@@ -218,17 +325,27 @@ final class EditSession: ObservableObject {
         commit { adjustments[keyPath: slider.keyPath] = 0 }
     }
 
+    /// Resets what the sliders are currently pointed at: the selected
+    /// layer's adjustments, or — with nothing selected — the whole edit.
     func resetAll() {
         commit {
-            adjustments = .identity
-            intensity = 100
-            styleTitle = nil
-            styleIdentifier = nil
+            if selectedLayerIndex != nil {
+                adjustments = .identity
+            } else {
+                recipe = .identity
+                intensity = 100
+                styleTitle = nil
+                styleIdentifier = nil
+            }
         }
     }
 
     /// Fits a fresh recipe from a style photo. Runs off the main actor: a
     /// solve renders the photo a hundred-odd times at thumbnail size.
+    ///
+    /// The fit is global by design — it replaces the base adjustments and
+    /// leaves any masked layers alone, so a local correction survives trying
+    /// a different look underneath it.
     func matchStyle(_ style: UIImage, identifier: String?, title: String?) {
         guard !isSolving else { return }
         isSolving = true
@@ -240,7 +357,7 @@ final class EditSession: ObservableObject {
                 self.commit {
                     self.styleIdentifier = identifier
                     self.styleTitle = title
-                    self.adjustments = solved
+                    self.recipe.base = solved
                 }
                 self.isSolving = false
             }
@@ -249,6 +366,6 @@ final class EditSession: ObservableObject {
 
     /// Renders at full resolution for export or clipboard use.
     func renderFullResolution(from image: UIImage) -> UIImage? {
-        renderer.render(effectiveAdjustments, on: image)
+        renderer.render(effectiveRecipe, on: image, masks: MaskCache())
     }
 }

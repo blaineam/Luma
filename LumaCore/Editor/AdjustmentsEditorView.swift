@@ -23,7 +23,7 @@ struct AdjustmentsEditorContent: View {
 
     /// The sections along the bottom (or down the side) of the editor.
     enum Section: String, CaseIterable, Identifiable {
-        case light, color, detail, effects, curves, mixer, toning
+        case light, color, detail, effects, curves, mixer, toning, masks
         var id: String { rawValue }
 
         var localizedName: String {
@@ -35,6 +35,7 @@ struct AdjustmentsEditorContent: View {
             case .curves:  return String(localized: "Curves")
             case .mixer:   return String(localized: "Color Mixer")
             case .toning:  return String(localized: "Split Toning")
+            case .masks:   return String(localized: "Masks")
             }
         }
 
@@ -47,6 +48,7 @@ struct AdjustmentsEditorContent: View {
             case .curves:  return "point.topleft.down.to.point.bottomright.curvepath"
             case .mixer:   return "circle.hexagongrid"
             case .toning:  return "circle.lefthalf.striped.horizontal"
+            case .masks:   return "theatermasks"
             }
         }
 
@@ -76,6 +78,12 @@ struct AdjustmentsEditorContent: View {
     @State private var section: Section = .light
     @State private var isComparing = false
     @State private var isStylePickerPresented = false
+
+    /// True while a gradient mask is selected in the Masks section — the
+    /// only time the photo is a drawing surface rather than a viewer.
+    private var isPlacingMask: Bool {
+        section == .masks && (session.selectedLayer?.mask.kind.isGeometric ?? false)
+    }
 
     /// One undo step per gesture, not one per emitted value.
     private var interaction: EditInteraction {
@@ -120,10 +128,21 @@ struct AdjustmentsEditorContent: View {
             Color(UIColor.systemBackground)
 
             if session.canRender {
-                ZoomablePreview(edited: session.preview,
-                                original: session.original,
-                                isComparing: $isComparing)
-                    .padding(6)
+                if isPlacingMask {
+                    // Direct manipulation wins over pinch-and-pan here:
+                    // sharing the surface would mean guessing which gesture
+                    // was meant on every touch.
+                    MaskHandlePreview(image: session.preview,
+                                      mask: Binding(get: { session.selectedMask },
+                                                    set: { session.selectedMask = $0 }),
+                                      interaction: interaction)
+                        .padding(6)
+                } else {
+                    ZoomablePreview(edited: session.preview,
+                                    original: session.original,
+                                    isComparing: $isComparing)
+                        .padding(6)
+                }
             } else {
                 ContentUnavailableView(
                     String(localized: "Can't Open This Photo"),
@@ -172,6 +191,9 @@ struct AdjustmentsEditorContent: View {
         VStack(spacing: 0) {
             Divider()
             summaryBar
+            if let layer = session.selectedLayer, section != .masks {
+                editingTargetBanner(layer)
+            }
             Divider()
             ScrollView {
                 VStack(spacing: 10) {
@@ -182,6 +204,8 @@ struct AdjustmentsEditorContent: View {
                         ColorMixerEditor(mixer: $session.adjustments.colorMixer, interaction: interaction)
                     case .toning:
                         SplitToningEditor(toning: $session.adjustments.splitToning, interaction: interaction)
+                    case .masks:
+                        MasksSection(session: session, interaction: interaction)
                     default:
                         if let group = section.group {
                             ForEach(LumaAdjustments.sliders(in: group)) { slider in
@@ -248,7 +272,7 @@ struct AdjustmentsEditorContent: View {
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
                 }
-                .disabled(session.adjustments.isIdentity)
+                .disabled(session.adjustments.isIdentity && session.recipe.isIdentity)
                 .accessibilityLabel(Text("Reset all adjustments"))
             }
 
@@ -268,6 +292,23 @@ struct AdjustmentsEditorContent: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 8)
+    }
+
+    /// When the sliders are pointed at a mask rather than the whole photo,
+    /// say so — otherwise a slider that only moves part of the picture looks
+    /// broken.
+    private func editingTargetBanner(_ layer: MaskedLayer) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: layer.mask.kind.symbolName)
+            Text("Editing \(layer.displayName)")
+                .font(.footnote.weight(.medium))
+            Spacer()
+            Button("Whole Photo") { session.selectedLayerID = nil }
+                .font(.footnote)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 6)
+        .background(Color.accentColor.opacity(0.12))
     }
 
     private var sectionBar: some View {
@@ -301,7 +342,13 @@ struct AdjustmentsEditorContent: View {
         let hasDeveloperEdits = !session.adjustments.curves.isIdentity
             || !session.adjustments.colorMixer.isIdentity
             || !session.adjustments.splitToning.isIdentity
-        if count == 0 && !hasDeveloperEdits { return String(localized: "No adjustments") }
+        if count == 0 && !hasDeveloperEdits {
+            let maskCount = session.recipe.layers.count
+            if maskCount > 0 && session.selectedLayerID == nil {
+                return String(localized: "\(maskCount) masks")
+            }
+            return String(localized: "No adjustments")
+        }
         if hasDeveloperEdits && count == 0 { return String(localized: "Curves and color") }
         let sliderText = String(localized: "\(count) adjustments")
         return hasDeveloperEdits ? sliderText + " +" : sliderText
@@ -326,7 +373,7 @@ struct AdjustmentsEditorView: View {
          payload: LumaEditPayload? = nil,
          onSave: @escaping (LumaEditPayload) -> Void) {
         _session = StateObject(wrappedValue: EditSession(image: image,
-                                                         adjustments: payload?.adjustments ?? .identity,
+                                                         recipe: payload?.recipe ?? .identity,
                                                          intensity: payload?.intensity ?? 100,
                                                          styleIdentifier: payload?.styleIdentifier,
                                                          styleTitle: payload?.styleTitle))

@@ -15,9 +15,24 @@ Luma learns the look of photos you've already developed ("styles" — reference 
 | `LumaCore/Adjustments/ImageSignature.swift` | A compact description of how a photo *looks*: histograms, chroma spread, per-hue-family statistics, shadow/highlight cast. The solver compares these, never pixels. |
 | `LumaCore/Adjustments/StyleSolver.swift` | Fits a recipe to a reference: bisect the tonal sliders against the real transfer function, fit the residual as curves / mixer / split toning, then a bounded coordinate descent scored on real renders. |
 | `LumaCore/Photos/` | The Photos round-trip: `LumaEditPayload` (the `PHAdjustmentData` codec) and `LumaPhotoEditor` (`PHContentEditingInput`/`Output`). `Luma/Logic/Photos/LumaEditSaver.swift` is the app-side piece that knows how an edit reaches the library. |
-| `LumaCore/Editor/` | The editor — live preview, sliders, curve editor, colour mixer, split toning, intensity, Match a Style. `AdjustmentsEditorContent` is the chrome-less editor the Photos extension embeds; `AdjustmentsEditorView` wraps it for in-app presentation. |
+| `LumaCore/Editor/` | The editor — live preview with pinch/pan and a compare toggle, sliders, curve editor, colour mixer, split toning, masks, per-step undo/redo, intensity, Match a Style. `AdjustmentsEditorContent` is the chrome-less editor the Photos extension embeds; `AdjustmentsEditorView` wraps it for in-app presentation. |
+| `LumaCore/Masks/` | Masking: `LumaMask` / `MaskedLayer` / `LumaRecipe` (the model — masks are parameters, never stored pixels) and `MaskRenderer` (gradients from Core Image, range masks derived from the current render, subject/people from Vision, all delivered as alpha for `CIBlendWithMask`). |
 | `LumaCore/Storage/` | The style library on disk: `LumaStorage` (the shared App Group container plus the one-time move out of Documents), `ImageManager` (files + the id→hash mapping), `StyleLibrary` (the library as picker items). |
 | `LumaPhotoEditing/` | The Photos editing extension (`PHContentEditingController`), so Luma's sliders are available from **Edit → ••• → Luma** inside the Photos app. |
+
+### Masks
+
+An edit is a `LumaRecipe`: global `LumaAdjustments` plus an ordered list of `MaskedLayer`s, each pairing a `LumaMask` with its own full recipe. Layers composite in order through `CIBlendWithMask`, each seeing what the previous ones produced.
+
+| Mask | How it's built |
+| --- | --- |
+| Linear / radial gradient | `CILinearGradient` / `CIRadialGradient`, positioned by normalized points so a mask drawn on the 1600px preview means the same thing on the full-resolution render. |
+| Luminance range | Rec.709 luminance via `CIColorMatrix`, then a `CIColorCurves` table that carves out the band. Measured on the *current* render, so the band tracks the other adjustments. |
+| Colour range | A generated colour cube mapping RGB to a hue-distance weight, gated by saturation so greys are excluded. |
+| Subject / Background | `VNGenerateForegroundInstanceMaskRequest`; Background is the same mask inverted. |
+| People | `VNGeneratePersonSegmentationRequest`. |
+
+Everything arrives as a white image carrying the mask in **alpha**, because that is what `CIBlendWithMask` reads — anything computed from image content comes out as brightness and gets moved across. Vision masks are cached per render target (`MaskCache`): once per photo for the preview, once more for the full-resolution save, never per frame.
 
 ### On "Photos app compatible"
 

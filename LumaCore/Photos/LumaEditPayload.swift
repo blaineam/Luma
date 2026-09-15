@@ -33,14 +33,16 @@ struct LumaEditPayload: Codable, Equatable {
     /// app can re-open its own edit. It must never be regenerated per save.
     static let formatIdentifier = "com.blainemiller.Luma.adjustments"
 
-    /// Bumped only when an older payload can no longer be decoded. Readers
-    /// accept every version they understand (see `canDecode`).
-    static let formatVersion = "2"
+    /// Bumped when the payload gains something an older build cannot read.
+    /// Version 3 added masked layers.
+    static let formatVersion = "3"
 
-    /// Versions this build can read.
-    static let readableVersions: Set<String> = ["2"]
+    /// Versions this build can read. Version 2 stored a bare
+    /// `adjustments` object with no layers; it still decodes.
+    static let readableVersions: Set<String> = ["2", "3"]
 
-    var adjustments: LumaAdjustments
+    /// The whole edit: global adjustments plus any masked layers.
+    var recipe: LumaRecipe
     /// Cloud identifier of the style photo this look was fitted from.
     var styleIdentifier: String?
     /// The style's display name, so the editor can say what it matched.
@@ -49,23 +51,77 @@ struct LumaEditPayload: Codable, Equatable {
     var intensity: Float
     var createdAt: Date
 
-    init(adjustments: LumaAdjustments,
+    /// The global half of the recipe. Most callers only care about this.
+    var adjustments: LumaAdjustments {
+        get { recipe.base }
+        set { recipe.base = newValue }
+    }
+
+    init(recipe: LumaRecipe,
          styleIdentifier: String? = nil,
          styleTitle: String? = nil,
          intensity: Float = 100,
          createdAt: Date = Date()) {
-        self.adjustments = adjustments
+        self.recipe = recipe
         self.styleIdentifier = styleIdentifier
         self.styleTitle = styleTitle
         self.intensity = LumaAdjustments.clamp(intensity, 0, 100)
         self.createdAt = createdAt
     }
 
-    /// The recipe as actually rendered: the fitted adjustments scaled by the
-    /// intensity slider. Scaling the *parameters* (rather than blending two
-    /// rendered images, as Luma used to) is what keeps the result editable.
+    init(adjustments: LumaAdjustments,
+         styleIdentifier: String? = nil,
+         styleTitle: String? = nil,
+         intensity: Float = 100,
+         createdAt: Date = Date()) {
+        self.init(recipe: LumaRecipe(base: adjustments),
+                  styleIdentifier: styleIdentifier,
+                  styleTitle: styleTitle,
+                  intensity: intensity,
+                  createdAt: createdAt)
+    }
+
+    /// The edit as actually rendered: everything scaled by the intensity
+    /// slider. Scaling the *parameters* (rather than blending two rendered
+    /// images, as Luma used to) is what keeps the result editable.
+    var effectiveRecipe: LumaRecipe {
+        recipe.scaled(by: intensity / 100).sanitized()
+    }
+
     var effectiveAdjustments: LumaAdjustments {
-        adjustments.scaled(by: intensity / 100).sanitized()
+        effectiveRecipe.base
+    }
+
+    // MARK: - Codable
+
+    private enum CodingKeys: String, CodingKey {
+        case recipe, adjustments, styleIdentifier, styleTitle, intensity, createdAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        // Version 3 writes `recipe`; version 2 wrote a bare `adjustments`.
+        // Reading both is what keeps every edit already in a user's library
+        // re-editable after this update.
+        if let recipe = try container.decodeIfPresent(LumaRecipe.self, forKey: .recipe) {
+            self.recipe = recipe
+        } else {
+            let legacy = try container.decodeIfPresent(LumaAdjustments.self, forKey: .adjustments) ?? LumaAdjustments()
+            self.recipe = LumaRecipe(base: legacy)
+        }
+        styleIdentifier = try container.decodeIfPresent(String.self, forKey: .styleIdentifier)
+        styleTitle = try container.decodeIfPresent(String.self, forKey: .styleTitle)
+        intensity = try container.decodeIfPresent(Float.self, forKey: .intensity) ?? 100
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(recipe, forKey: .recipe)
+        try container.encode(styleIdentifier, forKey: .styleIdentifier)
+        try container.encode(styleTitle, forKey: .styleTitle)
+        try container.encode(intensity, forKey: .intensity)
+        try container.encode(createdAt, forKey: .createdAt)
     }
 
     // MARK: - PHAdjustmentData
@@ -100,7 +156,7 @@ struct LumaEditPayload: Codable, Equatable {
             logger.error("Luma adjustment payload present but undecodable")
             return nil
         }
-        payload.adjustments = payload.adjustments.sanitized()
+        payload.recipe = payload.recipe.sanitized()
         payload.intensity = LumaAdjustments.clamp(payload.intensity, 0, 100)
         return payload
     }

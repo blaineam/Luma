@@ -167,20 +167,84 @@ final class LumaRenderer: @unchecked Sendable {
         return (dissolve.outputImage ?? image).cropped(to: extent)
     }
 
+    // MARK: - Masked layers
+
+    /// Applies a whole recipe: the global adjustments, then each masked
+    /// layer composited over the result.
+    ///
+    /// Layers stack — each one sees what the ones before it produced, which
+    /// is what makes "darken the sky, then warm the subject" behave the way
+    /// it reads. `masks` caches the expensive (Vision) masks for this render
+    /// target; pass the same instance across frames or every slider move
+    /// pays for a segmentation.
+    func apply(_ recipe: LumaRecipe, to input: CIImage, masks: MaskCache? = nil) -> CIImage {
+        let clean = recipe.sanitized()
+        var image = apply(clean.base, to: input)
+        let layers = clean.activeLayers
+        guard !layers.isEmpty else { return image }
+        let extent = input.extent
+        guard extent.isRenderable else { return image }
+
+        for layer in layers {
+            guard let mask = MaskRenderer.mask(for: layer,
+                                               source: input,
+                                               current: image,
+                                               extent: extent,
+                                               cache: masks) else { continue }
+            let adjusted = apply(layer.adjustments, to: image)
+            let blend = CIFilter.blendWithMask()
+            blend.inputImage = adjusted
+            blend.backgroundImage = image
+            blend.maskImage = mask
+            image = (blend.outputImage ?? image).cropped(to: extent)
+        }
+        return image
+    }
+
+    /// The recipe rendered with one layer's mask shown as a red wash — the
+    /// "where does this actually apply" overlay.
+    func maskVisualization(_ recipe: LumaRecipe,
+                           layer: MaskedLayer,
+                           on input: CIImage,
+                           masks: MaskCache? = nil) -> CIImage {
+        let extent = input.extent
+        // Visualize the mask itself, not the layer's opacity-dimmed version:
+        // a layer at 20% would otherwise be nearly invisible to inspect.
+        var probe = layer
+        probe.opacity = 1
+        probe.isEnabled = true
+        probe.adjustments = LumaAdjustments()
+        let rendered = apply(recipe, to: input, masks: masks)
+        guard extent.isRenderable,
+              let mask = MaskRenderer.mask(for: probe, source: input, current: rendered,
+                                           extent: extent, cache: masks) else {
+            return rendered
+        }
+        return MaskRenderer.visualization(of: mask, over: rendered, extent: extent)
+    }
+
     // MARK: - Convenience entry points
 
     /// Renders to a `CGImage`. Returns nil only when Core Image cannot
     /// produce a bitmap (an empty extent, or an out-of-memory condition).
     func cgImage(_ adjustments: LumaAdjustments, from input: CIImage) -> CGImage? {
-        let output = apply(adjustments, to: input)
+        cgImage(LumaRecipe(base: adjustments), from: input)
+    }
+
+    func cgImage(_ recipe: LumaRecipe, from input: CIImage, masks: MaskCache? = nil) -> CGImage? {
+        let output = apply(recipe, to: input, masks: masks)
         guard output.extent.isRenderable else { return nil }
         return context.createCGImage(output, from: output.extent, format: .RGBA8, colorSpace: workingColorSpace)
     }
 
     /// Renders a `UIImage`, preserving scale and returning an upright result.
     func render(_ adjustments: LumaAdjustments, on image: UIImage) -> UIImage? {
+        render(LumaRecipe(base: adjustments), on: image)
+    }
+
+    func render(_ recipe: LumaRecipe, on image: UIImage, masks: MaskCache? = nil) -> UIImage? {
         guard let input = LumaImageLoader.ciImage(from: image) else { return nil }
-        guard let rendered = cgImage(adjustments, from: input) else { return nil }
+        guard let rendered = cgImage(recipe, from: input, masks: masks) else { return nil }
         return UIImage(cgImage: rendered, scale: image.scale, orientation: .up)
     }
 
@@ -204,7 +268,11 @@ final class LumaRenderer: @unchecked Sendable {
     /// when writing a `PHContentEditingOutput`, which avoids a round trip
     /// through `UIImage`.
     func jpegData(_ adjustments: LumaAdjustments, from input: CIImage, quality: CGFloat = 0.95) -> Data? {
-        let output = encodable(apply(adjustments, to: input))
+        jpegData(LumaRecipe(base: adjustments), from: input, quality: quality)
+    }
+
+    func jpegData(_ recipe: LumaRecipe, from input: CIImage, quality: CGFloat = 0.95, masks: MaskCache? = nil) -> Data? {
+        let output = encodable(apply(recipe, to: input, masks: masks))
         guard output.extent.isRenderable else { return nil }
         return context.jpegRepresentation(of: output,
                                           colorSpace: workingColorSpace,
@@ -214,8 +282,16 @@ final class LumaRenderer: @unchecked Sendable {
     /// Renders a HEIF representation when the source was HEIF, falling back
     /// to JPEG so a save can never fail purely on format.
     func imageData(_ adjustments: LumaAdjustments, from input: CIImage, preferHEIF: Bool, quality: CGFloat = 0.95) -> Data? {
+        imageData(LumaRecipe(base: adjustments), from: input, preferHEIF: preferHEIF, quality: quality)
+    }
+
+    func imageData(_ recipe: LumaRecipe,
+                   from input: CIImage,
+                   preferHEIF: Bool,
+                   quality: CGFloat = 0.95,
+                   masks: MaskCache? = nil) -> Data? {
         if preferHEIF {
-            let output = encodable(apply(adjustments, to: input))
+            let output = encodable(apply(recipe, to: input, masks: masks))
             guard output.extent.isRenderable else { return nil }
             if let heif = context.heifRepresentation(of: output,
                                                      format: .RGBA8,
@@ -224,7 +300,7 @@ final class LumaRenderer: @unchecked Sendable {
                 return heif
             }
         }
-        return jpegData(adjustments, from: input, quality: quality)
+        return jpegData(recipe, from: input, quality: quality, masks: masks)
     }
 }
 

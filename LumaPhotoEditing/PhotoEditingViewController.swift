@@ -56,7 +56,7 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
 
         let displayImage = contentEditingInput.displaySizeImage ?? placeholderImage
         let session = EditSession(image: displayImage,
-                                  adjustments: payload?.adjustments ?? .identity,
+                                  recipe: payload?.recipe ?? .identity,
                                   intensity: payload?.intensity ?? 100,
                                   styleIdentifier: payload?.styleIdentifier,
                                   styleTitle: payload?.styleTitle)
@@ -115,9 +115,13 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
             output.adjustmentData = payload.adjustmentData()
 
             let preferHEIF = input.uniformTypeIdentifier.map { $0.contains("heic") || $0.contains("heif") } ?? false
-            guard let data = LumaRenderer.shared.imageData(payload.effectiveAdjustments,
+            // A fresh mask cache: the full-resolution render works on a
+            // different pixel buffer than the preview, so Vision has to look
+            // at this one.
+            guard let data = LumaRenderer.shared.imageData(payload.effectiveRecipe,
                                                            from: base,
-                                                           preferHEIF: preferHEIF) else {
+                                                           preferHEIF: preferHEIF,
+                                                           masks: MaskCache()) else {
                 logger.error("Render failed at finish")
                 completionHandler(nil)
                 return
@@ -137,7 +141,7 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
         guard let session else { return false }
         let current = session.payload
         let opening = openingPayload
-        return current.adjustments != (opening?.adjustments ?? .identity)
+        return current.recipe != (opening?.recipe ?? .identity)
             || current.intensity != (opening?.intensity ?? 100)
     }
 

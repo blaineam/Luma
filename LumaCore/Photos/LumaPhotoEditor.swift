@@ -123,9 +123,10 @@ enum LumaPhotoEditor {
         output.adjustmentData = adjustmentData
 
         let preferHEIF = loaded.input.uniformTypeIdentifier.map { $0.contains("heic") || $0.contains("heif") } ?? false
-        guard let data = LumaRenderer.shared.imageData(payload.effectiveAdjustments,
+        guard let data = LumaRenderer.shared.imageData(payload.effectiveRecipe,
                                                        from: loaded.baseImage,
-                                                       preferHEIF: preferHEIF) else {
+                                                       preferHEIF: preferHEIF,
+                                                       masks: MaskCache()) else {
             completion(.failure(LumaPhotoEditorError.renderFailed))
             return
         }

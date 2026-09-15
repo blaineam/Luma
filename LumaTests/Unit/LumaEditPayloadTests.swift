@@ -90,15 +90,22 @@ final class LumaEditPayloadTests: XCTestCase {
         XCTAssertEqual(decoded.adjustments.exposure, 1)
     }
 
-    func testMetadataMirrorRoundTrips() {
+    func testMetadataMirrorRoundTrips() throws {
         let payload = LumaEditPayload(adjustments: sampleAdjustments(), intensity: 80)
-        var metadata: [String: Any] = [:]
-        if let encoded = try? JSONEncoder().encode(payload.adjustments),
-           let json = String(data: encoded, encoding: .utf8) {
-            metadata[LumaEditSaver.adjustmentsMetadataKey] = json
-        }
-        XCTAssertEqual(LumaEditSaver.adjustments(from: metadata), payload.adjustments)
-        XCTAssertNil(LumaEditSaver.adjustments(from: [:]))
-        XCTAssertNil(LumaEditSaver.adjustments(from: [LumaEditSaver.adjustmentsMetadataKey: "garbage"]))
+        let encoded = try JSONEncoder().encode(payload.recipe)
+        let metadata: [String: Any] = [LumaEditSaver.recipeMetadataKey: String(data: encoded, encoding: .utf8)!]
+
+        XCTAssertEqual(LumaEditSaver.recipe(from: metadata), payload.recipe)
+        XCTAssertNil(LumaEditSaver.recipe(from: [:]))
+        XCTAssertNil(LumaEditSaver.recipe(from: [LumaEditSaver.recipeMetadataKey: "garbage"]))
+    }
+
+    /// The mirror written before masks existed stored bare adjustments.
+    func testMetadataMirrorReadsTheOlderFormat() throws {
+        let encoded = try JSONEncoder().encode(sampleAdjustments())
+        let metadata: [String: Any] = [LumaEditSaver.adjustmentsMetadataKey: String(data: encoded, encoding: .utf8)!]
+        let recipe = try XCTUnwrap(LumaEditSaver.recipe(from: metadata))
+        XCTAssertEqual(recipe.base, sampleAdjustments())
+        XCTAssertTrue(recipe.layers.isEmpty)
     }
 }

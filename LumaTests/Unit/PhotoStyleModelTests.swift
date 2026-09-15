@@ -257,14 +257,15 @@ final class PhotoStyleModelTests: XCTestCase {
         let style = PhotoStyle()
         sut.results.append(style)
         let developedImage = TestImageFactory.createSolidColorImage(color: .green)
-        var recipe = LumaAdjustments()
-        recipe.exposure = 0.25
+        var adjustments = LumaAdjustments()
+        adjustments.exposure = 0.25
+        let recipe = LumaRecipe(base: adjustments)
 
-        sut.updateDeveloped(id: style.id, newDeveloped: developedImage, adjustments: recipe)
+        sut.updateDeveloped(id: style.id, newDeveloped: developedImage, recipe: recipe)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             XCTAssertNotNil(self.sut.results.first?.developed)
-            XCTAssertEqual(self.sut.results.first?.adjustments, recipe)
+            XCTAssertEqual(self.sut.results.first?.recipe, recipe)
             XCTAssertFalse(self.sut.results.first?.cantDevelop ?? true)
             expectation.fulfill()
         }
