@@ -99,15 +99,20 @@ enum LumaPhotoEditor {
     /// full highlight headroom rather than on a baked preview.
     static func baseImage(for input: PHContentEditingInput) -> CIImage? {
         guard let url = input.fullSizeImageURL else {
-            // Live Photos and a few other kinds only vend a display image.
+            // A few kinds only vend a display image, which is already upright.
             return input.displaySizeImage.flatMap { LumaImageLoader.ciImage(from: $0) }
         }
-        // Orientation is applied here, baking it into the pixels. The
-        // encoder clears the now-stale EXIF tag on the way out (see
-        // LumaRenderer.encodable) — leaving it would rotate the saved photo
-        // a second time.
-        let image = LumaImageLoader.ciImage(contentsOf: url, typeIdentifier: input.uniformTypeIdentifier)
-        return image?.oriented(forExifOrientation: input.fullSizeImageOrientation)
+        guard let loaded = LumaImageLoader.load(contentsOf: url, typeIdentifier: input.uniformTypeIdentifier) else {
+            return nil
+        }
+        // Orientation is applied only if the loader has not already done it.
+        // `CIRAWFilter` develops a DNG *and* orients it; applying
+        // `fullSizeImageOrientation` on top turned every ProRAW capture
+        // through a second quarter turn — which is what rotated saved
+        // photos, and then made the rendered file's shape disagree with the
+        // asset so Photos refused it outright.
+        guard !loaded.isUpright else { return loaded.image }
+        return loaded.image.oriented(forExifOrientation: input.fullSizeImageOrientation)
     }
 
     /// Renders `payload` onto the asset's original and stores both the
@@ -130,7 +135,11 @@ enum LumaPhotoEditor {
         // lone still as the rendered result — it refuses the whole change as
         // an invalid resource. `PHLivePhotoEditingContext` renders both
         // halves through the same filter and writes the pair itself.
-        if let liveContext = PHLivePhotoEditingContext(livePhotoEditingInput: loaded.input) {
+        // `PHLivePhotoEditingContext` will happily hand back a context for
+        // an asset that is not a Live Photo at all, and then fail at save
+        // time — so the presence of the Live Photo itself is the gate.
+        if loaded.input.livePhoto != nil,
+           let liveContext = PHLivePhotoEditingContext(livePhotoEditingInput: loaded.input) {
             saveLivePhoto(payload, for: asset, context: liveContext, output: output, completion: completion)
             return
         }
@@ -216,36 +225,22 @@ enum LumaPhotoEditor {
 
     /// Renders the edit into the file Photos gets back.
     ///
-    /// The render happens in **display** space — that is where the user
-    /// placed a gradient and where a vignette belongs — and is then rotated
-    /// back into the original's **stored** pixel layout and stamped with the
-    /// original's orientation tag.
-    ///
-    /// The point of that round trip is to make the rendered file describe
-    /// itself exactly the way the original does: same pixel layout, same
-    /// tag. Whatever Photos does with the original's orientation it then
-    /// does with ours, and the result is right either way. Writing upright
-    /// pixels instead — with or without a tag — only works if Photos leaves
-    /// the rendered file's orientation alone, and on device it does not:
-    /// the saved photo came back 90° out both with the inherited tag and
-    /// with the tag cleared.
+    /// The render is written **the way the asset displays**, tagged as
+    /// needing no rotation. `PHAsset.pixelWidth`/`pixelHeight` describe the
+    /// displayed photo, and Photos checks the rendered resource against
+    /// them: a file whose dimensions and orientation tag together describe a
+    /// differently-shaped picture is rejected as an invalid resource, which
+    /// is not a helpful thing to be told. Upright pixels plus a tag of 1
+    /// cannot disagree with anything.
     static func renderedData(_ payload: LumaEditPayload,
                              using loaded: LoadedEdit,
                              destination: URL) -> Data? {
         let rendered = LumaRenderer.shared.apply(payload.effectiveRecipe,
                                                  to: loaded.baseImage,
                                                  masks: MaskCache())
-        let orientation = loaded.input.fullSizeImageOrientation
-        let stored = rendered.oriented(forExifOrientation: inverseOrientation(orientation))
-
-        // The format follows the URL Photos handed us, not the original's
-        // type. Photos names that file, and writing HEIF bytes into a path
-        // it called ".jpeg" is a file it cannot read back.
         let preferHEIF = ["heic", "heif"].contains(destination.pathExtension.lowercased())
-        let data = LumaRenderer.shared.encode(stored,
-                                              orientation: CGImagePropertyOrientation(rawValue: UInt32(max(orientation, 1))) ?? .up,
-                                              preferHEIF: preferHEIF)
-        describe(data, destination: destination, expected: stored.extent.size)
+        let data = LumaRenderer.shared.encode(rendered, orientation: .up, preferHEIF: preferHEIF)
+        describe(data, destination: destination, expected: rendered.extent.size)
         return data
     }
 
@@ -268,8 +263,7 @@ enum LumaPhotoEditor {
         let width = properties[kCGImagePropertyPixelWidth] as? Int ?? -1
         let height = properties[kCGImagePropertyPixelHeight] as? Int ?? -1
         let tag = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
-        let keys = properties.keys.map { $0 as String }.sorted().joined(separator: ",")
-        LumaDiagnostics.log("encoded \(type) \(width)x\(height) tag=\(tag) bytes=\(data.count) rendered=\(Int(expected.width))x\(Int(expected.height)) keys=[\(keys)]")
+        LumaDiagnostics.log("encoded \(type) \(width)x\(height) tag=\(tag) bytes=\(data.count) rendered=\(Int(expected.width))x\(Int(expected.height))")
     }
 
     /// Writes the rendered photo where Photos asked for it.
@@ -282,20 +276,6 @@ enum LumaPhotoEditor {
     /// only that it could not save the image.
     static func write(_ data: Data, to destination: URL) throws {
         try data.write(to: destination)
-    }
-
-    /// The EXIF orientation that undoes another.
-    ///
-    /// Every orientation is its own inverse except the two quarter turns:
-    /// 6 (rotate 90° clockwise to display) and 8 (rotate 90° anticlockwise)
-    /// undo each other. The mirrored ones — 2, 4, 5, 7 — are reflections,
-    /// and a reflection applied twice is the identity.
-    static func inverseOrientation(_ orientation: Int32) -> Int32 {
-        switch orientation {
-        case 6: return 8
-        case 8: return 6
-        default: return orientation
-        }
     }
 
     /// Convenience: load, apply and save in one call.

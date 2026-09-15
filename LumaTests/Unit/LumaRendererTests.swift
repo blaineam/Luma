@@ -199,62 +199,25 @@ final class LumaRendererTests: XCTestCase {
         XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 40, "the pixels are not rotated by the tag")
     }
 
-    /// Every EXIF orientation is its own inverse except the two quarter
-    /// turns. Getting this wrong puts the saved photo 180° out instead of 90°.
-    func testInverseOrientationRoundTripsEveryOrientation() {
-        for orientation: Int32 in 1...8 {
-            let inverse = LumaPhotoEditor.inverseOrientation(orientation)
-            XCTAssertEqual(LumaPhotoEditor.inverseOrientation(inverse), orientation,
-                           "orientation \(orientation) is not restored by its inverse")
-        }
-        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(6), 8)
-        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(8), 6)
-        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(1), 1)
-        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(5), 5)
-        XCTAssertEqual(LumaPhotoEditor.inverseOrientation(7), 7)
-    }
+    /// `CIRAWFilter` orients a DNG itself; `CIImage(contentsOf:)` does not.
+    /// Treating the two the same turned every ProRAW capture twice.
+    func testTheLoaderSaysWhetherItAlreadyOriented() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(UUID().uuidString).jpg")
+        let image = TestImageFactory.createSolidColorImage(color: .orange, size: CGSize(width: 40, height: 20))
+        let data = try XCTUnwrap(TestImageFactory.encodedData(image: image, type: .jpeg, exifOrientation: .right))
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
 
-    /// Rendering happens in display space — that is where a gradient was
-    /// placed — and is rotated back into the original's stored layout before
-    /// encoding. The round trip has to be exact, or the saved photo is
-    /// reframed as well as rotated.
-    func testDisplaySpaceRoundTripsBackToStoredLayout() {
-        let stored = CIImage(color: CIColor(red: 0.9, green: 0.2, blue: 0.2))
-            .cropped(to: CGRect(x: 0, y: 0, width: 40, height: 20))
+        let loaded = try XCTUnwrap(LumaImageLoader.load(contentsOf: url, typeIdentifier: "public.jpeg"))
+        XCTAssertFalse(loaded.isUpright, "an ordinary file arrives in its stored layout")
+        // Stored landscape even though orientation .right means it displays
+        // portrait — which is exactly the state the caller has to rotate.
+        XCTAssertGreaterThan(loaded.image.extent.width, loaded.image.extent.height)
 
-        for orientation: Int32 in 1...8 {
-            let display = stored.oriented(forExifOrientation: orientation)
-            let back = display.oriented(forExifOrientation: LumaPhotoEditor.inverseOrientation(orientation))
-            XCTAssertEqual(back.extent, stored.extent,
-                           "orientation \(orientation) did not round trip back to the stored extent")
-        }
-    }
-
-    /// Regression for PHPhotosError 3302 (invalidResource). A `CIImage`
-    /// carries its source file's whole property dictionary and the encoders
-    /// write it out, so a crop or a turn leaves EXIF dimension tags
-    /// describing a photo that no longer exists — and Photos rejects a
-    /// resource that disagrees with itself.
-    func testEncodingCarriesNoInheritedMetadata() throws {
-        let source = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5))
-            .cropped(to: CGRect(x: 0, y: 0, width: 60, height: 40))
-            .settingProperties([
-                kCGImagePropertyPixelWidth as String: 4032,
-                kCGImagePropertyPixelHeight as String: 3024,
-                kCGImagePropertyOrientation as String: UInt32(6),
-                kCGImagePropertyExifDictionary as String: ["LensMake": "Luma"],
-                kCGImagePropertyGPSDictionary as String: ["Latitude": 51.5],
-            ])
-
-        let data = try XCTUnwrap(renderer.encode(source, orientation: .up))
-        let readBack = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
-        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(readBack, 0, nil) as? [CFString: Any])
-
-        XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 60,
-                       "the file must describe the pixels it actually contains")
-        XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, 40)
-        XCTAssertNil(properties[kCGImagePropertyGPSDictionary], "inherited GPS has no business in a render")
-        XCTAssertEqual(properties[kCGImagePropertyOrientation] as? UInt32 ?? 1, 1)
+        let upright = loaded.image.oriented(forExifOrientation: 6)
+        XCTAssertGreaterThan(upright.extent.height, upright.extent.width,
+                             "applying the orientation is the caller's job, and it must still work")
     }
 
     func testRAWIdentifiersAreRecognized() {

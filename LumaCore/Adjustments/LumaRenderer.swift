@@ -363,22 +363,35 @@ enum LumaImageLoader {
         return CIImage(cgImage: cg)
     }
 
+    /// A loaded image, and whether it arrived already the right way up.
+    ///
+    /// The distinction is load-bearing. `CIRAWFilter` develops a DNG and
+    /// **applies the capture's orientation itself**, so the image it hands
+    /// back is already upright. `CIImage(contentsOf:)` does not — it returns
+    /// the file's stored pixels and leaves the orientation in the metadata.
+    /// A caller that treats the two the same rotates every RAW photo twice.
+    struct LoadedImage {
+        let image: CIImage
+        /// True when the loader has already applied the file's orientation.
+        let isUpright: Bool
+    }
+
     /// Loads from disk, developing RAW through `CIRAWFilter` when the file is
     /// one — this is what makes the sliders act on real sensor data rather
     /// than on a baked JPEG preview.
-    ///
-    /// Orientation is deliberately *not* applied here: the Photos editing
-    /// path carries the orientation separately, on
-    /// `PHContentEditingInput.fullSizeImageOrientation`, and applying it
-    /// twice rotates the render.
-    static func ciImage(contentsOf url: URL, typeIdentifier: String? = nil) -> CIImage? {
+    static func load(contentsOf url: URL, typeIdentifier: String? = nil) -> LoadedImage? {
         if isRAW(typeIdentifier: typeIdentifier) || isRAW(typeIdentifier: inferredTypeIdentifier(for: url)) {
             if let rawFilter = CIRAWFilter(imageURL: url), let output = rawFilter.outputImage {
-                return output
+                return LoadedImage(image: output, isUpright: true)
             }
             logger.debug("RAW develop unavailable for this file; falling back to the embedded image")
         }
-        return CIImage(contentsOf: url)
+        guard let image = CIImage(contentsOf: url) else { return nil }
+        return LoadedImage(image: image, isUpright: false)
+    }
+
+    static func ciImage(contentsOf url: URL, typeIdentifier: String? = nil) -> CIImage? {
+        load(contentsOf: url, typeIdentifier: typeIdentifier)?.image
     }
 
     private static func inferredTypeIdentifier(for url: URL) -> String? {
