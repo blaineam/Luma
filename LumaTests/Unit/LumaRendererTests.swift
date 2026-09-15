@@ -9,6 +9,7 @@
 
 import XCTest
 import CoreImage
+import ImageIO
 @testable import Luma
 
 final class LumaRendererTests: XCTestCase {
@@ -152,6 +153,38 @@ final class LumaRendererTests: XCTestCase {
         let data = renderer.jpegData(a, from: patch(0.4, 0.6, 0.8))
         XCTAssertNotNil(data)
         XCTAssertGreaterThan(data?.count ?? 0, 100)
+    }
+
+    /// Regression: a `CIImage` loaded from a file keeps the file's metadata,
+    /// and that metadata survives `oriented(forExifOrientation:)` — which
+    /// rotates the pixels but leaves the EXIF tag saying "rotate me". The
+    /// encoder then wrote the tag into the output and Photos rotated the
+    /// already-upright photo a second time, so every saved edit came back 90°
+    /// out.
+    func testEncodingClearsAStaleOrientationTag() throws {
+        let landscape = CIImage(color: CIColor(red: 0.4, green: 0.6, blue: 0.8))
+            .cropped(to: CGRect(x: 0, y: 0, width: 40, height: 20))
+        let tagged = landscape.settingProperties([kCGImagePropertyOrientation as String: UInt32(6)])
+        XCTAssertNotNil(tagged.properties[kCGImagePropertyOrientation as String])
+
+        var adjustments = LumaAdjustments()
+        adjustments.exposure = 0.2
+        let data = try XCTUnwrap(renderer.jpegData(adjustments, from: tagged))
+
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
+        XCTAssertEqual(orientation, 1, "a baked-in rotation must not also be described in metadata")
+        XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 40)
+        XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, 20)
+    }
+
+    func testEncodingLeavesAnUprightImageAlone() throws {
+        let data = try XCTUnwrap(renderer.jpegData(.identity, from: patch(0.5, 0.5, 0.5)))
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
+        XCTAssertEqual(orientation, 1)
     }
 
     func testRAWIdentifiersAreRecognized() {

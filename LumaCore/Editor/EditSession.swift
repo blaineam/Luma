@@ -40,7 +40,7 @@ final class EditSession: ObservableObject {
     @Published var styleTitle: String?
     @Published var styleIdentifier: String?
 
-    private let baseImage: CIImage
+    private let baseImage: CIImage?
     private let renderer = LumaRenderer.shared
     private let renderQueue = DispatchQueue(label: "com.blainemiller.Luma.preview", qos: .userInitiated)
     /// Bumped on every request; a finished render that is not the newest is
@@ -61,26 +61,37 @@ final class EditSession: ObservableObject {
                         intensity: intensity)
     }
 
-    init?(image: UIImage,
-          adjustments: LumaAdjustments = .identity,
-          intensity: Float = 100,
-          styleIdentifier: String? = nil,
-          styleTitle: String? = nil) {
-        guard let scaled = image.scaleImage(toLongEdge: EditSession.previewLongEdge) ?? image.fixOrientation() as UIImage?,
-              let ci = LumaImageLoader.ciImage(from: scaled) else { return nil }
-        self.baseImage = ci
+    /// Never fails. A photo Core Image cannot open still produces a session
+    /// so the editor can say so on screen — an editor that silently presents
+    /// nothing is the worst of the three outcomes, and it is exactly what a
+    /// failable initializer produced in the Photos extension.
+    init(image: UIImage,
+         adjustments: LumaAdjustments = .identity,
+         intensity: Float = 100,
+         styleIdentifier: String? = nil,
+         styleTitle: String? = nil) {
+        let scaled = image.scaleImage(toLongEdge: EditSession.previewLongEdge) ?? image.fixOrientation()
+        self.baseImage = LumaImageLoader.ciImage(from: scaled)
         self.original = scaled
         self.preview = scaled
         self.adjustments = adjustments
         self.intensity = intensity
         self.styleIdentifier = styleIdentifier
         self.styleTitle = styleTitle
-        if !adjustments.isIdentity { scheduleRender() }
+        if baseImage == nil {
+            logger.error("Core Image could not open this photo; the editor will show it as unavailable")
+        } else if !adjustments.isIdentity {
+            scheduleRender()
+        }
     }
+
+    /// False when the photo could not be opened for rendering.
+    var canRender: Bool { baseImage != nil }
 
     // MARK: - Rendering
 
     private func scheduleRender() {
+        guard baseImage != nil else { return }
         renderGeneration += 1
         guard !renderInFlight else {
             pendingRender = true
@@ -90,12 +101,13 @@ final class EditSession: ObservableObject {
     }
 
     private func startRender() {
+        guard baseImage != nil else { return }
         renderInFlight = true
         pendingRender = false
         isRendering = true
         let generation = renderGeneration
         let recipe = effectiveAdjustments
-        let base = baseImage
+        guard let base = baseImage else { return }
         let renderer = self.renderer
 
         renderQueue.async { [weak self] in
@@ -115,17 +127,104 @@ final class EditSession: ObservableObject {
         }
     }
 
+    // MARK: - Undo / redo
+
+    /// Everything one undo step restores.
+    struct Snapshot: Equatable {
+        var adjustments: LumaAdjustments
+        var intensity: Float
+        var styleIdentifier: String?
+        var styleTitle: String?
+    }
+
+    /// Deep enough to cover a working session, bounded so a long edit cannot
+    /// grow without limit.
+    private static let historyDepth = 60
+
+    @Published private(set) var canUndo = false
+    @Published private(set) var canRedo = false
+
+    private var undoStack: [Snapshot] = []
+    private var redoStack: [Snapshot] = []
+    /// The state a continuous gesture started from. A slider drag emits
+    /// dozens of values; undo should step over the whole drag, not unwind it
+    /// one frame at a time.
+    private var interactionStart: Snapshot?
+
+    var snapshot: Snapshot {
+        Snapshot(adjustments: adjustments,
+                 intensity: intensity,
+                 styleIdentifier: styleIdentifier,
+                 styleTitle: styleTitle)
+    }
+
+    private func restore(_ snapshot: Snapshot) {
+        styleIdentifier = snapshot.styleIdentifier
+        styleTitle = snapshot.styleTitle
+        intensity = snapshot.intensity
+        adjustments = snapshot.adjustments
+    }
+
+    private func pushUndo(_ snapshot: Snapshot) {
+        undoStack.append(snapshot)
+        if undoStack.count > Self.historyDepth { undoStack.removeFirst() }
+        redoStack.removeAll()
+        refreshHistoryFlags()
+    }
+
+    private func refreshHistoryFlags() {
+        canUndo = !undoStack.isEmpty
+        canRedo = !redoStack.isEmpty
+    }
+
+    /// Call when a continuous gesture starts (a slider grab, a curve drag).
+    func beginInteraction() {
+        guard interactionStart == nil else { return }
+        interactionStart = snapshot
+    }
+
+    /// Call when it ends. Records one step if anything actually moved.
+    func endInteraction() {
+        defer { interactionStart = nil }
+        guard let start = interactionStart, start != snapshot else { return }
+        pushUndo(start)
+    }
+
+    /// Wraps a discrete change (a reset, a style match) as one undo step.
+    func commit(_ change: () -> Void) {
+        let before = snapshot
+        change()
+        guard before != snapshot else { return }
+        pushUndo(before)
+    }
+
+    func undo() {
+        guard let previous = undoStack.popLast() else { return }
+        redoStack.append(snapshot)
+        restore(previous)
+        refreshHistoryFlags()
+    }
+
+    func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(snapshot)
+        restore(next)
+        refreshHistoryFlags()
+    }
+
     // MARK: - Editing operations
 
     func reset(_ slider: LumaAdjustments.Slider) {
-        adjustments[keyPath: slider.keyPath] = 0
+        commit { adjustments[keyPath: slider.keyPath] = 0 }
     }
 
     func resetAll() {
-        adjustments = .identity
-        intensity = 100
-        styleTitle = nil
-        styleIdentifier = nil
+        commit {
+            adjustments = .identity
+            intensity = 100
+            styleTitle = nil
+            styleIdentifier = nil
+        }
     }
 
     /// Fits a fresh recipe from a style photo. Runs off the main actor: a
@@ -138,9 +237,11 @@ final class EditSession: ObservableObject {
             let solved = StyleSolver.solve(reference: style, target: source)
             await MainActor.run { [weak self] in
                 guard let self else { return }
-                self.styleIdentifier = identifier
-                self.styleTitle = title
-                self.adjustments = solved
+                self.commit {
+                    self.styleIdentifier = identifier
+                    self.styleTitle = title
+                    self.adjustments = solved
+                }
                 self.isSolving = false
             }
         }

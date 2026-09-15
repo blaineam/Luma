@@ -150,6 +150,27 @@ class PhotoLibraryManager {
         return resultImage
     }
 
+    /// A thumbnail for browsing, not for editing.
+    ///
+    /// `fetchCurrent` asks for the high-quality format with network access
+    /// allowed, which on an iCloud-optimized library means a download per
+    /// photo before anything appears. The carousel only needs whatever is
+    /// already on device, right now.
+    func fetchThumbnail(for asset: PHAsset, targetSize: CGSize) -> UIImage? {
+        let options = PHImageRequestOptions()
+        options.version = .current
+        options.isSynchronous = true
+        options.deliveryMode = .opportunistic
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = false
+
+        var resultImage: UIImage?
+        imageManager.requestImage(for: asset, targetSize: targetSize, contentMode: .aspectFill, options: options) { image, _ in
+            if let image { resultImage = image }
+        }
+        return resultImage
+    }
+
     func fetchOriginal(for asset: PHAsset, targetSize: CGSize? = nil) -> UIImage? {
         let options = PHImageRequestOptions()
         options.version = .original
@@ -337,6 +358,27 @@ class PhotoLibraryManager {
         return mappedIdentifiers
     }
 
+    /// Local id → cloud id, keeping the pairing (unlike `localId2CloudId`,
+    /// which returns a bare list of whatever mapped successfully).
+    func localIdToCloudId(_ ids: [String]) -> [String: String] {
+        let localIdentifiers = ids.filter { !$0.isEmpty }
+        guard !localIdentifiers.isEmpty else { return [:] }
+        var mappings: [String: Result<PHCloudIdentifier, Error>] = [:]
+        if let exception = LumaExceptionCatcher.catchException({
+            mappings = PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: localIdentifiers)
+        }) {
+            logger.error("cloudIdentifierMappings raised \(exception.name.rawValue, privacy: .public)")
+            return [:]
+        }
+        var result: [String: String] = [:]
+        for (localId, outcome) in mappings {
+            if case .success(let cloudId) = outcome {
+                result[localId] = cloudId.stringValue
+            }
+        }
+        return result
+    }
+
    func cloudId2LocalId(_ ids: [String]) -> [String] {
        let assetCloudIdentifiers = ids.filter( { $0.count > 0}).map({ PHCloudIdentifier(stringValue: $0)})
        // Nothing survived the filter: skip the mapping call entirely. It is a
@@ -383,6 +425,37 @@ class PhotoLibraryManager {
        return localIDs
    }
     
+    /// Metadata for many assets at once.
+    ///
+    /// The per-asset call underneath does a synchronous XPC round trip into
+    /// the Photos daemon *and* an iCloud key-value-store sync. Doing that
+    /// once per thumbnail is what made a cold launch sit on an empty
+    /// carousel; this does one of each for the whole batch.
+    func getImageMetadata(for assets: [PHAsset]) -> [String: [String: Any]] {
+        guard !assets.isEmpty else { return [:] }
+        let localIds = assets.map(\.localIdentifier)
+        let cloudIds = localIdToCloudId(localIds)
+
+        return Self.kvsQueue.sync {
+            NSUbiquitousKeyValueStore.default.synchronize()
+            guard let metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: Any] else {
+                return [:]
+            }
+            var result: [String: [String: Any]] = [:]
+            for localId in localIds {
+                let key = cloudIds[localId] ?? localId
+                if let encrypted = metaStore[key] as? String {
+                    result[localId] = decryptMetadata(encrypted) ?? [:]
+                } else if let plain = metaStore[key] as? [String: Any] {
+                    result[localId] = plain
+                } else {
+                    result[localId] = [:]
+                }
+            }
+            return result
+        }
+    }
+
     func getImageMetadata(for asset: PHAsset) -> [String: Any]? {
         let aid = localId2CloudId([asset.localIdentifier]).first ?? asset.localIdentifier
         return Self.kvsQueue.sync {

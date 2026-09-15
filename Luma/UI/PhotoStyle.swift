@@ -142,20 +142,28 @@ class PhotoStyleModel: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             var tempResults: [PhotoStyle] = []
             let assets = PhotoLibraryManager.shared.fetchEdits()
-            for (index, asset) in assets.enumerated() {
-                if limited && index >= 6 { break }
+            let shown = limited ? Array(assets.prefix(6)) : assets
+            // One metadata round trip for the whole batch: the per-asset call
+            // underneath does a synchronous XPC hop into the Photos daemon
+            // plus an iCloud KVS sync, and doing that per thumbnail is what
+            // kept the carousel empty on a cold launch.
+            let metadataByAsset = PhotoLibraryManager.shared.getImageMetadata(for: shown)
+
+            for (index, asset) in shown.enumerated() {
                 autoreleasepool {
-                    let developed = PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 640, height: 640))
-                    var edit: (String?, UIImage?)? = (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 256, height: 256)))
+                    // Thumbnails come from whatever is already on device —
+                    // the carousel is for browsing, and waiting on an iCloud
+                    // download per photo is what made it slow to appear.
+                    let developed = PhotoLibraryManager.shared.fetchThumbnail(for: asset, targetSize: CGSize(width: 640, height: 640))
+                    var edit: (String?, UIImage?)? = (asset.localIdentifier,
+                                                      PhotoLibraryManager.shared.fetchThumbnail(for: asset, targetSize: CGSize(width: 256, height: 256)))
                     var ref : (String?, UIImage?)?
                     var intensity: Float = 70.0
-                    guard let metadata = PhotoLibraryManager.shared.getImageMetadata(for: asset) else {
-                        return
-                    }
+                    let metadata = metadataByAsset[asset.localIdentifier] ?? [:]
                     if let styleId = metadata["LumaStyleAssetId"] as? String, !styleId.isEmpty {
                         let refId = PhotoLibraryManager.shared.cloudId2LocalId([styleId]).first ?? styleId
                         if !refId.isEmpty, let refAsset = PhotoLibraryManager.shared.asset(id: refId) {
-                            ref = (refId, PhotoLibraryManager.shared.fetchCurrent(for: refAsset, targetSize: CGSize(width: 256, height: 256)))
+                            ref = (refId, PhotoLibraryManager.shared.fetchThumbnail(for: refAsset, targetSize: CGSize(width: 256, height: 256)))
                         }
                     }
                     if let intensityStr = metadata["LumaIntensity"] as? String,
@@ -166,16 +174,16 @@ class PhotoStyleModel: ObservableObject {
                         let originalId = PhotoLibraryManager.shared.cloudId2LocalId([originalAssetId]).first ?? originalAssetId
                         if !originalId.isEmpty {
                             let originalAsset = PhotoLibraryManager.shared.asset(id: originalId) ?? asset
-                            edit = (originalId, PhotoLibraryManager.shared.fetchOriginal(for: originalAsset, targetSize: CGSize(width: 256, height: 256)) ?? PhotoLibraryManager.shared.fetchCurrent(for: originalAsset, targetSize: CGSize(width: 256, height: 256)))
+                            edit = (originalId, PhotoLibraryManager.shared.fetchThumbnail(for: originalAsset, targetSize: CGSize(width: 256, height: 256)))
                         }
                     }
                     // Restore the recipe so a previous edit reopens with its
                     // sliders intact rather than as a finished picture.
                     let adjustments = LumaEditSaver.adjustments(from: metadata) ?? .identity
-                    let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1?.scaleImage(toWidth: 256),edit: edit?.1?.scaleImage(toWidth: 256), developed: developed, adjustments: adjustments, intensity: intensity)
+                    let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1, edit: edit?.1, developed: developed, adjustments: adjustments, intensity: intensity)
                     tempResults.append(photoStyle)
-                    
-                    if index % 10 == 0 || index == assets.count - 1 {
+
+                    if index % 3 == 0 || index == shown.count - 1 {
                         let batch = tempResults
                         tempResults = []
                         DispatchQueue.main.async {
@@ -184,7 +192,7 @@ class PhotoStyleModel: ObservableObject {
                     }
                 }
             }
-            
+
             if limited {
                 DispatchQueue.main.async {
                     while model.results.count < 6 {

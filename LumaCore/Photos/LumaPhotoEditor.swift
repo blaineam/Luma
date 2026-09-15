@@ -100,6 +100,10 @@ enum LumaPhotoEditor {
             // Live Photos and a few other kinds only vend a display image.
             return input.displaySizeImage.flatMap { LumaImageLoader.ciImage(from: $0) }
         }
+        // Orientation is applied here, baking it into the pixels. The
+        // encoder clears the now-stale EXIF tag on the way out (see
+        // LumaRenderer.encodable) — leaving it would rotate the saved photo
+        // a second time.
         let image = LumaImageLoader.ciImage(contentsOf: url, typeIdentifier: input.uniformTypeIdentifier)
         return image?.oriented(forExifOrientation: input.fullSizeImageOrientation)
     }

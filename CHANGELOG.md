@@ -16,6 +16,18 @@
 - **Match a Style works inside Photos too.** The style library moved from the app's Documents directory into a shared App Group container (`group.com.blainemiller.Luma`), so the extension reads the same styles, names and ordering the app shows. Existing libraries are moved across on first launch — the migration is idempotent and merges rather than replaces, so an interrupted run resumes without losing styles.
 - The engine moved to `LumaCore/`, a filesystem-synchronized group compiled into both the app and the extension.
 
+- **Undo and redo, per step.** A whole slider drag is one step, not one per emitted value; resets, curve drags, mixer changes, an intensity change and a style match are each one step too. Bounded at 60 steps.
+- **Pinch to zoom and drag to pan the preview**, with double-tap to zoom in or back to fit, and panning bounded so the photo can't be dragged off screen.
+- **Compare is a toggle, not a press-and-hold.** The old gesture fought with panning and could strand you on the original if it lost its `onEnded`. Both images share one transform, so you can zoom into a detail and flip back and forth on exactly that detail.
+- **The editor lays out for the screen it's on.** Once there's width to spare — landscape, iPad, a Mac window — the controls move into a panel beside the photo instead of squeezing it from below.
+
+### Fixed
+- **Saved edits came back rotated 90°.** A `CIImage` loaded from a file keeps that file's metadata, and the metadata survives `oriented(forExifOrientation:)` — which rotates the *pixels* but leaves the EXIF tag saying "rotate me". `CIContext`'s encoders wrote that tag into the output, so Photos rotated the already-upright result a second time. The encoders now clear it.
+- **The Adjust editor came up blank the first time it was opened.** It was presented with `.sheet(isPresented:)` while its content read a *separate* optional holding the photo, so SwiftUI built the sheet body once before the photo was there. It's bound to the value now.
+- **The Photos extension showed a black sheet and never loaded.** `EditSession`'s initializer was failable, and the extension returned from `startContentEditing` without installing anything when it failed — a blank screen with no way to tell whether it was loading, broken or empty. The session no longer fails; a photo Core Image can't open now says so on screen, and every path through `startContentEditing` installs a view.
+- **Cold launch sat on an empty carousel.** Reading previous edits did a synchronous XPC hop into the Photos daemon plus an iCloud key-value-store sync *per thumbnail*, and asked for high-quality images with network access allowed — an iCloud download each before anything appeared. Metadata is now one round trip for the batch, and thumbnails come from whatever is already on device.
+- The photo picker button is labelled **Edit** rather than "Edits".
+
 ### Changed
 - App Intents (**Apply Style**, and the in-app batch) develop through the new solver and renderer, so a Shortcut produces the same edit as the app.
 - The in-app usage guide describes the Adjust editor in place of the old style-swap button (the style picker moved inside the editor).

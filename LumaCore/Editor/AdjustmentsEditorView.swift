@@ -6,17 +6,22 @@
 //  there it is an ordinary photo editor — Light, Color, Detail, Effects,
 //  plus curves, an eight-band colour mixer and split toning.
 //
+//  The layout follows the shape of the screen rather than the device: on a
+//  narrow portrait screen the controls sit under the photo, and as soon as
+//  there is width to spare (landscape, iPad, a Mac window) they move into a
+//  panel beside it so the photo keeps the room it needs.
+//
 
 import SwiftUI
 import Photos
 
-/// The editor proper: preview on top, controls below. No navigation chrome
-/// of its own, because the Photos editing extension supplies its own Cancel
-/// and Done — this view is embedded directly there and wrapped in a
+/// The editor proper: preview and controls. No navigation chrome of its
+/// own, because the Photos editing extension supplies its own Cancel and
+/// Done — this view is embedded directly there and wrapped in a
 /// `NavigationStack` by `AdjustmentsEditorView` inside the app.
 struct AdjustmentsEditorContent: View {
 
-    /// The sections along the bottom of the editor.
+    /// The sections along the bottom (or down the side) of the editor.
     enum Section: String, CaseIterable, Identifiable {
         case light, color, detail, effects, curves, mixer, toning
         var id: String { rawValue }
@@ -64,14 +69,40 @@ struct AdjustmentsEditorContent: View {
 
     private var styles: [StylePickerItem] { styleLibrary.items }
 
+    /// Width at which the controls earn their own panel beside the photo.
+    private static let sidePanelThreshold: CGFloat = 640
+    private static let sidePanelWidth: CGFloat = 360
+
     @State private var section: Section = .light
     @State private var isComparing = false
     @State private var isStylePickerPresented = false
 
+    /// One undo step per gesture, not one per emitted value.
+    private var interaction: EditInteraction {
+        EditInteraction(began: { session.beginInteraction() },
+                        ended: { session.endInteraction() })
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            previewArea
-            controlArea
+        GeometryReader { geometry in
+            let usesSidePanel = geometry.size.width >= Self.sidePanelThreshold
+                && geometry.size.width > geometry.size.height
+
+            if usesSidePanel {
+                HStack(spacing: 0) {
+                    previewArea
+                        .frame(maxWidth: .infinity)
+                    Divider()
+                    controlPanel
+                        .frame(width: min(Self.sidePanelWidth, geometry.size.width * 0.45))
+                }
+            } else {
+                VStack(spacing: 0) {
+                    previewArea
+                    controlPanel
+                        .frame(height: min(430, geometry.size.height * 0.52))
+                }
+            }
         }
         .sheet(isPresented: $isStylePickerPresented) {
             StyleGridPicker(items: styles) { item in
@@ -83,48 +114,61 @@ struct AdjustmentsEditorContent: View {
 
     // MARK: - Preview
 
+    @ViewBuilder
     private var previewArea: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             Color(UIColor.systemBackground)
-            Image(uiImage: isComparing ? session.original : session.preview)
-                .resizable()
-                .scaledToFit()
-                .padding(8)
-                // Press and hold anywhere on the photo to see the original —
-                // the comparison every editor has and nobody labels.
-                .gesture(
-                    LongPressGesture(minimumDuration: 0.12)
-                        .sequenced(before: DragGesture(minimumDistance: 0))
-                        .onChanged { _ in isComparing = true }
-                        .onEnded { _ in isComparing = false }
+
+            if session.canRender {
+                ZoomablePreview(edited: session.preview,
+                                original: session.original,
+                                isComparing: $isComparing)
+                    .padding(6)
+            } else {
+                ContentUnavailableView(
+                    String(localized: "Can't Open This Photo"),
+                    systemImage: "exclamationmark.triangle",
+                    description: Text("Luma couldn't read this photo's image data, so there's nothing to adjust.")
                 )
-            if isComparing {
-                VStack {
-                    Spacer()
-                    Text("Original")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .padding(.bottom, 14)
+            }
+
+            HStack(spacing: 8) {
+                compareButton
+                Spacer()
+                if session.isRendering {
+                    ProgressView().controlSize(.small)
                 }
             }
-            if session.isRendering {
-                VStack {
-                    HStack {
-                        Spacer()
-                        ProgressView().controlSize(.small).padding(10)
-                    }
-                    Spacer()
-                }
-            }
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
         }
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// A toggle, not a press-and-hold: holding meant you could never look at
+    /// the original with both hands free, and a gesture that loses its
+    /// `onEnded` leaves you stuck on the original with no way back.
+    private var compareButton: some View {
+        Button {
+            isComparing.toggle()
+        } label: {
+            Label(isComparing ? String(localized: "Original") : String(localized: "Edited"),
+                  systemImage: isComparing ? "photo" : "wand.and.stars")
+                .font(.footnote.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(.ultraThinMaterial, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!session.canRender || session.adjustments.isIdentity)
+        .opacity(session.adjustments.isIdentity ? 0.45 : 1)
+        .accessibilityLabel(Text("Compare with the original"))
+        .accessibilityValue(isComparing ? Text("Showing the original") : Text("Showing the edit"))
     }
 
     // MARK: - Controls
 
-    private var controlArea: some View {
+    private var controlPanel: some View {
         VStack(spacing: 0) {
             Divider()
             summaryBar
@@ -133,16 +177,17 @@ struct AdjustmentsEditorContent: View {
                 VStack(spacing: 10) {
                     switch section {
                     case .curves:
-                        ToneCurvesEditor(curves: $session.adjustments.curves)
+                        ToneCurvesEditor(curves: $session.adjustments.curves, interaction: interaction)
                     case .mixer:
-                        ColorMixerEditor(mixer: $session.adjustments.colorMixer)
+                        ColorMixerEditor(mixer: $session.adjustments.colorMixer, interaction: interaction)
                     case .toning:
-                        SplitToningEditor(toning: $session.adjustments.splitToning)
+                        SplitToningEditor(toning: $session.adjustments.splitToning, interaction: interaction)
                     default:
                         if let group = section.group {
                             ForEach(LumaAdjustments.sliders(in: group)) { slider in
                                 AdjustmentSliderRow(slider: slider,
-                                                    value: binding(for: slider))
+                                                    value: binding(for: slider),
+                                                    interaction: interaction)
                             }
                         }
                     }
@@ -150,19 +195,34 @@ struct AdjustmentsEditorContent: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
             }
-            .frame(height: 280)
             Divider()
             sectionBar
         }
         .background(Color(UIColor.systemBackground))
     }
 
-    /// Intensity plus the style affordances. Intensity scales the whole
-    /// recipe rather than fading a rendered image over the original, so
-    /// every slider stays meaningful at any setting.
+    /// Undo/redo, the style affordances, and intensity. Intensity scales the
+    /// whole recipe rather than fading a rendered image over the original,
+    /// so every slider stays meaningful at any setting.
     private var summaryBar: some View {
         VStack(spacing: 6) {
-            HStack {
+            HStack(spacing: 10) {
+                Button {
+                    session.undo()
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .disabled(!session.canUndo)
+                .accessibilityLabel(Text("Undo"))
+
+                Button {
+                    session.redo()
+                } label: {
+                    Image(systemName: "arrow.uturn.forward")
+                }
+                .disabled(!session.canRedo)
+                .accessibilityLabel(Text("Redo"))
+
                 if !styles.isEmpty {
                     Button {
                         isStylePickerPresented = true
@@ -170,18 +230,23 @@ struct AdjustmentsEditorContent: View {
                         Label(session.styleTitle == nil ? String(localized: "Match a Style") : String(localized: "Change Style"),
                               systemImage: "photo.artframe")
                             .font(.footnote)
+                            .lineLimit(1)
                     }
                     .buttonStyle(.bordered)
                     .disabled(session.isSolving)
                 }
-                Spacer()
+
+                Spacer(minLength: 4)
+
                 Text(changeSummary)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
                 Button(role: .destructive) {
                     session.resetAll()
                 } label: {
-                    Image(systemName: "arrow.uturn.backward.circle")
+                    Image(systemName: "arrow.counterclockwise")
                 }
                 .disabled(session.adjustments.isIdentity)
                 .accessibilityLabel(Text("Reset all adjustments"))
@@ -191,7 +256,10 @@ struct AdjustmentsEditorContent: View {
                 HStack(spacing: 10) {
                     Text("Intensity").font(.footnote)
                     Slider(value: Binding(get: { Double(session.intensity) },
-                                          set: { session.intensity = Float($0) }), in: 0...100)
+                                          set: { session.intensity = Float($0) }), in: 0...100,
+                           onEditingChanged: { editing in
+                               editing ? session.beginInteraction() : session.endInteraction()
+                           })
                     Text(verbatim: "\(Int(session.intensity))%")
                         .font(.footnote.monospacedDigit())
                         .frame(width: 40, alignment: .trailing)
@@ -245,7 +313,6 @@ struct AdjustmentsEditorContent: View {
     }
 }
 
-
 /// The in-app presentation: the same editor, wrapped in navigation chrome
 /// with Cancel / Done.
 struct AdjustmentsEditorView: View {
@@ -255,15 +322,14 @@ struct AdjustmentsEditorView: View {
 
     let onSave: (LumaEditPayload) -> Void
 
-    init?(image: UIImage,
-          payload: LumaEditPayload? = nil,
-          onSave: @escaping (LumaEditPayload) -> Void) {
-        guard let session = EditSession(image: image,
-                                        adjustments: payload?.adjustments ?? .identity,
-                                        intensity: payload?.intensity ?? 100,
-                                        styleIdentifier: payload?.styleIdentifier,
-                                        styleTitle: payload?.styleTitle) else { return nil }
-        _session = StateObject(wrappedValue: session)
+    init(image: UIImage,
+         payload: LumaEditPayload? = nil,
+         onSave: @escaping (LumaEditPayload) -> Void) {
+        _session = StateObject(wrappedValue: EditSession(image: image,
+                                                         adjustments: payload?.adjustments ?? .identity,
+                                                         intensity: payload?.intensity ?? 100,
+                                                         styleIdentifier: payload?.styleIdentifier,
+                                                         styleTitle: payload?.styleTitle))
         self.onSave = onSave
     }
 

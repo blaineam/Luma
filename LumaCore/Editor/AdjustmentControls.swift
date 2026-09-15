@@ -9,6 +9,22 @@
 
 import SwiftUI
 
+/// Brackets a continuous gesture so undo records the whole drag as one step
+/// instead of one step per emitted value.
+struct EditInteraction {
+    var began: () -> Void = {}
+    var ended: () -> Void = {}
+
+    static let none = EditInteraction()
+
+    /// Wraps a discrete change (a reset, a swatch tap) as a single step.
+    func discrete(_ change: () -> Void) {
+        began()
+        change()
+        ended()
+    }
+}
+
 // MARK: - Slider row
 
 /// One adjustment. Shows its value the way editors do (0 in the middle for
@@ -17,6 +33,7 @@ import SwiftUI
 struct AdjustmentSliderRow: View {
     let slider: LumaAdjustments.Slider
     @Binding var value: Float
+    var interaction: EditInteraction = .none
 
     private var displayValue: Int { Int((value * 100).rounded()) }
 
@@ -33,20 +50,21 @@ struct AdjustmentSliderRow: View {
             }
             Slider(value: Binding(get: { Double(value) },
                                   set: { value = Float($0) }),
-                   in: Double(slider.range.lowerBound)...Double(slider.range.upperBound))
+                   in: Double(slider.range.lowerBound)...Double(slider.range.upperBound),
+                   onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
             .tint(.accentColor)
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { value = 0 }
+        .onTapGesture(count: 2) { interaction.discrete { value = 0 } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(slider.localizedName)
         .accessibilityValue(Text(verbatim: "\(displayValue)"))
         .accessibilityAdjustableAction { direction in
-            let step: Float = slider.isBipolar ? 0.05 : 0.05
+            let step: Float = 0.05
             switch direction {
-            case .increment: value = min(value + step, slider.range.upperBound)
-            case .decrement: value = max(value - step, slider.range.lowerBound)
+            case .increment: interaction.discrete { value = min(value + step, slider.range.upperBound) }
+            case .decrement: interaction.discrete { value = max(value - step, slider.range.lowerBound) }
             default: break
             }
         }
@@ -60,6 +78,7 @@ struct AdjustmentSliderRow: View {
 struct ToneCurveEditor: View {
     @Binding var curve: ToneCurvePoints
     var tint: Color = .primary
+    var interaction: EditInteraction = .none
 
     @State private var draggingIndex: Int?
 
@@ -87,12 +106,16 @@ struct ToneCurveEditor: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
+                        if draggingIndex == nil { interaction.began() }
                         let index = draggingIndex ?? nearestIndex(to: drag.startLocation, in: rect)
                         draggingIndex = index
                         let normalized = Float(1 - (drag.location.y - rect.minY) / rect.height)
                         curve.values[index] = min(max(normalized, 0), 1)
                     }
-                    .onEnded { _ in draggingIndex = nil }
+                    .onEnded { _ in
+                        draggingIndex = nil
+                        interaction.ended()
+                    }
             )
         }
         .aspectRatio(1, contentMode: .fit)
@@ -150,6 +173,7 @@ struct ToneCurveEditor: View {
 /// The four curves with a channel picker.
 struct ToneCurvesEditor: View {
     @Binding var curves: ToneCurves
+    var interaction: EditInteraction = .none
     @State private var channel = Channel.master
 
     enum Channel: String, CaseIterable, Identifiable {
@@ -191,11 +215,11 @@ struct ToneCurvesEditor: View {
             }
             .pickerStyle(.segmented)
 
-            ToneCurveEditor(curve: binding, tint: channel.tint)
+            ToneCurveEditor(curve: binding, tint: channel.tint, interaction: interaction)
                 .frame(maxHeight: 240)
 
             Button(role: .destructive) {
-                binding.wrappedValue = ToneCurvePoints()
+                interaction.discrete { binding.wrappedValue = ToneCurvePoints() }
             } label: {
                 Label("Reset \(channel.localizedName) Curve", systemImage: "arrow.uturn.backward")
             }
@@ -211,6 +235,7 @@ struct ToneCurvesEditor: View {
 /// keeps it obvious which pixels a slider is about to move.
 struct ColorMixerEditor: View {
     @Binding var mixer: ColorMixer
+    var interaction: EditInteraction = .none
     @State private var band: HueBand = .red
 
     var body: some View {
@@ -253,7 +278,7 @@ struct ColorMixerEditor: View {
                 set: { mixer[band].luminance = $0 }))
 
             Button(role: .destructive) {
-                mixer[band] = ColorMixerBand()
+                interaction.discrete { mixer[band] = ColorMixerBand() }
             } label: {
                 Label("Reset \(band.localizedName)", systemImage: "arrow.uturn.backward")
             }
@@ -272,10 +297,11 @@ struct ColorMixerEditor: View {
                     .foregroundStyle(value.wrappedValue == 0 ? .secondary : Color.accentColor)
             }
             Slider(value: Binding(get: { Double(value.wrappedValue) },
-                                  set: { value.wrappedValue = Float($0) }), in: -1...1)
+                                  set: { value.wrappedValue = Float($0) }), in: -1...1,
+                   onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
         }
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { value.wrappedValue = 0 }
+        .onTapGesture(count: 2) { interaction.discrete { value.wrappedValue = 0 } }
     }
 
     private func color(for band: HueBand) -> Color {
@@ -288,6 +314,7 @@ struct ColorMixerEditor: View {
 
 struct SplitToningEditor: View {
     @Binding var toning: SplitToning
+    var interaction: EditInteraction = .none
 
     var body: some View {
         VStack(spacing: 16) {
@@ -307,10 +334,11 @@ struct SplitToningEditor: View {
                         .foregroundStyle(toning.balance == 0 ? .secondary : Color.accentColor)
                 }
                 Slider(value: Binding(get: { Double(toning.balance) },
-                                      set: { toning.balance = Float($0) }), in: -1...1)
+                                      set: { toning.balance = Float($0) }), in: -1...1,
+                       onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
             }
             .contentShape(Rectangle())
-            .onTapGesture(count: 2) { toning.balance = 0 }
+            .onTapGesture(count: 2) { interaction.discrete { toning.balance = 0 } }
         }
     }
 
@@ -325,7 +353,8 @@ struct SplitToningEditor: View {
                     .opacity(Double(0.25 + strength.wrappedValue * 0.75))
             }
             Slider(value: Binding(get: { Double(hue.wrappedValue) },
-                                  set: { hue.wrappedValue = Float($0) }), in: 0...360)
+                                  set: { hue.wrappedValue = Float($0) }), in: 0...360,
+                   onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
             .background(
                 LinearGradient(colors: stride(from: 0, through: 360, by: 30).map { color(forHue: Float($0)) },
                                startPoint: .leading, endPoint: .trailing)
@@ -335,7 +364,8 @@ struct SplitToningEditor: View {
             HStack {
                 Text("Strength").font(.subheadline)
                 Slider(value: Binding(get: { Double(strength.wrappedValue) },
-                                      set: { strength.wrappedValue = Float($0) }), in: 0...1)
+                                      set: { strength.wrappedValue = Float($0) }), in: 0...1,
+                       onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
             }
         }
     }

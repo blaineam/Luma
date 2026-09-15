@@ -13,6 +13,7 @@
 
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import ImageIO
 import CoreGraphics
 import UIKit
 import os
@@ -183,11 +184,27 @@ final class LumaRenderer: @unchecked Sendable {
         return UIImage(cgImage: rendered, scale: image.scale, orientation: .up)
     }
 
+    /// Strips a stale EXIF orientation before encoding.
+    ///
+    /// A `CIImage` loaded from a file keeps the file's metadata in
+    /// `properties`, and that metadata survives `oriented(forExifOrientation:)`
+    /// — which rotates the *pixels* but leaves the tag saying "rotate me".
+    /// `CIContext`'s encoders write those properties into the output, so the
+    /// decoder rotates the already-upright result a second time and the saved
+    /// photo comes back 90° out. Observed on save; the tag has to go.
+    private func encodable(_ image: CIImage) -> CIImage {
+        var properties = image.properties
+        guard let existing = properties[kCGImagePropertyOrientation as String] as? UInt32,
+              existing != CGImagePropertyOrientation.up.rawValue else { return image }
+        properties[kCGImagePropertyOrientation as String] = CGImagePropertyOrientation.up.rawValue
+        return image.settingProperties(properties)
+    }
+
     /// Renders straight to JPEG data at the given quality — the path used
     /// when writing a `PHContentEditingOutput`, which avoids a round trip
     /// through `UIImage`.
     func jpegData(_ adjustments: LumaAdjustments, from input: CIImage, quality: CGFloat = 0.95) -> Data? {
-        let output = apply(adjustments, to: input)
+        let output = encodable(apply(adjustments, to: input))
         guard output.extent.isRenderable else { return nil }
         return context.jpegRepresentation(of: output,
                                           colorSpace: workingColorSpace,
@@ -198,7 +215,7 @@ final class LumaRenderer: @unchecked Sendable {
     /// to JPEG so a save can never fail purely on format.
     func imageData(_ adjustments: LumaAdjustments, from input: CIImage, preferHEIF: Bool, quality: CGFloat = 0.95) -> Data? {
         if preferHEIF {
-            let output = apply(adjustments, to: input)
+            let output = encodable(apply(adjustments, to: input))
             guard output.extent.isRenderable else { return nil }
             if let heif = context.heifRepresentation(of: output,
                                                      format: .RGBA8,

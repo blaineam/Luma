@@ -100,7 +100,7 @@ struct ContentView: View {
                                 }
                             }
                         }) {
-                            Text("Edits")
+                            Text("Edit")
                                 .padding(.vertical, 4)
                                 .padding(.horizontal, 8)
                                 .background(Color.green)

@@ -13,6 +13,15 @@ import UniformTypeIdentifiers
 
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "EditCard")
 
+/// What the editor sheet needs, as one value. Presenting on the value
+/// itself is what keeps the sheet from being built before the photo is
+/// ready — see the `.sheet(item:)` below.
+private struct EditorRequest: Identifiable {
+    let id = UUID()
+    let image: UIImage
+    let payload: LumaEditPayload?
+}
+
 struct EditCard: View {
     var editCardId: UUID
     @ObservedObject var resultsModel: PhotoStyleModel
@@ -22,8 +31,7 @@ struct EditCard: View {
     @Binding var isDone: Bool
     @State private var isVisible = false
     @State private var showTools: Bool = false
-    @State private var isEditorPresented = false
-    @State private var editorImage: UIImage?
+    @State private var editorRequest: EditorRequest?
     
     var body: some View {
         if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
@@ -225,13 +233,15 @@ struct EditCard: View {
             .onAppear {
                 isVisible = true
             }
-            .sheet(isPresented: $isEditorPresented) {
-                if let editorImage,
-                   let editor = AdjustmentsEditorView(image: editorImage,
-                                                      payload: payload(for: editCardId),
-                                                      onSave: { saved in applyEditorResult(saved) }) {
-                    editor
-                }
+            // Bound to the value, not to a separate Bool: a
+            // `.sheet(isPresented:)` whose content reads a *different* piece
+            // of state races it, and SwiftUI builds the sheet body once with
+            // the image still nil — which is why the editor came up blank the
+            // first time and was fine after.
+            .sheet(item: $editorRequest) { request in
+                AdjustmentsEditorView(image: request.image,
+                                      payload: request.payload,
+                                      onSave: { saved in applyEditorResult(saved) })
             }
         }else {
             Spacer()
@@ -264,9 +274,9 @@ struct EditCard: View {
                     ?? style.edit
             }
             guard let source else { return }
+            let request = EditorRequest(image: source, payload: payload(for: style.id))
             DispatchQueue.main.async {
-                editorImage = source
-                isEditorPresented = true
+                editorRequest = request
             }
         }
     }

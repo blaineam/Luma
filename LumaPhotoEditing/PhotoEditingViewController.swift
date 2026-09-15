@@ -23,6 +23,12 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 
 final class PhotoEditingViewController: UIViewController, PHContentEditingController {
 
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+    }
+
+
     private var input: PHContentEditingInput?
     private var session: EditSession?
     private var hostingController: UIHostingController<AnyView>?
@@ -42,26 +48,37 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
     }
 
     func startContentEditing(with contentEditingInput: PHContentEditingInput, placeholderImage: UIImage) {
+        logger.log("startContentEditing: displaySize=\(contentEditingInput.displaySizeImage != nil, privacy: .public) type=\(contentEditingInput.uniformTypeIdentifier ?? "nil", privacy: .public) hasLumaPayload=\(LumaEditPayload.canDecode(contentEditingInput.adjustmentData), privacy: .public)")
         self.input = contentEditingInput
 
         let payload = LumaEditPayload.decode(contentEditingInput.adjustmentData)
         openingPayload = payload
 
         let displayImage = contentEditingInput.displaySizeImage ?? placeholderImage
-        guard let session = EditSession(image: displayImage,
-                                        adjustments: payload?.adjustments ?? .identity,
-                                        intensity: payload?.intensity ?? 100,
-                                        styleIdentifier: payload?.styleIdentifier,
-                                        styleTitle: payload?.styleTitle) else {
-            logger.error("Could not prepare an edit session for this photo")
-            return
-        }
+        let session = EditSession(image: displayImage,
+                                  adjustments: payload?.adjustments ?? .identity,
+                                  intensity: payload?.intensity ?? 100,
+                                  styleIdentifier: payload?.styleIdentifier,
+                                  styleTitle: payload?.styleTitle)
         self.session = session
 
-        // The style library lives in the shared App Group container, so
-        // Match a Style works here exactly as it does in the app.
-        let editor = AdjustmentsEditorContent(session: session, styleLibrary: styleLibrary)
-        let host = UIHostingController(rootView: AnyView(editor))
+        // Match a Style works here because the style library lives in the
+        // shared App Group container.
+        install(AdjustmentsEditorContent(session: session, styleLibrary: styleLibrary))
+        logger.log("startContentEditing: editor installed, canRender=\(session.canRender, privacy: .public)")
+    }
+
+    /// Puts a SwiftUI view on screen. Every exit from `startContentEditing`
+    /// goes through here — an extension that returns without installing
+    /// anything shows the user a blank sheet with no way to tell whether it
+    /// is loading, broken, or empty.
+    private func install(_ content: some View) {
+        hostingController?.willMove(toParent: nil)
+        hostingController?.view.removeFromSuperview()
+        hostingController?.removeFromParent()
+
+        let host = UIHostingController(rootView: AnyView(content))
+        host.view.backgroundColor = .systemBackground
         hostingController = host
 
         addChild(host)
@@ -74,6 +91,7 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
             host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
         host.didMove(toParent: self)
+        view.layoutIfNeeded()
     }
 
     func finishContentEditing(completionHandler: @escaping (PHContentEditingOutput?) -> Void) {
