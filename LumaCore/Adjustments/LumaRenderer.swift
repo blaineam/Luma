@@ -179,15 +179,19 @@ final class LumaRenderer: @unchecked Sendable {
     /// pays for a segmentation.
     func apply(_ recipe: LumaRecipe, to input: CIImage, masks: MaskCache? = nil) -> CIImage {
         let clean = recipe.sanitized()
-        var image = apply(clean.base, to: input)
+        // Reframing first: everything downstream — a vignette's centre, a
+        // gradient mask's coordinates, the statistics a style is fitted
+        // against — should be about the picture as framed, not as shot.
+        let framed = GeometryRenderer.apply(clean.geometry, to: input)
+        var image = apply(clean.base, to: framed)
         let layers = clean.activeLayers
         guard !layers.isEmpty else { return image }
-        let extent = input.extent
+        let extent = framed.extent
         guard extent.isRenderable else { return image }
 
         for layer in layers {
             guard let mask = MaskRenderer.mask(for: layer,
-                                               source: input,
+                                               source: framed,
                                                current: image,
                                                extent: extent,
                                                cache: masks) else { continue }
@@ -207,7 +211,6 @@ final class LumaRenderer: @unchecked Sendable {
                            layer: MaskedLayer,
                            on input: CIImage,
                            masks: MaskCache? = nil) -> CIImage {
-        let extent = input.extent
         // Visualize the mask itself, not the layer's opacity-dimmed version:
         // a layer at 20% would otherwise be nearly invisible to inspect.
         var probe = layer
@@ -215,12 +218,14 @@ final class LumaRenderer: @unchecked Sendable {
         probe.isEnabled = true
         probe.adjustments = LumaAdjustments()
         let rendered = apply(recipe, to: input, masks: masks)
-        guard extent.isRenderable,
-              let mask = MaskRenderer.mask(for: probe, source: input, current: rendered,
-                                           extent: extent, cache: masks) else {
+        let framed = GeometryRenderer.apply(recipe.sanitized().geometry, to: input)
+        let croppedExtent = framed.extent
+        guard croppedExtent.isRenderable,
+              let mask = MaskRenderer.mask(for: probe, source: framed, current: rendered,
+                                           extent: croppedExtent, cache: masks) else {
             return rendered
         }
-        return MaskRenderer.visualization(of: mask, over: rendered, extent: extent)
+        return MaskRenderer.visualization(of: mask, over: rendered, extent: croppedExtent)
     }
 
     // MARK: - Convenience entry points

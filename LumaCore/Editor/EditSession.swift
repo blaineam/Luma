@@ -47,6 +47,16 @@ final class EditSession: ObservableObject {
     }
     @Published private(set) var isRendering = false
     @Published private(set) var isSolving = false
+    @Published private(set) var isStraightening = false
+    @Published var straightenFailure: String?
+    /// While the crop tool is open the preview is rendered *un*cropped, so
+    /// what is being cropped away stays visible behind the handles.
+    @Published var isCropping = false {
+        didSet { if isCropping != oldValue { scheduleRender() } }
+    }
+    /// The photo reframed but not graded — what the compare toggle shows, so
+    /// flipping to "original" does not also jump back to the uncropped frame.
+    @Published private(set) var comparison: UIImage
     /// Why the last style match produced nothing, when it did.
     @Published var matchFailure: String?
     /// Name of the style the current recipe was fitted from, when there is one.
@@ -64,10 +74,19 @@ final class EditSession: ObservableObject {
     private var renderGeneration = 0
     private var renderInFlight = false
     private var pendingRender = false
+    private var lastComparisonGeometry: LumaGeometry?
 
     /// The recipe as rendered — everything scaled by the intensity control.
     var effectiveRecipe: LumaRecipe {
         recipe.scaled(by: intensity / 100)
+    }
+
+    /// Width ÷ height of the photo the crop sits in, after any quarter turns.
+    var sourceAspect: CGFloat {
+        let size = original.size
+        guard size.width > 0, size.height > 0 else { return 1 }
+        let turned = recipe.geometry.quarterTurns % 2 == 1
+        return turned ? size.height / size.width : size.width / size.height
     }
 
     var payload: LumaEditPayload {
@@ -90,6 +109,7 @@ final class EditSession: ObservableObject {
         self.baseImage = LumaImageLoader.ciImage(from: scaled)
         self.original = scaled
         self.preview = scaled
+        self.comparison = scaled
         self.recipe = recipe
         self.intensity = intensity
         self.styleIdentifier = styleIdentifier
@@ -235,10 +255,17 @@ final class EditSession: ObservableObject {
         pendingRender = false
         isRendering = true
         let generation = renderGeneration
-        let recipe = effectiveRecipe
+        var recipe = effectiveRecipe
+        if isCropping {
+            // Open the crop so the handles have something to move over.
+            recipe.geometry.setCropRect(CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
         let overlayLayer = isShowingMask ? selectedLayer : nil
         let renderer = self.renderer
         let cache = maskCache
+        let comparisonGeometry = recipe.geometry
+        let needsComparison = comparisonGeometry != lastComparisonGeometry
+        let scale = original.scale
 
         renderQueue.async { [weak self] in
             let output: CGImage?
@@ -248,11 +275,21 @@ final class EditSession: ObservableObject {
             } else {
                 output = renderer.cgImage(recipe, from: base, masks: cache)
             }
+            // The "before" image is the photo reframed but ungraded, so the
+            // compare toggle changes the grade and nothing else.
+            let comparison = needsComparison
+                ? renderer.cgImage(LumaRecipe(geometry: comparisonGeometry), from: base)
+                : nil
+
             Task { @MainActor in
                 guard let self else { return }
                 self.renderInFlight = false
                 if generation == self.renderGeneration, let output {
-                    self.preview = UIImage(cgImage: output, scale: self.original.scale, orientation: .up)
+                    self.preview = UIImage(cgImage: output, scale: scale, orientation: .up)
+                }
+                if let comparison {
+                    self.comparison = UIImage(cgImage: comparison, scale: scale, orientation: .up)
+                    self.lastComparisonGeometry = comparisonGeometry
                 }
                 if self.pendingRender || generation != self.renderGeneration {
                     self.startRender()
@@ -427,6 +464,26 @@ final class EditSession: ObservableObject {
             await MainActor.run { [weak self] in
                 completion(solved)
                 self?.isSolving = false
+            }
+        }
+    }
+
+    /// Levels the photo from the horizon Vision can find in it.
+    func autoStraighten() {
+        guard !isStraightening else { return }
+        isStraightening = true
+        straightenFailure = nil
+        let source = original
+        Task.detached(priority: .userInitiated) {
+            let angle = AutoStraighten.angle(for: source)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.isStraightening = false
+                guard let angle else {
+                    self.straightenFailure = String(localized: "Luma couldn't find a horizon in this photo to level against. Use the slider to straighten it by hand.")
+                    return
+                }
+                self.commit { self.recipe.geometry.straighten = angle }
             }
         }
     }

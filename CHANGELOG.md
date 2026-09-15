@@ -16,6 +16,13 @@
 - **Match a Style works inside Photos too.** The style library moved from the app's Documents directory into a shared App Group container (`group.com.blainemiller.Luma`), so the extension reads the same styles, names and ordering the app shows. Existing libraries are moved across on first launch — the migration is idempotent and merges rather than replaces, so an interrupted run resumes without losing styles.
 - The engine moved to `LumaCore/`, a filesystem-synchronized group compiled into both the app and the extension.
 
+- **Crop, straighten and perspective.** Luma could grade a photo but not reframe one.
+  - **Crop** by dragging the corners, with a thirds grid and aspect presets (Original, Square, 4:3, 3:2, 16:9). While the crop tool is open the preview is rendered *uncropped*, so what is being cropped away stays visible behind the handles.
+  - **Straighten** by hand, or **Auto** — `VNDetectHorizonRequest` finds the horizon on device. If it can't find one it says so rather than claiming the photo is already level, and it ignores implausible angles, because a detector reporting a 40° horizon has found something that isn't one.
+  - **Perspective**, vertical and horizontal, for a photo taken looking up at something tall or from off to the side.
+  - **Rotate and flip** in quarter turns.
+  - Straightening and perspective both zoom just enough that no empty corner can enter the frame — bisected against the actual content quad rather than approximated, because with perspective in play the closed form doesn't exist.
+  - Framing runs *before* everything else, so a vignette centres on the crop, a gradient mask is placed against what you can see, and a style is fitted to the picture as framed. It is also the one thing the intensity slider leaves alone: fading a look is one thing, half-cropping a photo is a different picture.
 - **Masks — adjustments that apply to part of the photo.** An edit is now a global recipe plus any number of masked layers, each with its own full set of sliders, curves, mixer and toning. Layers stack, so "darken the sky, then warm the subject" behaves the way it reads.
   - **Linear and radial gradients**, placed by dragging handles on the photo.
   - **Luminance range** ("only the shadows") and **colour range** ("only the blues"). Both are measured on the photo *as it currently looks*, so the band tracks your other adjustments instead of the untouched original.

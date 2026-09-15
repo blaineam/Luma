@@ -224,10 +224,16 @@ public struct MaskedLayer: Codable, Equatable, Identifiable, Sendable {
 
 /// The whole edit: a global recipe plus any number of masked layers.
 public struct LumaRecipe: Codable, Equatable, Sendable {
+    /// Reframing — crop, straighten, perspective. Applied before anything
+    /// else, so every later stage sees the picture the user sees.
+    public var geometry: LumaGeometry
     public var base: LumaAdjustments
     public var layers: [MaskedLayer]
 
-    public init(base: LumaAdjustments = LumaAdjustments(), layers: [MaskedLayer] = []) {
+    public init(geometry: LumaGeometry = LumaGeometry(),
+                base: LumaAdjustments = LumaAdjustments(),
+                layers: [MaskedLayer] = []) {
+        self.geometry = geometry
         self.base = base
         self.layers = layers
     }
@@ -235,7 +241,7 @@ public struct LumaRecipe: Codable, Equatable, Sendable {
     public static let identity = LumaRecipe()
 
     public var isIdentity: Bool {
-        base.isIdentity && layers.allSatisfy(\.isNoOp)
+        geometry.isIdentity && base.isIdentity && layers.allSatisfy(\.isNoOp)
     }
 
     /// Layers that will actually be rendered.
@@ -244,7 +250,9 @@ public struct LumaRecipe: Codable, Equatable, Sendable {
     }
 
     public func sanitized() -> LumaRecipe {
-        LumaRecipe(base: base.sanitized(), layers: layers.map { $0.sanitized() })
+        LumaRecipe(geometry: geometry.sanitized(),
+                   base: base.sanitized(),
+                   layers: layers.map { $0.sanitized() })
     }
 
     /// Scales the whole edit toward "no edit" — the intensity control, which
@@ -252,16 +260,22 @@ public struct LumaRecipe: Codable, Equatable, Sendable {
     public func scaled(by amount: Float) -> LumaRecipe {
         let t = LumaAdjustments.clamp(amount.isFinite ? amount : 1, 0, 1)
         guard t != 1 else { return self }
-        guard t != 0 else { return .identity }
-        return LumaRecipe(base: base.scaled(by: t), layers: layers.map { $0.scaled(by: t) })
+        // Geometry rides through untouched even at zero: intensity fades a
+        // look, and half-cropping a photo is a different picture rather
+        // than a weaker version of the same one.
+        guard t != 0 else { return LumaRecipe(geometry: geometry) }
+        return LumaRecipe(geometry: geometry,
+                          base: base.scaled(by: t),
+                          layers: layers.map { $0.scaled(by: t) })
     }
 
     // Decoding tolerates a missing `layers`, so a recipe written before
     // masks existed still reads.
-    private enum CodingKeys: String, CodingKey { case base, layers }
+    private enum CodingKeys: String, CodingKey { case geometry, base, layers }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        geometry = try container.decodeIfPresent(LumaGeometry.self, forKey: .geometry) ?? LumaGeometry()
         base = try container.decodeIfPresent(LumaAdjustments.self, forKey: .base) ?? LumaAdjustments()
         layers = try container.decodeIfPresent([MaskedLayer].self, forKey: .layers) ?? []
     }

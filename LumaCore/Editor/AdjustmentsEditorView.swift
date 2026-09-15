@@ -23,7 +23,7 @@ struct AdjustmentsEditorContent: View {
 
     /// The sections along the bottom (or down the side) of the editor.
     enum Section: String, CaseIterable, Identifiable {
-        case light, color, detail, effects, curves, mixer, toning, masks
+        case crop, light, color, detail, effects, curves, mixer, toning, masks
         var id: String { rawValue }
 
         var localizedName: String {
@@ -35,6 +35,7 @@ struct AdjustmentsEditorContent: View {
             case .curves:  return String(localized: "Curves")
             case .mixer:   return String(localized: "Color Mixer")
             case .toning:  return String(localized: "Split Toning")
+            case .crop:    return String(localized: "Crop")
             case .masks:   return String(localized: "Masks")
             }
         }
@@ -48,6 +49,7 @@ struct AdjustmentsEditorContent: View {
             case .curves:  return "point.topleft.down.to.point.bottomright.curvepath"
             case .mixer:   return "circle.hexagongrid"
             case .toning:  return "circle.lefthalf.striped.horizontal"
+            case .crop:    return "crop.rotate"
             case .masks:   return "theatermasks"
             }
         }
@@ -134,6 +136,11 @@ struct AdjustmentsEditorContent: View {
             Text(session.matchFailure ?? "")
         }
         .task { styleLibrary.load() }
+        .onChange(of: section) { _, newValue in
+            // The preview is rendered uncropped while the crop tool is open.
+            session.isCropping = newValue == .crop
+        }
+        .onDisappear { session.isCropping = false }
     }
 
     // MARK: - Preview
@@ -144,7 +151,13 @@ struct AdjustmentsEditorContent: View {
             Color(UIColor.systemBackground)
 
             if session.canRender {
-                if isPlacingMask {
+                if section == .crop {
+                    CropOverlayPreview(image: session.preview,
+                                       geometry: Binding(get: { session.recipe.geometry },
+                                                         set: { session.recipe.geometry = $0 }),
+                                       interaction: interaction)
+                        .padding(6)
+                } else if isPlacingMask {
                     // Direct manipulation wins over pinch-and-pan here:
                     // sharing the surface would mean guessing which gesture
                     // was meant on every touch.
@@ -155,7 +168,7 @@ struct AdjustmentsEditorContent: View {
                         .padding(6)
                 } else {
                     ZoomablePreview(edited: session.preview,
-                                    original: session.original,
+                                    original: session.comparison,
                                     isComparing: $isComparing)
                         .padding(6)
                 }
@@ -220,6 +233,8 @@ struct AdjustmentsEditorContent: View {
                         ColorMixerEditor(mixer: $session.adjustments.colorMixer, interaction: interaction)
                     case .toning:
                         SplitToningEditor(toning: $session.adjustments.splitToning, interaction: interaction)
+                    case .crop:
+                        CropSection(session: session, interaction: interaction)
                     case .masks:
                         MasksSection(session: session,
                                      interaction: interaction,
