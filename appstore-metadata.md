@@ -164,4 +164,4 @@ new_territories: yes
 
 ## price
 <!-- Base-territory (USA) customer price — applied by: rocket price "Luma" --apply -->
-4.99
+14.99
