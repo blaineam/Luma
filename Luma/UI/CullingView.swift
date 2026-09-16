@@ -227,10 +227,20 @@ struct CullingView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, LumaDesign.Space.wide)
                     }
-                } else if model.groups.isEmpty {
-                    ContentUnavailableView(String(localized: "Nothing to Cull"),
+                } else if assets.isEmpty {
+                    // Distinct from "no duplicates", and deliberately so.
+                    // When the sheet was presented on a Bool it could open
+                    // before the chosen photos arrived, and the honest
+                    // "nothing was selected" came out as the confident and
+                    // wrong "nothing to cull". If that ever happens again,
+                    // this says which of the two it is.
+                    ContentUnavailableView(String(localized: "No Photos Selected"),
                                            systemImage: "photo.stack",
                                            description: Text("Pick a burst, or several shots of the same thing, and Luma will suggest which to keep."))
+                } else if model.groups.isEmpty {
+                    ContentUnavailableView(String(localized: "Couldn't Read These Photos"),
+                                           systemImage: "exclamationmark.triangle",
+                                           description: Text("Luma couldn't measure any of the photos you picked. They may still be downloading from iCloud."))
                 } else if model.decisions.isEmpty {
                     ContentUnavailableView(String(localized: "No Duplicates Found"),
                                            systemImage: "checkmark.circle",

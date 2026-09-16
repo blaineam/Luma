@@ -35,14 +35,25 @@ struct ContentView: View {
     @State private var isDevelopedPickerPresented = false
     @State private var isStylesManagerPresented = false
     @State private var isCullPickerPresented = false
-    @State private var isCullingPresented = false
     @State private var cullAssets: [PHAsset] = []
+    /// The photos being culled, as one value the sheet can be bound to.
+    @State private var cullRequest: CullRequest?
     @State private var cullLoading = false
     @State private var savingToLibrary = false
     @State private var intensitySlider: Float = 70.0
     @State var showAlert: Bool = false
     @State var alertMessage: String?
     
+    /// What the culling sheet needs, as one value.
+    ///
+    /// Identifiable so `.sheet(item:)` can present on it: presenting on a
+    /// Bool and reading the assets from separate state is a race that shows
+    /// the sheet before the assets arrive.
+    private struct CullRequest: Identifiable {
+        let id = UUID()
+        let assets: [PHAsset]
+    }
+
     // MARK: - Toolbar
 
     /// The workflow, as the toolbar.
@@ -384,19 +395,28 @@ struct ContentView: View {
         .sheet(isPresented: $isCullPickerPresented) {
             PhotoPickerView(selectedImages: $cullAssets, isLoading: $cullLoading) { assets in
                 guard !assets.isEmpty else { return }
-                cullAssets = assets
-                isCullingPresented = true
+                cullRequest = CullRequest(assets: assets)
             }
         }
-        .sheet(isPresented: $isCullingPresented) {
-            CullingView(isPresented: $isCullingPresented,
-                        assets: cullAssets,
+        // Presented on the value, never on a Bool beside it.
+        //
+        // This was `.sheet(isPresented:)` reading `cullAssets`, which was
+        // assigned on the line above the flag. SwiftUI builds the sheet's
+        // content when the flag changes, and the assets had not landed yet —
+        // so the first cull of a session analysed an empty array and
+        // reported "Nothing to Cull". Choosing the same photos again worked,
+        // because by then `cullAssets` held the previous selection. Exactly
+        // the race the editor sheet already carries a comment about.
+        .sheet(item: $cullRequest) { request in
+            CullingView(isPresented: Binding(get: { cullRequest != nil },
+                                             set: { if !$0 { cullRequest = nil } }),
+                        assets: request.assets,
                         onEditAsset: { identifier in
-                            isCullingPresented = false
+                            cullRequest = nil
                             developFromCull([identifier])
                         },
                         onEditKeepers: { identifiers in
-                            isCullingPresented = false
+                            cullRequest = nil
                             developFromCull(identifiers)
                         })
         }

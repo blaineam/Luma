@@ -99,8 +99,13 @@ struct AdjustmentsEditorContent: View {
     var photoStudio: PhotoStudioBridge?
 
     @State private var section: Section = .light
-    @State private var isStylePickerPresented = false
-    @State private var styleTarget: StyleTarget = .wholePhoto
+    /// Which style-match is being chosen for, as one value to present on.
+    @State private var styleRequest: StyleRequest?
+
+    private struct StyleRequest: Identifiable {
+        let id = UUID()
+        let target: StyleTarget
+    }
 
     /// True while a gradient mask is selected in the Masks section — the
     /// only time the photo is a drawing surface rather than a viewer.
@@ -135,9 +140,17 @@ struct AdjustmentsEditorContent: View {
                 }
             }
         }
-        .sheet(isPresented: $isStylePickerPresented) {
+        // Presented on the target, not on a Bool beside it.
+        //
+        // Both callers set `styleTarget` on the line before raising the
+        // flag, and this closure is built when the flag changes — so
+        // "Match Style Here" on a mask could be built with the previous
+        // target and quietly grade the whole photo instead of the mask.
+        // The same race that made the first cull of a session report
+        // nothing to cull.
+        .sheet(item: $styleRequest) { request in
             StyleGridPicker(items: styles) { item in
-                switch styleTarget {
+                switch request.target {
                 case .wholePhoto:
                     session.matchStyle(item.image, identifier: item.id, title: item.title)
                 case .selectedMask:
@@ -296,8 +309,7 @@ struct AdjustmentsEditorContent: View {
                         MasksSection(session: session,
                                      interaction: interaction,
                                      onMatchStyleHere: styles.isEmpty ? nil : {
-                                         styleTarget = .selectedMask
-                                         isStylePickerPresented = true
+                                         styleRequest = StyleRequest(target: .selectedMask)
                                      })
                     default:
                         if section == .color {
@@ -366,8 +378,7 @@ struct AdjustmentsEditorContent: View {
                     // Icon-only. As a labelled pill it truncated to "Match a
                     // St…", which is worse than no words at all.
                     Button {
-                        styleTarget = .wholePhoto
-                        isStylePickerPresented = true
+                        styleRequest = StyleRequest(target: .wholePhoto)
                     } label: {
                         Image(systemName: "photo.artframe")
                     }

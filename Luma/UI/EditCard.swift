@@ -46,7 +46,7 @@ struct EditCard: View {
             if let selectedPhotoStyle = resultsModel.get(id: editCardId) {
                 card(for: selectedPhotoStyle)
             } else {
-                Color.clear.frame(height: Self.minimumRowHeight)
+                Color.clear.frame(height: 210)
             }
         }
         .frame(maxWidth: .infinity)
@@ -78,30 +78,34 @@ struct EditCard: View {
                     // three are now labelled, sized from the scale rather
                     // than from `width * 1/3 - 20`, and the result is shown
                     // whole instead of centre-cropped to a fixed box.
-                    // Measured rather than flexible. A resizable image
-                    // proposes its own (very large) ideal size, and
-                    // `maxWidth: .infinity` cannot clamp a proposal that is
-                    // unbounded — so the list sized each row to its content
-                    // and the first card came out 418pt wide on a 393pt
-                    // screen, starting at x-8. GeometryReader hands down a
-                    // definite width, which leaves nothing to negotiate.
-                    GeometryReader { geometry in
-                        let paneWidth = max(geometry.size.width - Self.chipWidth
-                                            - LumaDesign.Space.snug, 0)
-                        HStack(spacing: LumaDesign.Space.snug) {
-                            VStack(spacing: LumaDesign.Space.snug) {
-                                sourceChip(selectedPhotoStyle)
-                                styleChip(selectedPhotoStyle)
-                            }
-                            .frame(width: Self.chipWidth)
-                            .clipped()
-
-                            resultPane(selectedPhotoStyle)
-                                .frame(width: paneWidth)
+                    // Height comes from the photo, not from arithmetic.
+                    //
+                    // This used to compute a row height from
+                    // `UIScreen.main.bounds.width`, which is not the width
+                    // the pane actually gets — the list insets it — so the
+                    // number was always a little wrong. The chips were sized
+                    // from that number and the result image from its real
+                    // width, so their top and bottom edges never lined up,
+                    // and the intensity slider below was positioned against
+                    // a height the content did not have, so it drew over the
+                    // picture.
+                    //
+                    // `Color.clear` has no ideal size of its own: it takes
+                    // the width it is offered and derives its height from the
+                    // aspect ratio, which is a real measurement rather than a
+                    // guess. Everything in the row then agrees.
+                    HStack(alignment: .top, spacing: LumaDesign.Space.snug) {
+                        VStack(spacing: LumaDesign.Space.snug) {
+                            sourceChip(selectedPhotoStyle)
+                            styleChip(selectedPhotoStyle)
                         }
-                    }
-                    .frame(height: rowHeight(for: selectedPhotoStyle))
+                        .frame(width: Self.chipWidth)
 
+                        resultPane(selectedPhotoStyle)
+                    }
+                    // Lets the HStack be exactly as tall as the result pane
+                    // rather than stretching to fill whatever it is given.
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
                 // The one control that has to be inline, because a slider
@@ -204,38 +208,9 @@ struct EditCard: View {
     /// three numbers nobody could justify and a layout that changed shape
     /// on every device.
     static let chipWidth: CGFloat = 92
-    /// Bounds on how tall a row may get. A panorama must not collapse to a
-    /// slot and a tall portrait must not take the whole screen.
-    private static let minimumRowHeight: CGFloat = 210
-    private static let maximumRowHeight: CGFloat = 360
-
-    /// The row is as tall as the photo needs.
-    ///
-    /// A fixed height cannot be right for both a 3:2 landscape and a 4:5
-    /// portrait: locking it meant either cropping the result — the one thing
-    /// the card exists to show — or letterboxing it into bands of dead black
-    /// taller than the photo itself. Neither is acceptable for a picture you
-    /// are being asked to judge, so the row gives way instead.
-    private func rowHeight(for style: PhotoStyle) -> CGFloat {
-        guard let size = style.developed?.size, size.width > 0, size.height > 0 else {
-            return Self.minimumRowHeight
-        }
-        // The pane's width is whatever is left beside the chip column, which
-        // is not known here; the screen's width is close enough to pick a
-        // height from, and the clamp covers the error either way.
-        let paneWidth = UIScreen.main.bounds.width
-            - Self.chipWidth - LumaDesign.Space.snug * 3
-        let height = paneWidth * (size.height / size.width)
-        return min(max(height, Self.minimumRowHeight), Self.maximumRowHeight)
-    }
-
-    private func chipHeight(for style: PhotoStyle) -> CGFloat {
-        (rowHeight(for: style) - LumaDesign.Space.snug) / 2
-    }
-
-    /// The photo as shot.
+    /// The photo as shot.    /// The photo as shot.
     private func sourceChip(_ style: PhotoStyle) -> some View {
-        labelledChip(String(localized: "Original"), height: chipHeight(for: style)) {
+        labelledChip(String(localized: "Original")) {
             Image(uiImage: style.edit ?? UIImage())
                 .resizable()
                 .scaledToFill()
@@ -248,15 +223,15 @@ struct EditCard: View {
     @ViewBuilder
     private func styleChip(_ style: PhotoStyle) -> some View {
         if style.cantRef {
-            labelledChip(String(localized: "Style"), height: chipHeight(for: style)) {
+            labelledChip(String(localized: "Style")) {
                 placeholder("exclamationmark.triangle", spinning: false)
             }
         } else if style.ref == nil {
-            labelledChip(String(localized: "Style"), height: chipHeight(for: style)) {
+            labelledChip(String(localized: "Style")) {
                 placeholder("magnifyingglass", spinning: true)
             }
         } else {
-            labelledChip(String(localized: "Style"), height: chipHeight(for: style)) {
+            labelledChip(String(localized: "Style")) {
                 Image(uiImage: style.ref ?? UIImage())
                     .resizable()
                     .scaledToFill()
@@ -273,38 +248,54 @@ struct EditCard: View {
     /// misrepresents the edit being judged.
     @ViewBuilder
     private func resultPane(_ style: PhotoStyle) -> some View {
-        Group {
-            if style.cantDevelop {
-                placeholder("exclamationmark.triangle", spinning: false)
-            } else if style.developed == nil {
-                placeholder("gearshape.fill", spinning: true)
-            } else {
-                Image(uiImage: style.developed ?? UIImage())
-                    .resizable()
-                    .scaledToFill()
-                    .opacity(isVisible ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.3).delay(0.6), value: isVisible)
+        Color.clear
+            .aspectRatio(aspect(of: style), contentMode: .fit)
+            .overlay {
+                if style.cantDevelop {
+                    placeholder("exclamationmark.triangle", spinning: false)
+                } else if style.developed == nil {
+                    placeholder("gearshape.fill", spinning: true)
+                } else {
+                    Image(uiImage: style.developed ?? UIImage())
+                        .resizable()
+                        .scaledToFill()
+                        .opacity(isVisible ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.3).delay(0.6), value: isVisible)
+                }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // clipShape alone clips the drawing but not the layout: a
-        // scaledToFill image still proposes its overflowing size, and the
-        // row grew wider than the screen with the card hanging off both
-        // edges. .clipped() is what stops it participating in layout.
-        .clipped()
-        .lumaPhotoGround()
-        .clipShape(RoundedRectangle(cornerRadius: LumaDesign.Radius.medium))
+            .clipped()
+            .lumaPhotoGround()
+            .clipShape(RoundedRectangle(cornerRadius: LumaDesign.Radius.medium))
     }
 
-    /// A small tile that says what it is.
+    /// The developed photo's shape, clamped so neither a panorama nor a very
+    /// tall portrait turns the row into something unusable.
+    private func aspect(of style: PhotoStyle) -> CGFloat {
+        guard let size = style.developed?.size, size.width > 0, size.height > 0 else {
+            return 4.0 / 3.0
+        }
+        return min(max(size.width / size.height, 0.6), 2.2)
+    }
+
+    /// A small tile that says what it is.    /// A small tile that says what it is.
     ///
     /// Without the label the two chips are simply two pictures, and which
     /// one is the photo and which is the look being copied is exactly what
     /// a first-time reader cannot work out.
-    private func labelledChip(_ title: String, height: CGFloat,
+    private func labelledChip(_ title: String,
                               @ViewBuilder content: () -> some View) -> some View {
-        content()
-            .frame(width: Self.chipWidth, height: height)
+        // Sized by a clear spacer, not by the picture. `maxWidth: .infinity`
+        // cannot clamp a `scaledToFill` image, which proposes its own size —
+        // so the chips spilled past the row's leading inset and off the edge
+        // of the screen. Color.clear has no size of its own, takes what it is
+        // offered, and the image is clipped into it.
+        //
+        // No explicit height either: the two chips split whatever the row
+        // turns out to be, which is what makes their outer edges meet the
+        // result's.
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay { content() }
             .clipped()
             .overlay(alignment: .bottomLeading) {
                 Text(title)
@@ -328,7 +319,8 @@ struct EditCard: View {
 
     /// Height of the caption row, so the card's fixed frame can account for
     /// it in one place rather than two numbers drifting apart.
-    static let captionHeight: CGFloat = 34
+    /// Tall enough to hold a real tap target.
+    static let captionHeight = LumaDesign.minimumTarget
 
     /// What this shot is and where it has got to.
     ///
@@ -362,11 +354,17 @@ struct EditCard: View {
                 // The way into the editor, said out loud. It was previously
                 // reachable only by tapping the card to reveal a tool strip,
                 // which is not a thing anyone discovers.
+                // Sized as a control, not as a caption. These were drawn at
+                // caption size with no padding, which makes a target a few
+                // points across on a phone held in one hand.
                 Button {
                     openEditor(for: selectedPhotoStyle)
                 } label: {
                     Label("Adjust", systemImage: "slider.horizontal.3")
-                        .font(LumaDesign.Face.caption)
+                        .font(LumaDesign.Face.control)
+                        .padding(.horizontal, LumaDesign.Space.tight)
+                        .frame(height: LumaDesign.minimumTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
@@ -396,6 +394,9 @@ struct EditCard: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(LumaDesign.Face.control)
+                        .frame(width: LumaDesign.minimumTarget,
+                               height: LumaDesign.minimumTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("More actions"))
             } else {
