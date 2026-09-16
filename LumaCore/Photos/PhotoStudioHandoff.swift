@@ -51,6 +51,16 @@ enum PhotoStudioHandoff {
     /// Where handed-over frames live inside the shared container.
     private static let folder = "PhotoStudioHandoff"
 
+    /// Luma's own scheme, so a finished picture can come back.
+    ///
+    /// One-way was the wrong call. "Saving to Photos is a complete outcome"
+    /// is true only if the trip to the other app was the last thing you
+    /// meant to do — and it usually is not. You went to Ari to remove
+    /// something and then wanted to carry on grading, which means coming
+    /// back to the edit you left rather than starting again from a new
+    /// asset in the library.
+    static let returnScheme = "luma"
+
     /// How long a handed-over frame is kept.
     ///
     /// The receiving app copies what it needs immediately, so this only has
@@ -84,6 +94,9 @@ enum PhotoStudioHandoff {
         var assetIdentifier: String?
         /// What the user was trying to do, so Ari can open on the right tool.
         var intent: Intent
+        /// The URL that brings the finished picture back here. Ari writes
+        /// `<id>-result.heic` beside the original and opens this.
+        var returnURL: String?
         var createdAt: Date = Date()
 
         enum Intent: String, Codable {
@@ -116,9 +129,10 @@ enum PhotoStudioHandoff {
     ///
     /// Returns the URL rather than opening it: the decision to leave the app
     /// belongs to the view that has the user's attention, not to this.
+    @discardableResult
     static func prepare(_ image: UIImage,
                         assetIdentifier: String? = nil,
-                        intent: Manifest.Intent = .removeObject) throws -> URL {
+                        intent: Manifest.Intent = .removeObject) throws -> (url: URL, id: String) {
         guard let container else { throw HandoffError.unavailable }
         guard let data = image.heicData() ?? image.jpegData(compressionQuality: 0.95) else {
             throw HandoffError.cannotEncode
@@ -130,7 +144,9 @@ enum PhotoStudioHandoff {
             sweep(directory)
 
             let id = UUID().uuidString
-            let manifest = Manifest(assetIdentifier: assetIdentifier, intent: intent)
+            let manifest = Manifest(assetIdentifier: assetIdentifier,
+                                    intent: intent,
+                                    returnURL: "\(returnScheme)://photo-studio-return?handoff=\(id)")
             try data.write(to: directory.appendingPathComponent("\(id).heic"))
             try JSONEncoder().encode(manifest)
                 .write(to: directory.appendingPathComponent("\(id).json"))
@@ -140,12 +156,48 @@ enum PhotoStudioHandoff {
             }
             components.queryItems = [URLQueryItem(name: "handoff", value: id)]
             guard let url = components.url else { throw HandoffError.unavailable }
-            return url
+            return (url, id)
         } catch let error as HandoffError {
             throw error
         } catch {
             throw HandoffError.cannotWrite(error.localizedDescription)
         }
+    }
+
+    /// Reads a picture Ari sent back, and clears the handover.
+    ///
+    /// Returns nil when there is no result — which is the ordinary case if
+    /// someone went to Ari, changed their mind, and came back by hand.
+    static func claimResult(_ id: String) -> UIImage? {
+        guard isSafe(id), let container else { return nil }
+        let directory = container.appendingPathComponent(folder, isDirectory: true)
+        let resultURL = directory.appendingPathComponent("\(id)-result.heic")
+        guard let data = try? Data(contentsOf: resultURL),
+              let image = UIImage(data: data) else { return nil }
+
+        try? FileManager.default.removeItem(at: resultURL)
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent("\(id).heic"))
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent("\(id).json"))
+        return image
+    }
+
+    /// The handoff id in a return URL, if it is one.
+    static func returningHandoff(from url: URL) -> String? {
+        guard url.scheme == returnScheme,
+              (url.host() ?? "") == "photo-studio-return",
+              let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "handoff" })?.value,
+              isSafe(id) else { return nil }
+        return id
+    }
+
+    /// Only a plain identifier, never a path.
+    ///
+    /// The id arrives from a URL any app on the device can open, and both
+    /// sides DELETE what they read — so an unchecked `../../…` would remove
+    /// a file elsewhere in the shared container.
+    private static func isSafe(_ id: String) -> Bool {
+        !id.isEmpty && id.count <= 64 && id.allSatisfy { $0.isHexDigit || $0 == "-" }
     }
 
     /// Removes handovers old enough that nobody is coming back for them.

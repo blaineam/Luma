@@ -360,6 +360,21 @@ class PhotoStyleModel: ObservableObject {
         }
     }
 
+    /// Swaps the source photo, keeping the recipe.
+    ///
+    /// For a picture that came back from another app with its pixels
+    /// changed: the adjustments are parameters and still apply, so the
+    /// grade survives the round trip.
+    func updateEdit(id: UUID, newEdit: UIImage?) {
+        if let index = findIndex(of: id) {
+            DispatchQueue.main.async { [weak self] in
+                self?.results[index].edit = newEdit
+                self?.results[index].developed = nil
+                self?.results[index].cantDevelop = false
+            }
+        }
+    }
+
     func updateRecipe(id: UUID, _ recipe: LumaRecipe, intensity: Float? = nil) {
         if let index = findIndex(of: id) {
             DispatchQueue.main.async {[weak self] in

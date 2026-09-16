@@ -25,12 +25,13 @@ final class PhotoStudioHandoffTests: XCTestCase {
 
         let image = TestImageFactory.createGradientImage(startColor: .red, endColor: .blue,
                                                          size: CGSize(width: 64, height: 64))
-        let url = try PhotoStudioHandoff.prepare(image, assetIdentifier: "ABC/L0/001")
+        let handoff = try PhotoStudioHandoff.prepare(image, assetIdentifier: "ABC/L0/001")
 
-        XCTAssertEqual(url.scheme, "ari")
-        XCTAssertEqual(url.host(), "photo-studio")
-        let id = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?
+        XCTAssertEqual(handoff.url.scheme, "ari")
+        XCTAssertEqual(handoff.url.host(), "photo-studio")
+        let id = try XCTUnwrap(URLComponents(url: handoff.url, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "handoff" })?.value)
+        XCTAssertEqual(id, handoff.id)
         XCTAssertNotNil(UUID(uuidString: id), "the id must be a plain UUID — Ari rejects anything else")
 
         let directory = try XCTUnwrap(container).appendingPathComponent("PhotoStudioHandoff")
@@ -46,6 +47,10 @@ final class PhotoStudioHandoffTests: XCTestCase {
         let manifest = try JSONDecoder().decode(PhotoStudioHandoff.Manifest.self, from: raw)
         XCTAssertEqual(manifest.assetIdentifier, "ABC/L0/001")
         XCTAssertEqual(manifest.intent, .removeObject)
+        // The way home. Without it Ari finishes in the library and the edit
+        // you left is still sitting here unfinished.
+        let returnURL = try XCTUnwrap(manifest.returnURL.flatMap(URL.init(string:)))
+        XCTAssertEqual(PhotoStudioHandoff.returningHandoff(from: returnURL), id)
 
         // The image has to be readable by CGImageSource, which is what Ari
         // uses — encoding it in a format only Luma can open would fail only
@@ -85,8 +90,18 @@ final class PhotoStudioHandoffTests: XCTestCase {
         XCTAssertEqual(PhotoStudioHandoff.Manifest.Intent.open.rawValue, "open")
     }
 
+    /// A return URL naming a path, not an id, must be refused — both sides
+    /// delete what they read.
+    func testAReturnURLCannotCarryAPath() {
+        let bad = URL(string: "luma://photo-studio-return?handoff=../../etc/passwd")!
+        XCTAssertNil(PhotoStudioHandoff.returningHandoff(from: bad))
+        XCTAssertNil(PhotoStudioHandoff.returningHandoff(from: URL(string: "luma://something-else?handoff=abc")!))
+        XCTAssertNil(PhotoStudioHandoff.returningHandoff(from: URL(string: "ari://photo-studio?handoff=abc")!))
+    }
+
     func testTheSharedGroupAndSchemeAreTheOnesAriExpects() {
         XCTAssertEqual(PhotoStudioHandoff.sharedGroup, "group.com.blainemiller.photostudio")
         XCTAssertEqual(PhotoStudioHandoff.scheme, "ari")
+        XCTAssertEqual(PhotoStudioHandoff.returnScheme, "luma")
     }
 }

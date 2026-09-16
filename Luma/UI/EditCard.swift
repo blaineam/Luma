@@ -32,6 +32,7 @@ struct EditCard: View {
     @State private var isVisible = false
     @State private var editorRequest: EditorRequest?
     @State private var saveFailure: String?
+    @ObservedObject private var studioReturn = PhotoStudioReturn.shared
     
     var body: some View {
         // The row modifiers sit on the outside, applying to both branches.
@@ -116,6 +117,10 @@ struct EditCard: View {
             }
             .onAppear {
                 isVisible = true
+                adoptReturnedPicture()
+            }
+            .onChange(of: studioReturn.returned?.card) { _, _ in
+                adoptReturnedPicture()
             }
             // Bound to the value, not to a separate Bool: a
             // `.sheet(isPresented:)` whose content reads a *different* piece
@@ -136,8 +141,13 @@ struct EditCard: View {
                                             UIApplication.shared.canOpenURL($0)
                                         },
                                         handOff: { image in
-                                            guard let url = try? PhotoStudioHandoff.prepare(image) else { return }
-                                            UIApplication.shared.open(url)
+                                            guard let handoff = try? PhotoStudioHandoff.prepare(image) else { return }
+                                            // Remember who sent it, so what
+                                            // comes back lands in this card
+                                            // rather than the library.
+                                            PhotoStudioReturn.shared.willHandOff(
+                                                handoff: handoff.id, from: editCardId)
+                                            UIApplication.shared.open(handoff.url)
                                         }),
                                       onSave: { saved in applyEditorResult(saved) })
             }
@@ -208,7 +218,22 @@ struct EditCard: View {
     /// three numbers nobody could justify and a layout that changed shape
     /// on every device.
     static let chipWidth: CGFloat = 92
-    /// The photo as shot.    /// The photo as shot.
+    /// Picks up a picture Ari sent back.
+    ///
+    /// It replaces the card's *source*, not its result: what came back is
+    /// pixels, and Luma's edits are parameters that still apply on top. So
+    /// the object is gone and the grade survives — which is the whole point
+    /// of going over there and coming back.
+    private func adoptReturnedPicture() {
+        guard let image = studioReturn.take(for: editCardId) else { return }
+        ImageManager.saveImagesToDisk([editCardId.uuidString: image], folderName: "edits")
+        resultsModel.updateEdit(id: editCardId, newEdit: image.scaleImage(toWidth: 256))
+        if let style = resultsModel.get(id: editCardId) {
+            rerender(style)
+        }
+    }
+
+    /// The photo as shot.
     private func sourceChip(_ style: PhotoStyle) -> some View {
         labelledChip(String(localized: "Original")) {
             Image(uiImage: style.edit ?? UIImage())
