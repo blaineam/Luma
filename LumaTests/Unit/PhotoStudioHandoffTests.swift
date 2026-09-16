@@ -44,7 +44,13 @@ final class PhotoStudioHandoffTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let raw = try Data(contentsOf: manifestURL)
-        let manifest = try JSONDecoder().decode(PhotoStudioHandoff.Manifest.self, from: raw)
+        // With the decoder Ari uses. This line previously built that decoder
+        // and then decoded with a plain one, which is how a manifest Ari
+        // could not read passed the test for the contract.
+        let manifest = try decoder.decode(PhotoStudioHandoff.Manifest.self, from: raw)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: raw) as? [String: Any])
+        XCTAssertTrue(json["createdAt"] is String,
+                      "createdAt must be an ISO 8601 string — Ari fails the whole manifest otherwise")
         XCTAssertEqual(manifest.assetIdentifier, "ABC/L0/001")
         XCTAssertEqual(manifest.intent, .removeObject)
         // The way home. Without it Ari finishes in the library and the edit

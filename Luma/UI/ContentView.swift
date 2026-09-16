@@ -103,6 +103,7 @@ struct ContentView: View {
                 Image(systemName: "ellipsis.circle")
             }
             .accessibilityLabel(Text("Luma menu"))
+            .accessibilityIdentifier("workflowMenu")
         }
 
         ToolbarItem(placement: .principal) {

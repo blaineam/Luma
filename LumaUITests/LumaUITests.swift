@@ -52,39 +52,50 @@ final class LumaUITests: XCTestCase {
         XCTAssertTrue(app.windows.count > 0)
     }
 
-    // MARK: - Styles Button Tests
+    // MARK: - Styles Entry Tests
+
+    // Styles is no longer a toolbar button of its own: the redesign moved it
+    // into the workflow menu, labelled "Add Styles" before a library exists
+    // and "My Styles" after. These open the menu and look there.
+
+    private func openWorkflowMenu() -> Bool {
+        let menu = app.buttons["workflowMenu"]
+        guard menu.waitForExistence(timeout: 5) else { return false }
+        menu.tap()
+        return true
+    }
+
+    private var stylesItem: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "Styles")).firstMatch
+    }
 
     func testStylesButtonExists() {
         app.launch()
 
-        let stylesButton = app.buttons["Styles"]
-        let exists = stylesButton.waitForExistence(timeout: 5)
-
-        XCTAssertTrue(exists, "Styles button should exist")
+        XCTAssertTrue(openWorkflowMenu(), "Workflow menu should exist")
+        XCTAssertTrue(stylesItem.waitForExistence(timeout: 5), "Styles item should exist")
     }
 
     func testStylesButtonIsTappable() {
         app.launch()
 
-        let stylesButton = app.buttons["Styles"]
-        guard stylesButton.waitForExistence(timeout: 5) else {
-            XCTFail("Styles button not found")
+        guard openWorkflowMenu(), stylesItem.waitForExistence(timeout: 5) else {
+            XCTFail("Styles item not found")
             return
         }
 
-        XCTAssertTrue(stylesButton.isHittable, "Styles button should be tappable")
+        XCTAssertTrue(stylesItem.isHittable, "Styles item should be tappable")
     }
 
     func testTappingStylesButtonShowsResponse() {
         app.launch()
 
-        let stylesButton = app.buttons["Styles"]
-        guard stylesButton.waitForExistence(timeout: 5) else {
-            XCTFail("Styles button not found")
+        guard openWorkflowMenu(), stylesItem.waitForExistence(timeout: 5) else {
+            XCTFail("Styles item not found")
             return
         }
 
-        stylesButton.tap()
+        stylesItem.tap()
 
         // After tapping, something should happen (sheet, picker, or alert)
         sleep(1)

@@ -148,7 +148,7 @@ enum PhotoStudioHandoff {
                                     intent: intent,
                                     returnURL: "\(returnScheme)://photo-studio-return?handoff=\(id)")
             try data.write(to: directory.appendingPathComponent("\(id).heic"))
-            try JSONEncoder().encode(manifest)
+            try Self.manifestEncoder.encode(manifest)
                 .write(to: directory.appendingPathComponent("\(id).json"))
 
             guard var components = URLComponents(string: "\(scheme)://photo-studio") else {
@@ -199,6 +199,18 @@ enum PhotoStudioHandoff {
     private static func isSafe(_ id: String) -> Bool {
         !id.isEmpty && id.count <= 64 && id.allSatisfy { $0.isHexDigit || $0 == "-" }
     }
+
+    /// ISO 8601 dates, as the contract says.
+    ///
+    /// A plain JSONEncoder writes a Date as a bare number, Ari reads dates as
+    /// ISO 8601 strings, and that one mismatched field failed the *whole*
+    /// manifest — so the return URL never arrived and every save from Ari
+    /// went to the Photos library instead of back here.
+    static let manifestEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
 
     /// Removes handovers old enough that nobody is coming back for them.
     private static func sweep(_ directory: URL) {
