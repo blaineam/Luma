@@ -29,7 +29,29 @@ final class PhotoStudioReturn: ObservableObject {
     ///
     /// Only one can be in flight — you cannot be in two editors — so this is
     /// a single slot rather than a table.
-    private var pending: (handoff: String, card: UUID)?
+    ///
+    /// Kept in defaults as well as memory: iOS may close Luma while you are
+    /// in Ari — the studio is heavy, and Luma is in the background — and a
+    /// return that arrives at a fresh launch has to know where it belongs.
+    private var pending: (handoff: String, card: UUID)? {
+        get {
+            guard let stored = UserDefaults.standard.dictionary(forKey: Self.pendingKey),
+                  let handoff = stored["handoff"] as? String,
+                  let card = (stored["card"] as? String).flatMap(UUID.init(uuidString:))
+            else { return nil }
+            return (handoff, card)
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.set(["handoff": newValue.handoff,
+                                           "card": newValue.card.uuidString],
+                                          forKey: Self.pendingKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.pendingKey)
+            }
+        }
+    }
+    private static let pendingKey = "PhotoStudioReturn.pending"
 
     /// A picture that has come back and not yet been taken.
     @Published private(set) var returned: (card: UUID, image: UIImage)?
@@ -43,13 +65,20 @@ final class PhotoStudioReturn: ObservableObject {
     func receive(_ url: URL) -> Bool {
         guard let id = PhotoStudioHandoff.returningHandoff(from: url) else { return false }
         guard let pending, pending.handoff == id else {
+            LumaDiagnostics.log("return \(id) does not match the handoff in flight (\(pending?.handoff ?? "none"))",
+                                category: "studio")
             // A return for something this launch did not send — Luma may
             // have been terminated in between. Clear the files rather than
             // leave them; there is no edit left to put them into.
             _ = PhotoStudioHandoff.claimResult(id)
             return false
         }
-        guard let image = PhotoStudioHandoff.claimResult(id) else { return false }
+        guard let image = PhotoStudioHandoff.claimResult(id) else {
+            LumaDiagnostics.log("return \(id) had no result file", category: "studio")
+            return false
+        }
+        LumaDiagnostics.log("return \(id): \(Int(image.size.width * image.scale))x\(Int(image.size.height * image.scale))",
+                            category: "studio")
         returned = (pending.card, image)
         self.pending = nil
         return true

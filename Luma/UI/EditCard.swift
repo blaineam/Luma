@@ -220,6 +220,8 @@ struct EditCard: View {
     /// of going over there and coming back.
     private func adoptReturnedPicture() {
         guard let image = studioReturn.take(for: editCardId) else { return }
+        LumaDiagnostics.log("card adopted the returned picture; editor open: \(editorRequest != nil)",
+                            category: "studio")
         StudioSource.store(image, for: editCardId)
         resultsModel.updateEdit(id: editCardId, newEdit: image.scaleImage(toWidth: 256))
         if let style = resultsModel.get(id: editCardId) {

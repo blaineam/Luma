@@ -25,6 +25,15 @@ struct LumaApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // luma://photo-studio-return — Ari handing an edited picture
+                // back. The receiving side existed and was tested; nothing
+                // was listening for the URL, so Ari's Save opened Luma and
+                // the picture stayed in the shared container.
+                .onOpenURL { url in
+                    let taken = PhotoStudioReturn.shared.receive(url)
+                    LumaDiagnostics.log("opened \(url.host() ?? url.absoluteString) — picture \(taken ? "received" : "not received")",
+                                        category: "studio")
+                }
         }
     }
 }

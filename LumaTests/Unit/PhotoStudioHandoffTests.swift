@@ -121,4 +121,33 @@ final class PhotoStudioHandoffTests: XCTestCase {
         let fitted = try XCTUnwrap(LumaPhotoEditor.fitted(returned, to: original.extent))
         XCTAssertEqual(fitted.extent, original.extent)
     }
+
+    /// The whole way back: a handoff goes out, Ari writes its result, the
+    /// return URL arrives, and the card that sent it can take the picture.
+    @MainActor
+    func testAReturnLandsWithTheCardThatSentIt() throws {
+        try XCTSkipIf(container == nil, "no shared App Group in this test host")
+
+        let sent = TestImageFactory.createGradientImage(startColor: .red, endColor: .blue,
+                                                        size: CGSize(width: 64, height: 48))
+        let handoff = try PhotoStudioHandoff.prepare(sent)
+        let card = UUID()
+        PhotoStudioReturn.shared.willHandOff(handoff: handoff.id, from: card)
+
+        // What Ari writes.
+        let directory = try XCTUnwrap(container).appendingPathComponent("PhotoStudioHandoff")
+        let result = TestImageFactory.createGradientImage(startColor: .green, endColor: .black,
+                                                          size: CGSize(width: 64, height: 48))
+        try XCTUnwrap(result.heicData() ?? result.jpegData(compressionQuality: 0.9))
+            .write(to: directory.appendingPathComponent("\(handoff.id)-result.heic"))
+
+        let url = try XCTUnwrap(URL(string: "luma://photo-studio-return?handoff=\(handoff.id)"))
+        XCTAssertTrue(PhotoStudioReturn.shared.receive(url))
+        XCTAssertNil(PhotoStudioReturn.shared.take(for: UUID()), "another card must not get it")
+        let taken = try XCTUnwrap(PhotoStudioReturn.shared.take(for: card))
+        XCTAssertEqual(taken.size.width * taken.scale, result.size.width * result.scale, accuracy: 1,
+                       "the picture Ari wrote, at its own pixel size")
+        XCTAssertNil(PhotoStudioReturn.shared.take(for: card), "it is taken once")
+        XCTAssertFalse(PhotoStudioReturn.shared.receive(url), "and the same URL again brings nothing")
+    }
 }
