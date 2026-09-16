@@ -17,7 +17,7 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 /// itself is what keeps the sheet from being built before the photo is
 /// ready — see the `.sheet(item:)` below.
 private struct EditorRequest: Identifiable {
-    let id = UUID()
+    var id = UUID()
     let image: UIImage
     let payload: LumaEditPayload?
 }
@@ -140,15 +140,7 @@ struct EditCard: View {
                                         isAvailable: PhotoStudioHandoff.isAvailable {
                                             UIApplication.shared.canOpenURL($0)
                                         },
-                                        handOff: { image in
-                                            guard let handoff = try? PhotoStudioHandoff.prepare(image) else { return }
-                                            // Remember who sent it, so what
-                                            // comes back lands in this card
-                                            // rather than the library.
-                                            PhotoStudioReturn.shared.willHandOff(
-                                                handoff: handoff.id, from: editCardId)
-                                            UIApplication.shared.open(handoff.url)
-                                        }),
+                                        handOff: { _ in handOffToStudio() }),
                                       onSave: { saved in applyEditorResult(saved) })
             }
     }
@@ -218,6 +210,8 @@ struct EditCard: View {
     /// three numbers nobody could justify and a layout that changed shape
     /// on every device.
     static let chipWidth: CGFloat = 92
+    /// The result pane's shape, before and after the photo develops.
+    static let resultAspect: CGFloat = 4.0 / 3.0
     /// Picks up a picture Ari sent back.
     ///
     /// It replaces the card's *source*, not its result: what came back is
@@ -226,10 +220,15 @@ struct EditCard: View {
     /// of going over there and coming back.
     private func adoptReturnedPicture() {
         guard let image = studioReturn.take(for: editCardId) else { return }
-        ImageManager.saveImagesToDisk([editCardId.uuidString: image], folderName: "edits")
+        StudioSource.store(image, for: editCardId)
         resultsModel.updateEdit(id: editCardId, newEdit: image.scaleImage(toWidth: 256))
         if let style = resultsModel.get(id: editCardId) {
             rerender(style)
+        }
+        // The editor you left is still open underneath. Hand it the new
+        // photo; it swaps it in under the sliders you already set.
+        if let open = editorRequest {
+            editorRequest = EditorRequest(id: open.id, image: image, payload: open.payload)
         }
     }
 
@@ -269,12 +268,18 @@ struct EditCard: View {
     /// The developed photo.
     ///
     /// Shown whole rather than centre-cropped: this is the thing the card
-    /// exists to show, and a portrait photo squeezed into a landscape box
-    /// misrepresents the edit being judged.
+    /// exists to show, and cropping it misrepresents the edit being judged.
+    ///
+    /// The pane keeps one shape whatever arrives. It used to take the
+    /// result's own proportions, so the row was sized for the 4:3
+    /// placeholder and then grew by half again when a portrait finished
+    /// developing — the whole list shifted under the reader's thumb. The
+    /// photo is fitted inside instead, on the photo ground; Adjust is where
+    /// it is seen large.
     @ViewBuilder
     private func resultPane(_ style: PhotoStyle) -> some View {
         Color.clear
-            .aspectRatio(aspect(of: style), contentMode: .fit)
+            .aspectRatio(Self.resultAspect, contentMode: .fit)
             .overlay {
                 if style.cantDevelop {
                     placeholder("exclamationmark.triangle", spinning: false)
@@ -283,7 +288,7 @@ struct EditCard: View {
                 } else {
                     Image(uiImage: style.developed ?? UIImage())
                         .resizable()
-                        .scaledToFill()
+                        .scaledToFit()
                         .opacity(isVisible ? 1 : 0)
                         .animation(.easeInOut(duration: 0.3).delay(0.6), value: isVisible)
                 }
@@ -293,14 +298,6 @@ struct EditCard: View {
             .clipShape(RoundedRectangle(cornerRadius: LumaDesign.Radius.medium))
     }
 
-    /// The developed photo's shape, clamped so neither a panorama nor a very
-    /// tall portrait turns the row into something unusable.
-    private func aspect(of style: PhotoStyle) -> CGFloat {
-        guard let size = style.developed?.size, size.width > 0, size.height > 0 else {
-            return 4.0 / 3.0
-        }
-        return min(max(size.width / size.height, 0.6), 2.2)
-    }
 
     /// A small tile that says what it is.    /// A small tile that says what it is.
     ///
@@ -487,18 +484,34 @@ struct EditCard: View {
     /// re-renders the full image only when the edit is saved.
     private func openEditor(for style: PhotoStyle) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let source: UIImage?
-            if let asset = PhotoLibraryManager.shared.asset(id: style.assetId ?? "") {
-                source = PhotoLibraryManager.shared.fetchOriginal(for: asset,
-                                                                  targetSize: CGSize(width: 2048, height: 2048))
-            } else {
-                source = ImageManager.loadImagesFromDisk(folderName: "edits", ids: [style.id.uuidString]).first?.value
-                    ?? style.edit
-            }
-            guard let source else { return }
+            guard let source = StudioSource.source(for: style,
+                                                   targetSize: CGSize(width: 2048, height: 2048))
+            else { return }
             let request = EditorRequest(image: source, payload: payload(for: style.id))
             DispatchQueue.main.async {
                 editorRequest = request
+            }
+        }
+    }
+
+    /// Sends this card's photo to Ari's Photo Studio.
+    ///
+    /// The photo as shot, at full size — not the editor's preview. That was
+    /// what went before: 1600 pixels with the grade already baked in, which
+    /// came back as the new source and was then graded a second time.
+    private func handOffToStudio() {
+        guard let style = resultsModel.get(id: editCardId) else { return }
+        let card = editCardId
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let source = StudioSource.source(for: style),
+                  let handoff = try? PhotoStudioHandoff.prepare(source,
+                                                                assetIdentifier: style.assetId)
+            else { return }
+            DispatchQueue.main.async {
+                // Remember who sent it, so what comes back lands in this card
+                // rather than the library.
+                PhotoStudioReturn.shared.willHandOff(handoff: handoff.id, from: card)
+                UIApplication.shared.open(handoff.url)
             }
         }
     }
@@ -526,13 +539,7 @@ struct EditCard: View {
         }
         DispatchQueue.global(qos: .userInitiated).async {
             autoreleasepool {
-                let source: UIImage?
-                if let asset = PhotoLibraryManager.shared.asset(id: style.assetId ?? "") {
-                    source = PhotoLibraryManager.shared.fetchOriginal(for: asset)
-                } else {
-                    source = ImageManager.loadImagesFromDisk(folderName: "edits", ids: [style.id.uuidString]).first?.value
-                }
-                guard let source,
+                guard let source = StudioSource.source(for: style),
                       let developed = LumaRenderer.shared.render(style.recipe.scaled(by: style.intensity / 100), on: source, masks: MaskCache()) else {
                     DispatchQueue.main.async {
                         resultsModel.updateDeveloped(id: style.id, newDeveloped: nil, cantDevelop: true)

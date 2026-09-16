@@ -525,6 +525,10 @@ struct AdjustmentsEditorView: View {
     private let initialSection: AdjustmentsEditorContent.Section
     private let selectsFirstSpot: Bool
     private let photoStudio: PhotoStudioBridge?
+    /// The photo this editor was last handed. The session is created once,
+    /// so a different photo arriving later — one Ari sent back — is noticed
+    /// here and swapped in rather than ignored.
+    private let image: UIImage
 
     init(image: UIImage,
          payload: LumaEditPayload? = nil,
@@ -535,6 +539,7 @@ struct AdjustmentsEditorView: View {
         self.initialSection = initialSection
         self.selectsFirstSpot = selectsFirstSpot
         self.photoStudio = photoStudio
+        self.image = image
         _session = StateObject(wrappedValue: EditSession(image: image,
                                                          recipe: payload?.recipe ?? .identity,
                                                          intensity: payload?.intensity ?? 100,
@@ -553,6 +558,9 @@ struct AdjustmentsEditorView: View {
                                      photoStudio: photoStudio)
                 .navigationTitle(session.styleTitle ?? String(localized: "Adjust"))
                 .navigationBarTitleDisplayMode(.inline)
+                .onChange(of: ObjectIdentifier(image)) { _, _ in
+                    session.replaceSource(image)
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }

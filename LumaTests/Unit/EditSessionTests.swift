@@ -26,6 +26,26 @@ final class EditSessionTests: XCTestCase {
         XCTAssertTrue(session.canRender)
     }
 
+    /// A picture back from Ari replaces the photo, never the edit: the
+    /// sliders, and the undo history of them, carry on over the new frame.
+    func testReplacingTheSourceKeepsTheEdit() {
+        let session = makeSession()
+        session.beginInteraction()
+        session.adjustments.exposure = 0.5
+        session.endInteraction()
+        let before = session.original
+
+        let returned = TestImageFactory.createGradientImage(startColor: .red, endColor: .blue,
+                                                            size: CGSize(width: 120, height: 90))
+        session.replaceSource(returned)
+
+        XCTAssertFalse(session.original === before, "the photo underneath is the new one")
+        XCTAssertEqual(session.original.size.width / session.original.size.height, 4.0 / 3.0, accuracy: 0.01)
+        XCTAssertEqual(session.adjustments.exposure, 0.5, "the grade survives the swap")
+        XCTAssertTrue(session.canUndo, "and so does its history")
+        XCTAssertTrue(session.canRender)
+    }
+
     func testADragRecordsOneStepNotOnePerValue() {
         let session = makeSession()
         session.beginInteraction()

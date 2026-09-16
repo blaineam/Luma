@@ -52,6 +52,9 @@ struct LoadedEdit {
     let payload: LumaEditPayload?
     /// The original image, RAW-developed when the asset is a RAW capture.
     let baseImage: CIImage
+    /// True when `baseImage` is a photo that came back from Ari rather than
+    /// the asset's own original.
+    var replacesOriginal = false
 }
 
 enum LumaPhotoEditor {
@@ -140,7 +143,9 @@ enum LumaPhotoEditor {
         // time — so the presence of the Live Photo itself is the gate.
         if loaded.input.livePhoto != nil,
            let liveContext = PHLivePhotoEditingContext(livePhotoEditingInput: loaded.input) {
-            saveLivePhoto(payload, for: asset, context: liveContext, output: output, completion: completion)
+            saveLivePhoto(payload, for: asset, context: liveContext, output: output,
+                          replacement: loaded.replacesOriginal ? loaded.baseImage : nil,
+                          completion: completion)
             return
         }
 
@@ -174,6 +179,7 @@ enum LumaPhotoEditor {
                                       for asset: PHAsset,
                                       context: PHLivePhotoEditingContext,
                                       output: PHContentEditingOutput,
+                                      replacement: CIImage? = nil,
                                       completion: @escaping (Result<Void, Error>) -> Void) {
         let recipe = payload.effectiveRecipe
         var videoRecipe = recipe
@@ -183,7 +189,10 @@ enum LumaPhotoEditor {
         context.frameProcessor = { frame, _ in
             switch frame.type {
             case .photo:
-                return LumaRenderer.shared.apply(recipe, to: frame.image, masks: stillMasks)
+                // The still is the retouched frame when there is one; the
+                // video half cannot be, and keeps the grade alone.
+                let still = replacement.flatMap { fitted($0, to: frame.image.extent) } ?? frame.image
+                return LumaRenderer.shared.apply(recipe, to: still, masks: stillMasks)
             default:
                 return LumaRenderer.shared.apply(videoRecipe, to: frame.image)
             }
@@ -279,17 +288,47 @@ enum LumaPhotoEditor {
     }
 
     /// Convenience: load, apply and save in one call.
+    ///
+    /// `replacingBase` is a photo to render instead of the asset's original —
+    /// one that came back from Ari with something removed. It is scaled to
+    /// the original's size, because Photos checks the rendered file against
+    /// the asset's dimensions. Photos keeps the original either way, so
+    /// Revert still works; reopening the edit in Luma starts from the
+    /// original, since the removal is pixels and cannot ride in the recipe.
     static func apply(_ payload: LumaEditPayload,
                       to asset: PHAsset,
+                      replacingBase replacement: UIImage? = nil,
                       completion: @escaping (Result<Void, Error>) -> Void) {
         load(asset: asset) { result in
             switch result {
             case .failure(let error):
                 DispatchQueue.main.async { completion(.failure(error)) }
-            case .success(let loaded):
+            case .success(var loaded):
+                if let replacement, let base = replacedBase(replacement, matching: loaded.baseImage) {
+                    loaded = LoadedEdit(input: loaded.input, payload: loaded.payload,
+                                        baseImage: base, replacesOriginal: true)
+                }
                 save(payload, for: asset, using: loaded, completion: completion)
             }
         }
+    }
+
+    /// A replacement photo as a Core Image base the same size as the original.
+    static func replacedBase(_ image: UIImage, matching original: CIImage) -> CIImage? {
+        guard let base = LumaImageLoader.ciImage(from: image) else { return nil }
+        return fitted(base, to: original.extent)
+    }
+
+    /// An image stretched onto an extent: the same picture at another size.
+    static func fitted(_ image: CIImage, to extent: CGRect) -> CIImage? {
+        let size = image.extent.size
+        guard size.width > 0, size.height > 0, extent.width > 0, extent.height > 0 else { return nil }
+        return image
+            .transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: extent.width / size.width,
+                                               y: extent.height / size.height))
+            .transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
+            .cropped(to: extent)
     }
 
     /// Reads back the recipe stored on an asset without rendering anything —

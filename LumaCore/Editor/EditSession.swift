@@ -72,11 +72,14 @@ final class EditSession: ObservableObject {
     @Published var styleTitle: String?
     @Published var styleIdentifier: String?
 
-    private let baseImage: CIImage?
+    private var baseImage: CIImage?
     private let renderer = LumaRenderer.shared
     /// Vision masks are expensive and depend only on the photo, so one cache
     /// serves every frame of this editing session.
-    private let maskCache = MaskCache()
+    private var maskCache = MaskCache()
+    /// Bumped when the photo underneath is replaced, so a render that started
+    /// on the old one cannot put its "before" image back afterwards.
+    private var sourceGeneration = 0
     private let renderQueue = DispatchQueue(label: "com.blainemiller.Luma.preview", qos: .userInitiated)
     /// Bumped on every request; a finished render that is not the newest is
     /// thrown away rather than shown.
@@ -307,6 +310,29 @@ final class EditSession: ObservableObject {
 
     // MARK: - Rendering
 
+    /// Swaps the photo underneath the edit, keeping every parameter.
+    ///
+    /// For a picture that comes back from Ari's Photo Studio with something
+    /// removed: what returns is pixels, and the recipe is parameters, so the
+    /// grade, the masks and the retouch spots all carry on over the new
+    /// frame. Masks are recomputed — a subject mask found on the old frame
+    /// may include the thing that is now gone.
+    func replaceSource(_ image: UIImage) {
+        let scaled = image.scaleImage(toLongEdge: EditSession.previewLongEdge) ?? image.fixOrientation()
+        guard let base = LumaImageLoader.ciImage(from: scaled) else {
+            logger.error("Core Image could not open the returned photo; keeping the one being edited")
+            return
+        }
+        sourceGeneration += 1
+        baseImage = base
+        maskCache = MaskCache()
+        original = scaled
+        comparison = scaled
+        preview = scaled
+        lastComparisonGeometry = nil
+        scheduleRender()
+    }
+
     private func scheduleRender() {
         guard baseImage != nil else { return }
         renderGeneration += 1
@@ -334,6 +360,7 @@ final class EditSession: ObservableObject {
         let comparisonGeometry = recipe.geometry
         let needsComparison = comparisonGeometry != lastComparisonGeometry
         let scale = original.scale
+        let source = sourceGeneration
 
         renderQueue.async { [weak self] in
             let output: CGImage?
@@ -355,7 +382,7 @@ final class EditSession: ObservableObject {
                 if generation == self.renderGeneration, let output {
                     self.preview = UIImage(cgImage: output, scale: scale, orientation: .up)
                 }
-                if let comparison {
+                if let comparison, source == self.sourceGeneration {
                     self.comparison = UIImage(cgImage: comparison, scale: scale, orientation: .up)
                     self.lastComparisonGeometry = comparisonGeometry
                 }

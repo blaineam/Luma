@@ -484,6 +484,7 @@ struct ContentView: View {
             if resultsModel.results.count == 0 {
                 ImageManager.clearImagesOnDisk(folderName: "edits")
                 ImageManager.clearImagesOnDisk(folderName: "developed")
+                StudioSource.forgetAll()
             }
             for (identifier, image) in images {
                 isEditsLoading = false

@@ -45,8 +45,12 @@ enum LumaEditSaver {
                                       styleTitle: ImageManager.styleMetadata(folderName: "refs")[style.refId ?? ""]?.title,
                                       intensity: style.intensity)
 
+        // A photo that came back from Ari is what gets developed, not the
+        // library original it started as.
+        let returned = StudioSource.load(for: style.id)
+
         if updateOriginals {
-            LumaPhotoEditor.apply(payload, to: asset) { result in
+            LumaPhotoEditor.apply(payload, to: asset, replacingBase: returned) { result in
                 switch result {
                 case .success:
                     writeMetadata(payload, for: asset, originalAssetId: nil)
@@ -62,7 +66,7 @@ enum LumaEditSaver {
 
         // Copy path: render the original at full resolution and add a new
         // asset. The recipe still rides along so the copy can be reopened.
-        guard let original = PhotoLibraryManager.shared.fetchOriginal(for: asset) else {
+        guard let original = returned ?? PhotoLibraryManager.shared.fetchOriginal(for: asset) else {
             LumaDiagnostics.log("app: could not fetch the original for the copy path")
             completion(false, LumaPhotoEditorError.inputUnavailable)
             return

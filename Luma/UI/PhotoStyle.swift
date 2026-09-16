@@ -338,6 +338,7 @@ class PhotoStyleModel: ObservableObject {
         if let index = findIndex(of: id) {
             results.remove(at: index)
         }
+        StudioSource.forget(id)
     }
     
     func updateRef(id: UUID, newRef: UIImage?, cantRef: Bool = false, refId: String? = nil) {

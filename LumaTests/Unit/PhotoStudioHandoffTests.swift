@@ -1,5 +1,6 @@
 import XCTest
 import ImageIO
+import CoreImage
 @testable import Luma
 
 /// The cross-app contract, exercised from Luma's side.
@@ -109,5 +110,15 @@ final class PhotoStudioHandoffTests: XCTestCase {
         XCTAssertEqual(PhotoStudioHandoff.sharedGroup, "group.com.blainemiller.photostudio")
         XCTAssertEqual(PhotoStudioHandoff.scheme, "ari")
         XCTAssertEqual(PhotoStudioHandoff.returnScheme, "luma")
+    }
+
+    /// Photos checks a rendered file against the asset's own size, so a
+    /// picture back from Ari — whatever size it came back at — is fitted to
+    /// the original before the grade is applied.
+    func testAReturnedPictureIsFittedToTheOriginal() throws {
+        let original = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 4032, height: 3024))
+        let returned = CIImage(color: .red).cropped(to: CGRect(x: 10, y: 20, width: 1600, height: 1200))
+        let fitted = try XCTUnwrap(LumaPhotoEditor.fitted(returned, to: original.extent))
+        XCTAssertEqual(fitted.extent, original.extent)
     }
 }
