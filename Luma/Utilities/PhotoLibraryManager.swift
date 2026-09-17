@@ -109,7 +109,18 @@ class PhotoLibraryManager {
         }
     }
     
+    /// The asset with this identifier, if there is one and Luma may look.
+    ///
+    /// A fetch before the user has answered the access question asks it —
+    /// from wherever the fetch happened to run. Looking up a card's source
+    /// in the background put the prompt over the editor, and over every
+    /// App Store screenshot. Asking is left to the paths that ask on purpose.
     func asset(id: String) -> PHAsset? {
+        guard !id.isEmpty else { return nil }
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized, .limited: break
+        default: return nil
+        }
         return PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
     }
     
