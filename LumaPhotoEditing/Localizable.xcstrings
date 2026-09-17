@@ -2809,6 +2809,58 @@
         }
       }
     },
+    "Ari Helper's Photo Studio isn't available on this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Foto-Studio von Ari Helper ist auf diesem Gerät nicht verfügbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Photo Studio de Ari Helper no está disponible en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Photo Studio d'Ari Helper n'est pas disponible sur cet appareil."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo Studio di Ari Helper non è disponibile su questo dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでは Ari Helper のフォトスタジオを利用できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서는 Ari Helper의 Photo Studio를 사용할 수 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Photo Studio do Ari Helper não está disponível neste dispositivo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备不支持 Ari Helper 的 Photo Studio。"
+          }
+        }
+      }
+    },
     "Auto": {
       "localizations": {
         "de": {
@@ -4213,6 +4265,58 @@
         }
       }
     },
+    "Clone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klonen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clonar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloner"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clona"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クローン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복제"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clonar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仿制"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "de": {
@@ -4573,6 +4677,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "构图"
+          }
+        }
+      }
+    },
+    "Content-Aware": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inhaltsbasiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Según el contenido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contenu adaptatif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In base al contenuto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンテンツに応じた処理"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콘텐츠 인식"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensível ao conteúdo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能感知"
           }
         }
       }
@@ -7801,6 +7957,58 @@
         }
       }
     },
+    "Fill": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füllen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rellenar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplir"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riempi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "塗りつぶし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채우기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preenchimento"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填充"
+          }
+        }
+      }
+    },
     "Final Cut Pro (XML)": {
       "localizations": {
         "de": {
@@ -8577,6 +8785,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "把一组连拍或一整天的照片交给 Luma。它会把看起来属于同一瞬间的照片归为一组，并综合主体是否对焦、眼睛是否睁开、运动模糊和构图，推荐一张最佳照片。任意一组都可全屏查看并更换选择。不会删除任何照片。"
+          }
+        }
+      }
+    },
+    "Head": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cabezal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tête"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヘッド"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "머리"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponta"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔头"
           }
         }
       }
@@ -10401,6 +10661,58 @@
         }
       }
     },
+    "Luma couldn't prepare this photo to hand over.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma konnte dieses Foto nicht zur Übergabe vorbereiten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma no ha podido preparar esta foto para transferirla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma n'a pas pu préparer cette photo pour le transfert."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma non è riuscita a preparare questa foto per il trasferimento."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真を受け渡し用に準備できませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma가 이 사진을 넘길 준비를 하지 못했습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Luma não conseguiu preparar esta foto para a transferência."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma 无法准备这张照片以进行移交。"
+          }
+        }
+      }
+    },
     "Luma couldn't read the original image data.": {
       "localizations": {
         "de": {
@@ -10917,6 +11229,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "Luma 菜单"
+          }
+        }
+      }
+    },
+    "Luma rebuilds a spot from the texture already in the frame. Taking a whole object out means inventing what was behind it — that is Ari Photo Studio's job, and a photo that has had content invented in it is a different kind of picture.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma baut eine Stelle aus der Textur auf, die schon im Bild ist. Ein ganzes Objekt zu entfernen heißt, zu erfinden, was dahinter war – das ist die Aufgabe von Ari Photo Studio, und ein Foto mit erfundenen Inhalten ist eine andere Art von Bild."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma reconstruye una zona con la textura que ya hay en la imagen. Quitar un objeto entero implica inventar lo que había detrás: de eso se encarga Ari Photo Studio, y una foto con contenido inventado es otro tipo de imagen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma reconstruit une zone à partir de la texture déjà présente dans l'image. Retirer un objet entier suppose d'inventer ce qui se trouvait derrière — c'est le rôle d'Ari Photo Studio, et une photo dans laquelle du contenu a été inventé est une image d'une autre nature."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma ricostruisce un punto usando la texture già presente nell'inquadratura. Togliere un intero oggetto significa inventare ciò che c'era dietro: è il compito di Ari Photo Studio, e una foto in cui è stato inventato del contenuto è un altro tipo di immagine."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma はフレーム内にあるテクスチャから箇所を再構成します。被写体をまるごと消すには背後にあったものを生成する必要があり、それは Ari Photo Studio の役割です。生成された内容を含む写真は、別の種類の写真になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma는 프레임 안에 이미 있는 질감으로 자국을 복원합니다. 물체 전체를 지우려면 그 뒤에 있던 것을 지어내야 하는데, 그건 Ari Photo Studio의 몫이며 없던 내용이 지어내진 사진은 성격이 다른 사진이 됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Luma reconstrói um ponto a partir da textura já presente na imagem. Remover um objeto inteiro significa inventar o que estava atrás dele — essa é a função do Ari Photo Studio, e uma foto com conteúdo inventado é outro tipo de imagem."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luma 会用画面中已有的纹理重建局部。而移除整个物体意味着凭空生成它背后的内容——那是 Ari Photo Studio 的工作，被生成过内容的照片属于另一类图像。"
           }
         }
       }
@@ -14619,6 +14983,58 @@
         }
       }
     },
+    "Rebuilds the spot from the texture around it, so a repair can follow an edge instead of stamping over it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baut die Stelle aus der Textur ringsum auf, damit eine Korrektur einer Kante folgt, statt sie zu überstempeln."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconstruye la zona con la textura de alrededor, para que una corrección siga un borde en vez de taparlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconstruit la zone à partir de la texture environnante : une retouche peut ainsi suivre un contour au lieu de le recouvrir."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricostruisce il punto usando la texture circostante, così una correzione può seguire un bordo invece di coprirlo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周囲のテクスチャから再構成するので、輪郭を塗りつぶさずに沿って修復できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주변 질감으로 자국을 복원해, 가장자리를 덮어씌우지 않고 따라가며 보정합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconstrói o ponto a partir da textura ao redor, para que o reparo siga uma borda em vez de cobri-la."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用周围的纹理重建局部，让修复顺着边缘走，而不是直接盖上去。"
+          }
+        }
+      }
+    },
     "Red": {
       "localizations": {
         "de": {
@@ -14823,6 +15239,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新生成名称"
+          }
+        }
+      }
+    },
+    "Remove Something in Ari": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas in Ari entfernen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar algo en Ari"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer un élément dans Ari"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi qualcosa in Ari"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ari で被写体を消去"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ari에서 지우기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover algo no Ari"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Ari 中移除物体"
           }
         }
       }
@@ -18307,6 +18775,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "轻点照片上的瑕疵。Luma 会用附近的皮肤或天空来替换，你也可以拖动绿色控制柄选择其他区域。"
+          }
+        }
+      }
+    },
+    "Tap a blemish on the photo. Luma rebuilds the spot from what surrounds it — switch to Clone if you would rather say exactly where the pixels come from.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe auf eine Unreinheit im Foto. Luma baut die Stelle aus der Umgebung auf – wechsle zu Klonen, wenn du lieber genau angibst, woher die Pixel kommen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una imperfección en la foto. Luma reconstruye la zona con lo que la rodea; cambia a Clonar si prefieres indicar de dónde salen los píxeles."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez une imperfection sur la photo. Luma reconstruit la zone à partir de ce qui l'entoure — passez à Cloner si vous préférez indiquer précisément l'origine des pixels."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca un'imperfezione sulla foto. Luma ricostruisce il punto da ciò che lo circonda: passa a Clona se preferisci indicare esattamente da dove prendere i pixel."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真の傷や汚れをタップします。Luma が周囲から箇所を再構成します。ピクセルの取得元を自分で指定したい場合はクローンに切り替えてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진에서 잡티를 탭하세요. Luma가 주변 질감으로 그 자국을 복원합니다. 픽셀을 가져올 위치를 직접 지정하려면 복제로 전환하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em uma imperfeição na foto. O Luma reconstrói o ponto a partir do que está ao redor — mude para Clonar se preferir indicar exatamente de onde vêm os pixels."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按照片上的瑕疵。Luma 会用周围的内容重建该处——若想精确指定像素来源，请切换到仿制。"
           }
         }
       }

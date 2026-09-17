@@ -32,8 +32,6 @@ Every match arrives as a set of sliders you own:
 - Split toning for the shadows and highlights
 - Black & White, where the colour mixer becomes the channel mix — lifting red lightens reds the way a red filter does in a darkroom
 
-Pinch to zoom, drag to pan, and tap once to compare with the original at any zoom. Undo and redo step through your edits one at a time.
-
 CROP, STRAIGHTEN, PERSPECTIVE
 
 - Drag the corners to crop, with a thirds grid and aspect presets
@@ -45,6 +43,8 @@ CROP, STRAIGHTEN, PERSPECTIVE
 RETOUCH
 
 Tap a blemish and it goes. Luma finds clean skin or sky nearby to replace it with, and you can drag the source somewhere else if you disagree. Spots are stored as adjustments, not baked into the picture — move one, resize it, or take it away a month later.
+
+With Ari Helper installed, Retouch also offers Remove Something in Ari: take a whole object out there, and come back to Luma with your grade still applied.
 
 MASKS
 
@@ -118,6 +118,7 @@ CROP AND LENS
 RETOUCH
 - Tap a blemish and it goes, with the replacement found for you
 - Spots are stored as adjustments, so a repair can be moved or undone later
+- With Ari Helper installed: Remove Something in Ari, then come back with your grade intact
 
 MASKS
 - Linear and radial gradients placed by dragging on the photo
