@@ -79,7 +79,8 @@ enum StyleSolver {
         // refinement then "corrects" with real slider movement, so solving a
         // photo against itself would drift instead of returning nothing.
         let referenceRegion = (region?.kind.isGeometric ?? true) ? nil : region
-        guard let referenceProbe = SolverProbe(image: reference, size: analysisSize, mask: referenceRegion),
+        guard let referenceProbe = SolverProbe(image: reference, size: analysisSize, mask: referenceRegion,
+                                               ignoringVoid: referenceRegion == nil),
               let referenceSignature = referenceProbe.signature(for: .identity),
               let probe = SolverProbe(image: target, size: analysisSize, mask: region),
               let targetSignature = probe.signature(for: .identity) else {
@@ -98,7 +99,40 @@ enum StyleSolver {
             adjustments = refine(adjustments, probe: probe, reference: referenceSignature)
         }
 
-        return adjustments.sanitized()
+        return tempered(adjustments).sanitized()
+    }
+
+    /// Sliders this close to an end count as pinned.
+    static let pinnedMagnitude: Float = 0.95
+    /// The largest any slider is left at when a recipe has to be pulled back.
+    static let temperedCeiling: Float = 0.75
+
+    /// Pulls back a recipe that only reached the reference by pinning sliders.
+    ///
+    /// One slider at an end is a strong look. Two or more means the reference
+    /// is somewhere no photo of this kind can be taken without being wrecked —
+    /// matched against Earthrise, a canyon came back with exposure, highlights
+    /// and shadows all pinned and a garish blue-and-yellow cast. The whole
+    /// recipe is scaled down together, so its character survives and the
+    /// balance between sliders does not change.
+    ///
+    /// Saturation all the way down is the exception: that is a black-and-white
+    /// reference being matched correctly, not a look out of reach, and it is
+    /// neither counted nor scaled.
+    static func tempered(_ adjustments: LumaAdjustments) -> LumaAdjustments {
+        let monochrome = adjustments.saturation <= -pinnedMagnitude
+        var values: [Float] = [
+            adjustments.exposure, adjustments.brilliance, adjustments.highlights,
+            adjustments.shadows, adjustments.contrast, adjustments.brightness,
+            adjustments.blackPoint, adjustments.whitePoint,
+            adjustments.vibrance, adjustments.warmth, adjustments.tint,
+        ]
+        if !monochrome { values.append(adjustments.saturation) }
+        let pinned = values.filter { abs($0) >= pinnedMagnitude }.count
+        guard pinned >= 2, let largest = values.map(abs).max(), largest > 0 else { return adjustments }
+        var result = adjustments.scaled(by: temperedCeiling / largest)
+        if monochrome { result.saturation = adjustments.saturation }
+        return result
     }
 
     // MARK: - Auto enhance
@@ -502,7 +536,13 @@ final class SolverProbe {
 
     /// Fails when the photo cannot be read, or when `mask` is given and
     /// produces nothing to measure.
-    init?(image source: UIImage, size: Int = StyleSolver.analysisSize, mask: LumaMask? = nil) {
+    ///
+    /// `ignoringVoid` leaves out the empty part of a reference — near-black
+    /// or near-white pixels — when it is a large part of the frame. A photo
+    /// that is mostly night sky or overexposed backdrop carries its look in
+    /// what is left; matching the void as well drags every slider to an end.
+    init?(image source: UIImage, size: Int = StyleSolver.analysisSize, mask: LumaMask? = nil,
+          ignoringVoid: Bool = false) {
         guard let scaled = source.scaleImage(toLongEdge: CGFloat(size)),
               let cgImage = scaled.fixOrientation().cgImage else { return nil }
         self.width = cgImage.width
@@ -527,9 +567,39 @@ final class SolverProbe {
                                              width: width,
                                              height: height) else { return nil }
             self.weights = weights
+        } else if ignoringVoid {
+            self.weights = Self.contentWeights(image: image, context: context, width: width, height: height)
         } else {
             self.weights = nil
         }
+    }
+
+    /// The fraction of a frame that has to be void before it is left out.
+    static let voidShare: Float = 0.35
+
+    private static func contentWeights(image: CIImage, context: CIContext, width: Int, height: Int) -> [Float]? {
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        pixels.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            context.render(image, toBitmap: base, rowBytes: width * 4,
+                           bounds: CGRect(x: 0, y: 0, width: width, height: height),
+                           format: .RGBA8, colorSpace: space)
+        }
+        let count = width * height
+        var weights = [Float](repeating: 1, count: count)
+        var void = 0
+        for i in 0..<count {
+            let r = Float(pixels[i * 4]), g = Float(pixels[i * 4 + 1]), b = Float(pixels[i * 4 + 2])
+            let luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+            if luma < 0.03 || luma > 0.97 {
+                weights[i] = 0
+                void += 1
+            }
+        }
+        // Mostly content already, or nothing but void: measure the whole frame.
+        guard Float(void) / Float(count) > voidShare, count - void >= count / 20 else { return nil }
+        return weights
     }
 
     private static func weights(for mask: LumaMask,

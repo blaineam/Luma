@@ -219,4 +219,58 @@ final class StyleSolverTests: XCTestCase {
         let signature = try XCTUnwrap(ImageSignature.make(from: sampleImage()))
         XCTAssertEqual(StyleSolver.distance(signature, signature), 0, accuracy: 1e-5)
     }
+
+    // MARK: - Extreme references
+
+    /// Mostly night sky, with a small lit subject — Earthrise, in effect.
+    private func mostlyBlackReference(size: CGSize = CGSize(width: 192, height: 192)) -> UIImage {
+        UIGraphicsImageRenderer(size: size).image { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor(red: 0.35, green: 0.5, blue: 0.75, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 60, y: 40, width: 48, height: 48))
+            UIColor(white: 0.55, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 150, width: size.width, height: 42))
+        }
+    }
+
+    private func pinnedCount(_ a: LumaAdjustments) -> Int {
+        [a.exposure, a.brilliance, a.highlights, a.shadows, a.contrast, a.brightness,
+         a.blackPoint, a.whitePoint, a.vibrance, a.warmth, a.tint, a.saturation]
+            .filter { abs($0) >= StyleSolver.pinnedMagnitude }.count
+    }
+
+    func testAMostlyBlackReferenceDoesNotPinTheSliders() {
+        let result = StyleSolver.solve(reference: mostlyBlackReference(), target: sampleImage())
+        XCTAssertLessThanOrEqual(pinnedCount(result), 1,
+                                 "a reference that is mostly void must not drive the sliders to their ends")
+        XCTAssertGreaterThan(result.exposure, -0.8, "the photo is not plunged into the reference's black")
+    }
+
+    func testTwoPinnedSlidersArePulledBackTogether() {
+        var a = LumaAdjustments()
+        a.exposure = -1
+        a.highlights = 1
+        a.warmth = 0.5
+        let tempered = StyleSolver.tempered(a)
+        XCTAssertEqual(tempered.exposure, -StyleSolver.temperedCeiling, accuracy: 0.001)
+        XCTAssertEqual(tempered.highlights, StyleSolver.temperedCeiling, accuracy: 0.001)
+        XCTAssertEqual(tempered.warmth, 0.5 * StyleSolver.temperedCeiling, accuracy: 0.001,
+                       "the balance between sliders is kept")
+    }
+
+    func testOneStrongSliderIsLeftAlone() {
+        var a = LumaAdjustments()
+        a.contrast = 1
+        a.shadows = 0.4
+        XCTAssertEqual(StyleSolver.tempered(a), a)
+    }
+
+    func testABlackAndWhiteMatchKeepsItsDesaturation() {
+        var a = LumaAdjustments()
+        a.saturation = -1
+        a.blackPoint = -1
+        a.contrast = -0.6
+        XCTAssertEqual(StyleSolver.tempered(a), a, "full desaturation is a correct answer, not a pinned slider")
+    }
 }
