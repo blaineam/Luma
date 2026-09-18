@@ -252,6 +252,8 @@ struct ContentView: View {
         // than a mock-up of it.
         if ScreenshotMode.isActive, ScreenshotMode.isGuideScene {
             NavigationStack { GuideView() }
+        } else if ScreenshotMode.isActive, ScreenshotMode.isCullingScene {
+            CullingView(isPresented: .constant(true), assets: [])
         } else if ScreenshotMode.isActive, ScreenshotMode.isSettingsScene {
             ConfigurationView(updateOriginals: $updateOriginals,
                               defaultIntensity: $defaultIntensity,

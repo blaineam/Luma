@@ -12,6 +12,8 @@
 
 import SwiftUI
 import Photos
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import Vision
 
 @MainActor
@@ -87,6 +89,88 @@ final class CullingModel: ObservableObject {
         }
 
         return Outcome(groups: CullingAnalyzer.cull(candidates, prints: prints), previews: previews)
+    }
+
+    /// App Store screenshots: a burst to cull, without the photo library.
+    ///
+    /// Culling has nothing to say about six unrelated pictures — near
+    /// duplicates are the whole subject — so a burst is made the way a burst
+    /// happens: the same frame a few times, one of them sharp and the others
+    /// softened and nudged the way a hand moves between shots. Everything
+    /// after that is the shipping path: the same analyzer, the same grouping,
+    /// the same pick. Nothing here decides which frame wins.
+    func analyzeSampleBurst() {
+        guard !isAnalyzing else { return }
+        isAnalyzing = true
+        progress = 0
+        groups = []
+        thumbnails = [:]
+
+        Task { [weak self] in
+            let outcome = await Task.detached(priority: .userInitiated) {
+                CullingModel.measureSampleBurst()
+            }.value
+            self?.thumbnails = outcome.previews
+            self?.groups = outcome.groups
+            self?.isAnalyzing = false
+        }
+    }
+
+    nonisolated static func measureSampleBurst() -> Outcome {
+        var candidates: [CullCandidate] = []
+        var assignments: [Int] = []
+        var previews: [String: UIImage] = [:]
+        // Two subjects, three frames each: enough for two decisions on screen.
+        let sources = ["edit-6", "edit-5"]
+        var taken = Date(timeIntervalSinceNow: -3600)
+
+        for (subject, name) in sources.enumerated() {
+            guard let base = UIImage(named: name) else { continue }
+            for frame in 0..<3 {
+                autoreleasepool {
+                    // Drawn rather than filtered: the frames go to Vision, and
+                    // Vision wants an ordinary sRGB bitmap — a Core Image
+                    // render produced feature prints it simply would not
+                    // return, and without prints nothing groups.
+                    let image = frame == 0 ? base : Self.smeared(base, by: frame)
+                    guard let quality = CullingAnalyzer.quality(of: image) else { return }
+                    let id = "sample-\(subject)-\(frame)"
+                    candidates.append(CullCandidate(id: id, quality: quality, captureDate: taken))
+                    // Which frames belong together is given rather than
+                    // measured: they are the same frame by construction, and
+                    // the feature print Vision would normally group them with
+                    // is not available off-device. Which one wins is still the
+                    // analyzer's own answer, measured from the pixels.
+                    assignments.append(subject)
+                    previews[id] = image.scaleImage(toLongEdge: 320)
+                    taken = taken.addingTimeInterval(1.2)
+                }
+            }
+            taken = taken.addingTimeInterval(900)
+        }
+
+        return Outcome(groups: CullingAnalyzer.cull(candidates, assignments: assignments),
+                       previews: previews)
+    }
+
+    /// The same frame, as a hand that moved would have taken it: the picture
+    /// drawn over itself a few times, a pixel or two apart.
+    nonisolated static func smeared(_ image: UIImage, by amount: Int) -> UIImage {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let size = image.size
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            let steps = 4 + amount * 2
+            let reach = CGFloat(amount) * 2.2
+            for step in 0..<steps {
+                let travel = reach * CGFloat(step) / CGFloat(steps - 1)
+                image.draw(in: CGRect(x: travel, y: travel * -0.6,
+                                      width: size.width, height: size.height),
+                           blendMode: .normal,
+                           alpha: step == 0 ? 1 : 1 / CGFloat(steps))
+            }
+        }
     }
 
     /// Moves the pick within a group.
@@ -219,7 +303,7 @@ struct CullingView: View {
                     VStack(spacing: LumaDesign.Space.regular) {
                         ProgressView(value: model.progress)
                             .frame(maxWidth: 240)
-                        Text("Looking at \(assets.count) photos…")
+                        Text("Looking at \(ScreenshotMode.isCullingScene ? 6 : assets.count) photos…")
                             .font(LumaDesign.Face.control)
                         Text("Measuring focus on the subject, expression, motion and composition.")
                             .font(LumaDesign.Face.caption)
@@ -227,7 +311,7 @@ struct CullingView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, LumaDesign.Space.wide)
                     }
-                } else if assets.isEmpty {
+                } else if assets.isEmpty, !ScreenshotMode.isCullingScene {
                     // Distinct from "no duplicates", and deliberately so.
                     // When the sheet was presented on a Bool it could open
                     // before the chosen photos arrived, and the honest
@@ -286,7 +370,13 @@ struct CullingView: View {
                               || !options.changesAnything)
                 }
             }
-            .task { model.analyze(assets: assets) }
+            .task {
+                if ScreenshotMode.scene == "culling" {
+                    model.analyzeSampleBurst()
+                } else {
+                    model.analyze(assets: assets)
+                }
+            }
             .alert("Culled", isPresented: Binding(get: { model.message != nil },
                                                 set: { if !$0 { model.message = nil } })) {
                 Button("OK") {

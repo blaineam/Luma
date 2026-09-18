@@ -28,6 +28,9 @@ enum ScreenshotMode {
 
     /// Chrome-only scenes that are not the editor.
     static var isGuideScene: Bool { scene == "guide" }
+    /// Culling, over a burst the app makes for itself — see
+    /// ``CullingModel/analyzeSampleBurst()``.
+    static var isCullingScene: Bool { scene == "culling" }
     static var isSettingsScene: Bool { scene == "settings" }
 
     /// The editor scenes, and the section each one opens on.
