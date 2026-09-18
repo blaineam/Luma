@@ -45,6 +45,7 @@ enum ScreenshotMode {
         case "adjust":  return .light
         case "curves":  return .curves
         case "masks":   return .masks
+        case "subject": return .masks
         case "crop":    return .crop
         case "retouch": return .retouch
         default:        return nil
@@ -58,8 +59,14 @@ enum ScreenshotMode {
     static var editorImage: UIImage? {
         switch scene {
         case "adjust":  return UIImage(named: "edit-4")   // a nebula, where a develop is the whole picture
-        case "curves":  return UIImage(named: "edit-1")   // the Milky Way, stretched by the curve itself
+        // The matched result, not the raw frame. Luma's own auto match turns
+        // this exposure into the pink and purple it is famous for; opening on
+        // the raw file meant the curve scene showed a flat green sky and an
+        // hour of hand-tuning tint could not get it there, because the look
+        // is a style match and not a white balance.
+        case "curves":  return UIImage(named: "developed-1") ?? UIImage(named: "edit-1")
         case "masks":   return UIImage(named: "edit-3")   // a hard sky/rock split for a gradient mask
+        case "subject": return UIImage(named: "edit-7")   // two people against a canyon, for Vision to cut out
         case "crop":    return UIImage(named: "edit-2")   // a horizon, which is what straightening is for
         case "retouch": return UIImage(named: "edit-6")   // a portrait, which is what healing is for
         default:        return UIImage(named: "edit-5")
@@ -99,20 +106,23 @@ enum ScreenshotMode {
             base.sharpness = 0.3
             base.noiseReduction = 0.5
         } else if scene == "curves" {
-            base.exposure = 0.6
-            base.brilliance = 0.3
-            base.highlights = -0.2
-            base.shadows = 0.35
-            base.contrast = 0.22
-            base.blackPoint = 0.25
-            base.whitePoint = 0.08
-            base.vibrance = 0.25
+            // Gentle, because the picture arrives developed. The curve is the
+            // subject of this scene; the sliders are only there to show the
+            // match landed somewhere real.
+            base.exposure = 0.05
+            base.brilliance = 0.12
+            base.highlights = -0.1
+            base.shadows = 0.12
+            base.contrast = 0.1
+            base.blackPoint = 0.06
+            base.whitePoint = 0.04
+            base.vibrance = 0.1
             base.saturation = 0
             base.warmth = 0
             base.tint = 0
-            base.definition = 0.25
-            base.sharpness = 0.2
-            base.noiseReduction = 0.4
+            base.definition = 0.12
+            base.sharpness = 0.1
+            base.noiseReduction = 0.15
         }
 
         switch scene {
@@ -129,6 +139,21 @@ enum ScreenshotMode {
             shadows.adjustments.brilliance = 0.35
             shadows.adjustments.sharpness = 0.3
             return LumaRecipe(base: base, layers: [sky, shadows])
+        case "subject":
+            // What the landscape scene deliberately cannot show. Vision finds
+            // the pair at the railing; the mask is the cut-out, and the two
+            // layers are the thing people actually do with it — lift the
+            // subject, hold everything behind it back.
+            var people = MaskedLayer(mask: LumaMask(kind: .subject))
+            people.name = String(localized: "Subject")
+            people.adjustments.exposure = 0.35
+            people.adjustments.brilliance = 0.3
+            people.adjustments.sharpness = 0.35
+            var behind = MaskedLayer(mask: LumaMask(kind: .background))
+            behind.name = String(localized: "Background")
+            behind.adjustments.exposure = -0.22
+            behind.adjustments.saturation = -0.12
+            return LumaRecipe(base: base, layers: [people, behind])
         case "crop":
             var geometry = LumaGeometry()
             geometry.straighten = -2.5

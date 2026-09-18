@@ -51,6 +51,8 @@ SCENES=(
     "05-crop:crop"
     "06-retouch:retouch"
     "07-curves:curves"
+    "08-culling:culling"
+    "09-subject:subject"
 )
 
 # Launch Luma in screenshot mode on a given scene (two launch args).

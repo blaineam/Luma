@@ -22,12 +22,22 @@ private struct EditorRequest: Identifiable {
     let payload: LumaEditPayload?
 }
 
+/// The width the card's row actually got, reported from a background so the
+/// measurement cannot change what it measures.
+private struct RowWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 struct EditCard: View {
     var editCardId: UUID
     @ObservedObject var resultsModel: PhotoStyleModel
     @Binding var isRefPickerPresented: Bool
     @Binding var updateOriginals: Bool
     @Binding var intensityAdjustmentIsPresented: Bool
+    @State private var rowWidth: CGFloat = 0
     @Binding var isDone: Bool
     @State private var isVisible = false
     @State private var editorRequest: EditorRequest?
@@ -100,10 +110,24 @@ struct EditCard: View {
                             sourceChip(selectedPhotoStyle)
                             styleChip(selectedPhotoStyle)
                         }
-                        .frame(width: Self.chipWidth)
+                        .frame(width: Self.chipWidth(forRow: rowWidth))
 
                         resultPane(selectedPhotoStyle)
                     }
+                    // Measured from the back, where it cannot affect the
+                    // layout it is measuring.
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: RowWidthKey.self,
+                                                   value: proxy.size.width)
+                        }
+                    )
+                    .onPreferenceChange(RowWidthKey.self) { rowWidth = $0 }
+                    // Centred past the cap rather than stretched to the
+                    // window. A 2,000-point-wide row is not the phone layout
+                    // scaled up, it is a different and worse one.
+                    .frame(maxWidth: Self.maxRowWidth)
+                    .frame(maxWidth: .infinity)
                     // Lets the HStack be exactly as tall as the result pane
                     // rather than stretching to fill whatever it is given.
                     .fixedSize(horizontal: false, vertical: true)
@@ -210,6 +234,26 @@ struct EditCard: View {
     /// three numbers nobody could justify and a layout that changed shape
     /// on every device.
     static let chipWidth: CGFloat = 92
+
+    /// The widest the card's row gets before it stops growing.
+    ///
+    /// On a Mac the window can be two thousand points across, and a row that
+    /// keeps growing with it is not a bigger version of the phone layout —
+    /// it is a different one, with a postage stamp on the left and a mural on
+    /// the right. Past this width the card centres instead of stretching.
+    static let maxRowWidth: CGFloat = 1_100
+
+    /// The chip column, sized to the row it is actually in.
+    ///
+    /// 92 points is right next to a phone-width result pane — about a third
+    /// of it — and absurd next to a desktop one, where it stayed 92 while the
+    /// pane grew past 1,500. Scaling keeps the proportion the layout was
+    /// designed around at every width; the floor keeps the phone exactly as
+    /// it was.
+    static func chipWidth(forRow width: CGFloat) -> CGFloat {
+        guard width > 0 else { return chipWidth }
+        return min(max(width * 0.22, chipWidth), 240)
+    }
     /// The result pane's shape, before and after the photo develops.
     static let resultAspect: CGFloat = 4.0 / 3.0
     /// Picks up a picture Ari sent back.
