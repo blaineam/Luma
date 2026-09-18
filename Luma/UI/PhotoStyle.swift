@@ -54,8 +54,12 @@ enum ScreenshotMode {
     /// split is what a gradient mask is for.
     static var editorImage: UIImage? {
         switch scene {
-        case "crop", "masks": return UIImage(named: "edit-3")
-        default:              return UIImage(named: "edit-1")
+        case "adjust":  return UIImage(named: "edit-4")   // a nebula, where a develop is the whole picture
+        case "curves":  return UIImage(named: "edit-1")   // the Milky Way, stretched by the curve itself
+        case "masks":   return UIImage(named: "edit-3")   // a hard sky/rock split for a gradient mask
+        case "crop":    return UIImage(named: "edit-2")   // a horizon, which is what straightening is for
+        case "retouch": return UIImage(named: "edit-6")   // a portrait, which is what healing is for
+        default:        return UIImage(named: "edit-5")
         }
     }
 
@@ -69,6 +73,44 @@ enum ScreenshotMode {
         base.shadows = 0.28
         base.vibrance = 0.24
         base.warmth = 0.1
+
+        // A night sky needs developing, not nudging. Left on the daylight
+        // recipe the astro scenes showed a nearly black rectangle — true to
+        // the raw file and useless as a picture of what Luma does with one.
+        // The two are developed differently because they are different
+        // subjects: a nebula is a small bright thing on black, and the Milky
+        // Way is a broad faint band over a landscape that turns lurid the
+        // moment saturation is used to do a job that belongs to exposure.
+        if scene == "adjust" {
+            base.exposure = 1.15
+            base.brilliance = 0.45
+            base.highlights = -0.1
+            base.shadows = 0.3
+            base.contrast = 0.4
+            base.blackPoint = 0.42
+            base.whitePoint = 0.15
+            base.vibrance = 0.35
+            base.saturation = 0.1
+            base.warmth = 0
+            base.definition = 0.35
+            base.sharpness = 0.3
+            base.noiseReduction = 0.5
+        } else if scene == "curves" {
+            base.exposure = 0.6
+            base.brilliance = 0.3
+            base.highlights = -0.2
+            base.shadows = 0.35
+            base.contrast = 0.22
+            base.blackPoint = 0.25
+            base.whitePoint = 0.08
+            base.vibrance = 0.25
+            base.saturation = 0
+            base.warmth = 0
+            base.tint = 0
+            base.definition = 0.25
+            base.sharpness = 0.2
+            base.noiseReduction = 0.4
+        }
 
         switch scene {
         case "masks":
