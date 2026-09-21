@@ -2710,49 +2710,49 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wende einen Stil aus der App Shortcuts an, bewerte deine Stile anhand eines Fotos oder lass Luma automatisch zuordnen. Deine Stile erscheinen in Spotlight."
+            "value": "Wende einen Stil aus der Kurzbefehle-App an, vergleiche deine Stile mit einem Foto oder lass Luma automatisch zuordnen. Deine Stile erscheinen in Spotlight."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplica un estilo desde la app Shortcuts, clasifica tus estilos frente a una foto o deja que Luma los asocie automáticamente. Tus estilos aparecen en Spotlight."
+            "value": "Aplica un estilo desde la app Atajos, clasifica tus estilos con una foto o deja que Luma los empareje automáticamente. Tus estilos aparecen en Spotlight."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appliquez un style depuis l'app Shortcuts, classez vos styles face à une photo, ou laissez Luma choisir. Vos styles apparaissent dans Spotlight."
+            "value": "Appliquez un style depuis l'app Raccourcis, classez vos styles par rapport à une photo ou laissez Luma trouver la correspondance. Vos styles apparaissent dans Spotlight."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applica uno stile dall'app Shortcuts, classifica i tuoi stili rispetto a una foto o lascia che Luma li abbini in automatico. I tuoi stili compaiono in Spotlight."
+            "value": "Applica uno stile dall'app Comandi rapidi, confronta i tuoi stili con una foto o lascia che Luma trovi l'abbinamento. I tuoi stili appaiono in Spotlight."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts アプリからスタイルを適用したり、写真に対してスタイルを順位付けしたり、Luma に自動で選ばせたり。スタイルは Spotlight にも表示されます。"
+            "value": "ショートカットアプリからスタイルを適用したり、写真に対してスタイルをランク付けしたり、Luma に自動マッチさせたりできます。スタイルは Spotlight にも表示されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts 앱에서 스타일을 적용하거나, 사진에 맞춰 스타일 순위를 매기거나, Luma의 자동 매칭에 맡기세요. 스타일은 Spotlight에도 표시됩니다."
+            "value": "단축어 앱에서 스타일을 적용하거나, 사진에 맞춰 스타일 순위를 매기거나, Luma가 자동으로 찾도록 하세요. 내 스타일은 Spotlight에 표시됩니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplique um estilo pelo app Shortcuts, classifique seus estilos em relação a uma foto ou deixe o Luma associar automaticamente. Seus estilos aparecem no Spotlight."
+            "value": "Aplique um estilo pelo app Atalhos, classifique seus estilos em relação a uma foto ou deixe o Luma combinar automaticamente. Seus estilos aparecem no Spotlight."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Shortcuts 应用中套用风格、将各种风格与照片比较排序，或让 Luma 自动匹配。你的风格会出现在 Spotlight 中。"
+            "value": "从「快捷指令」应用套用风格、让多个风格与照片比拼，或交由 Luma 自动匹配。你的风格会出现在 Spotlight 中。"
           }
         }
       }
@@ -17224,49 +17224,49 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts und Siri"
+            "value": "Kurzbefehle und Siri"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts y Siri"
+            "value": "Atajos y Siri"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts et Siri"
+            "value": "Raccourcis et Siri"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts e Siri"
+            "value": "Comandi rapidi e Siri"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts と Siri"
+            "value": "ショートカットと Siri"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts 및 Siri"
+            "value": "단축어 및 Siri"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts e Siri"
+            "value": "Atalhos e Siri"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts 与 Siri"
+            "value": "快捷指令与 Siri"
           }
         }
       }

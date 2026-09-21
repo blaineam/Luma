@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Apple's **Files** and **Shortcuts** apps are now called by their local names in
+  every translation (文件 / Dateien / Fichiers…, 快捷指令 / Kurzbefehle /
+  Raccourcis…). The translation tool had treated both as untranslatable brand
+  names, but Apple ships them translated, so strings like "从 Files 打开" didn't
+  match what people see on their home screen.
+
 ## 2.0.0 — unreleased
 
 ### Added
