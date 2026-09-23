@@ -1,8 +1,21 @@
 # Changelog
 
-## Unreleased
+## 2.0.2
 
 ### Fixed
+- **Every App Store listing now shows Luma in its own language.** The Mac
+  listing had English screenshots in all eight translated locales, and the
+  Japanese iPhone set carried a screenshot of a different app: the capture rig
+  shot on a stock simulator that another app's rig was using at the same time.
+  `Tools/capture_screenshots.sh` now captures on dedicated "Luma Store"
+  simulators with every other third-party app removed, and discards (and
+  fails on) any frame taken while anything but Luma is running.
+  `Tools/capture_screenshots_mac.sh` captures every scene in all nine locales.
+- **Edit cards keep their proportions on wide screens.** The thumbnail column
+  beside the developed photo was a fixed 92 points, a third of a phone's row
+  and a sliver of an iPad's or Mac's. It now scales with the row (floored at
+  92, so the phone is unchanged) and the row stops growing at 1,100 points and
+  centres instead of stretching across the window.
 - Apple's **Files** and **Shortcuts** apps are now called by their local names in
   every translation (文件 / Dateien / Fichiers…, 快捷指令 / Kurzbefehle /
   Raccourcis…). The translation tool had treated both as untranslatable brand
