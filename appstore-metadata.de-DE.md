@@ -31,7 +31,7 @@ Jede Zuordnung kommt als Satz eigener Regler:
 - Effekte: Vignette, Körnung
 - Gradationskurven für RGB und jeden Kanal
 - Ein Farbmixer mit acht Bändern – Farbton, Sättigung und Luminanz pro Farbfamilie
-- Split Toning für Schatten und Lichter
+- Teiltonung für Schatten und Lichter
 - Schwarzweiß, wo der Farbmixer zur Kanalmischung wird: Rot anheben hellt Rottöne auf, wie ein Rotfilter in der Dunkelkammer
 
 ZUSCHNEIDEN, AUSRICHTEN, PERSPEKTIVE
@@ -67,9 +67,9 @@ VIDEO
 
 Bearbeite einen Clip in Fotos genau wie ein Foto. Bildausschnitt, Tonwerte, Farbe, Kurven, Mixer, Verlaufs- und Bereichsmasken gelten für jedes Einzelbild.
 
-PRESETS
+VORGABEN
 
-Sichere einen Look als Preset und wende ihn auf alles an, oder kopiere den Look eines Fotos auf das nächste. Für einen Startpunkt: ein Tipp auf „Auto-Verbesserung“.
+Sichere einen Look als Vorgabe und wende ihn auf alles an, oder kopiere den Look eines Fotos auf das nächste. Für einen Startpunkt: ein Tipp auf „Auto-Verbesserung“.
 
 NICHT-DESTRUKTIV IN FOTOS
 

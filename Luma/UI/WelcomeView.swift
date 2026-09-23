@@ -22,7 +22,12 @@ struct WelcomeView: View {
     /// Reopen something already saved.
     var onOpenPrevious: (() -> Void)?
 
-    private var hasPreviousWork: Bool { !previousEditsModel.results.isEmpty }
+    /// Something on the wall to scroll — the person's own edits, or finished
+    /// samples standing in for them.
+    private var hasWall: Bool { !previousEditsModel.results.isEmpty }
+    /// Something of the person's own to reopen. Samples fill the wall but
+    /// are not previous work, so they must not offer to reopen it.
+    private var hasPreviousWork: Bool { previousEditsModel.hasRealWork }
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -30,6 +35,7 @@ struct WelcomeView: View {
             wall
             actions
         }
+        .onAppear { previousEditsModel.reloadWallIfLibraryBecameReadable() }
     }
 
     private var header: some View {
@@ -74,8 +80,12 @@ struct WelcomeView: View {
 
     @ViewBuilder
     private var wall: some View {
-        if hasPreviousWork {
+        if hasWall {
             scrollingWall
+        } else if previousEditsModel.isLoading {
+            // Still reading previous edits. Saying "nothing developed yet"
+            // for the second it takes would be wrong for anyone who has.
+            Color.clear.frame(maxHeight: .infinity)
         } else {
             // Nothing to show yet. The wall is previous work, and on a first
             // launch there is none — an empty scroller reads as a bug.

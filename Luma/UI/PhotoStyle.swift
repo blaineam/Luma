@@ -200,6 +200,15 @@ struct PhotoStyle: Identifiable, Equatable, Hashable {
 class PhotoStyleModel: ObservableObject {
     @Published var results = [PhotoStyle]()
     @Published var selectedId: UUID?
+    /// True once at least one card is the person's own saved work, rather
+    /// than a bundled sample standing in for it. The welcome wall pads with
+    /// samples, so "the wall has cards" no longer means "there is something
+    /// to reopen".
+    @Published var hasRealWork = false
+    /// True while previous edits are being read from the library, so the
+    /// welcome screen can wait instead of flashing its empty state at
+    /// someone who has plenty of work.
+    @Published var isLoading = false
     private var cancellable: AnyCancellable?
     private var isProcessing = false
     
@@ -289,15 +298,72 @@ class PhotoStyleModel: ObservableObject {
         }
         return model
     }
+    /// The welcome wall's minimum: fewer real edits than this and the gaps
+    /// are filled with finished samples.
+    private static let wallMinimum = 6
+
+    /// The welcome wall when there is nothing of the person's own to show:
+    /// finished samples only, built synchronously from bundled images, so the
+    /// first frame is already a complete wall.
+    public static func sampleWall() -> PhotoStyleModel {
+        placeholder(developedOnly: true)
+    }
+
+    /// The library can be read without prompting: access was already given.
+    /// Anything else — not yet asked, denied, restricted — means the library
+    /// stays untouched, because a fetch before the person has decided is
+    /// either a surprise permission prompt or an empty answer.
+    private static var libraryReadable: Bool {
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized, .limited: return true
+        default: return false
+        }
+    }
+
+    /// A card the wall can show as finished work: every picture present.
+    /// Anything less drew as a spinning gear or magnifying glass that never
+    /// resolves, because nothing processes the welcome wall's cards.
+    private static func isComplete(_ style: PhotoStyle) -> Bool {
+        style.edit != nil && style.ref != nil && style.developed != nil
+    }
+
     public static func previousEdits(_ limited: Bool = true) ->  PhotoStyleModel {
         // Screenshot automation: use bundled samples, never touch the Photo
         // Library (avoids the permission prompt and any personal photos).
-        if ScreenshotMode.isActive { return placeholder(developedOnly: true) }
+        if ScreenshotMode.isActive {
+            let model = sampleWall()
+            model.hasRealWork = true
+            return model
+        }
+        guard libraryReadable else {
+            // The welcome wall is decoration and can stand on samples; the
+            // full list of previous edits has nothing to show.
+            return limited ? sampleWall() : PhotoStyleModel()
+        }
         let model = PhotoStyleModel()
+        model.loadPreviousEdits(limited: limited)
+        return model
+    }
+
+    /// The welcome wall was built from samples because the library could not
+    /// be read yet; once access has been given, show the person's own work.
+    func reloadWallIfLibraryBecameReadable() {
+        guard !ScreenshotMode.isActive, !hasRealWork, !isLoading,
+              PhotoStyleModel.libraryReadable else { return }
+        loadPreviousEdits(limited: true)
+    }
+
+    private func loadPreviousEdits(limited: Bool) {
+        let model = self
+        let wallMinimum = PhotoStyleModel.wallMinimum
+        model.isLoading = true
         DispatchQueue.global(qos: .userInitiated).async {
-            var tempResults: [PhotoStyle] = []
+            var loaded: [PhotoStyle] = []
             let assets = PhotoLibraryManager.shared.fetchEdits()
-            let shown = limited ? Array(assets.prefix(6)) : assets
+            // The wall only takes finished cards, so it may need to look
+            // past an edit or two to find six; the bound keeps a cold launch
+            // from walking the whole album.
+            let shown = limited ? Array(assets.prefix(wallMinimum * 3)) : assets
             // One metadata round trip for the whole batch: the per-asset call
             // underneath does a synchronous XPC hop into the Photos daemon
             // plus an iCloud KVS sync, and doing that per thumbnail is what
@@ -305,6 +371,7 @@ class PhotoStyleModel: ObservableObject {
             let metadataByAsset = PhotoLibraryManager.shared.getImageMetadata(for: shown)
 
             for (index, asset) in shown.enumerated() {
+                if limited && loaded.count >= wallMinimum { break }
                 autoreleasepool {
                     // Thumbnails come from whatever is already on device —
                     // the carousel is for browsing, and waiting on an iCloud
@@ -336,11 +403,15 @@ class PhotoStyleModel: ObservableObject {
                     // sliders intact rather than as a finished picture.
                     let recipe = LumaEditSaver.recipe(from: metadata) ?? .identity
                     let photoStyle = PhotoStyle(assetId: edit?.0, refId: ref?.0, ref: ref?.1, edit: edit?.1, developed: developed, recipe: recipe, intensity: intensity)
-                    tempResults.append(photoStyle)
+                    if !limited || PhotoStyleModel.isComplete(photoStyle) {
+                        loaded.append(photoStyle)
+                    }
 
-                    if index % 3 == 0 || index == shown.count - 1 {
-                        let batch = tempResults
-                        tempResults = []
+                    // The full list streams in as it loads; the wall is
+                    // published once, whole, below.
+                    if !limited && (index % 3 == 0 || index == shown.count - 1) {
+                        let batch = loaded
+                        loaded = []
                         DispatchQueue.main.async {
                             model.results.append(contentsOf: batch)
                         }
@@ -348,24 +419,30 @@ class PhotoStyleModel: ObservableObject {
                 }
             }
 
+            let hasRealWork = !assets.isEmpty
             if limited {
+                // Pad with finished samples, then repeat the sequence so the
+                // wall has enough height to scroll.
+                let samples = PhotoStyleModel.sampleWall().results
+                var wall = loaded
+                if wall.isEmpty {
+                    wall = samples
+                } else if wall.count < wallMinimum {
+                    wall.append(contentsOf: samples.prefix(wallMinimum - wall.count))
+                }
+                wall += PhotoStyleModel.clone(wall) + PhotoStyleModel.clone(wall)
                 DispatchQueue.main.async {
-                    while model.results.count < 6 {
-                        if model.results.isEmpty {
-                            model.results.append(contentsOf: PhotoStyleModel.placeholder().results)
-                            break
-                        }
-                        PhotoStyleModel.placeholder().results[0..<(6-model.results.count)].forEach { style in
-                            model.results.append(style)
-                        }
-                    }
-                    let seq = model.results
-                    model.results.append(contentsOf: clone(seq))
-                    model.results.append(contentsOf: clone(seq))
+                    model.results = wall
+                    model.hasRealWork = hasRealWork
+                    model.isLoading = false
+                }
+            } else {
+                DispatchQueue.main.async {
+                    model.hasRealWork = hasRealWork
+                    model.isLoading = false
                 }
             }
         }
-        return model
     }
     
     public static func clone(_ seq: [PhotoStyle]) -> [PhotoStyle] {

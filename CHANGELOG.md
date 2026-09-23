@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.3 — unreleased
+
+### Fixed
+- **The welcome screen looks finished for everyone, not just in screenshots.**
+  Someone with fewer than six saved edits had the gaps filled from the
+  editor's sample list, which includes cards still developing, so the wall
+  showed spinning gears that never stopped — and with no edits at all, six
+  of its eighteen cards were gears. The wall now pads only with developed
+  samples, skips any saved edit whose developed photo or style isn't on the
+  device, and appears in one piece instead of three cards at a time.
+- **The welcome screen no longer reads the photo library before you have
+  given Luma access.** Until you do, the wall is built straight from the
+  bundled samples, with no request to Photos at all; once access is given
+  it shows your own work the next time you come back to it. "Reopen a
+  Previous Edit" now appears only when there is something of yours to
+  reopen — the samples used to count.
+- **German: "Split Toning" and "Presets" were still English.** They are
+  "Teiltonung" and "Vorgaben" now, as in the German photo apps people
+  already use, and the rest of the German interface and store description
+  say the same (one screen already said "Vorgabe", which made the English
+  one look like a mistake — it was). An audit of all eight languages found
+  no other English left in the interface.
+
 ## 2.0.2
 
 ### Fixed

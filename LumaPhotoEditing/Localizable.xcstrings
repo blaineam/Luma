@@ -12752,7 +12752,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preset benennen"
+            "value": "Vorgabe benennen"
           }
         },
         "es": {
@@ -14572,7 +14572,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Presets"
+            "value": "Vorgaben"
           }
         },
         "es": {
@@ -17744,7 +17744,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Split Toning"
+            "value": "Teiltonung"
           }
         },
         "es": {
@@ -18628,7 +18628,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippe auf „Anpassen“ für den ganzen Editor: Zuschneiden, Ausrichten und Perspektive; Objektivverzeichnung und Farbsäume; Licht und Farbe; Gradationskurven, ein Farbmixer mit acht Bändern und Split Toning; Retusche; und Masken, die jede Anpassung auf einen Teil des Fotos begrenzen. Widerrufen und Wiederholen gehen Schritt für Schritt durch die Änderungen."
+            "value": "Tippe auf „Anpassen“ für den ganzen Editor: Zuschneiden, Ausrichten und Perspektive; Objektivverzeichnung und Farbsäume; Licht und Farbe; Gradationskurven, ein Farbmixer mit acht Bändern und Teiltonung; Retusche; und Masken, die jede Anpassung auf einen Teil des Fotos begrenzen. Widerrufen und Wiederholen gehen Schritt für Schritt durch die Änderungen."
           }
         },
         "es": {
@@ -18680,7 +18680,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippe auf „Bearbeiten“, dann auf den Erweiterungen-Button, dann auf Luma – der ganze Editor, deine Stile und deine Presets, auf diesem Foto. Auch Videos: Bildausschnitt, Tonwerte, Farbe, Kurven sowie Verlaufs- und Bereichsmasken gelten für jedes Bild."
+            "value": "Tippe auf „Bearbeiten“, dann auf den Erweiterungen-Button, dann auf Luma – der ganze Editor, deine Stile und deine Vorgaben, auf diesem Foto. Auch Videos: Bildausschnitt, Tonwerte, Farbe, Kurven sowie Verlaufs- und Bereichsmasken gelten für jedes Bild."
           }
         },
         "es": {
