@@ -71,18 +71,55 @@ for loc in $LOCALES; do
   if [ "$loc" = "en" ]; then DEST="$OUT"; else DEST="$OUT/$loc"; fi
   mkdir -p "$DEST/raw"
   echo "• $loc"
+WIN_W=1280; WIN_H=800
+# The compositor takes a WIDTH fraction. Pick the one that makes the window
+# 84% of the canvas height (8% margin above and below), capped at 88% of the
+# width, whatever size the window really came out.
+width_frac(){ python3 - "$1" <<'PY'
+import sys
+from PIL import Image
+w, h = Image.open(sys.argv[1]).size
+print(round(min(0.84 * 1800 * w / (h * 2880), 0.88), 4))
+PY
+}
+# Frontmost windows draw a red close button; inactive ones draw it grey.
+active_window(){ python3 - "$1" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB')
+red = any((lambda p: p[0] > 200 and p[1] < 120 and p[2] < 120)(im.getpixel((x, y)))
+          for x in range(10, 90, 2) for y in range(10, 70, 2))
+sys.exit(0 if red else 1)
+PY
+}
 i=1
 for scene in "${SCENES[@]}"; do printf -v n "%02d" "$i"
+  # ONLY_SCENES="welcome masks" retakes a subset in place.
+  case " ${ONLY_SCENES:-$scene} " in *" $scene "*) ;; *) i=$((i+1)); continue ;; esac
   pkill -9 -f "Luma-shots.app/Contents/MacOS" 2>/dev/null; sleep 1
   caffeinate -u -t 2
   open -n "$CLEAN" --args -LumaScreenshotMode 1 -LumaScreenshotScene "$scene" \
     -AppleLanguages "($LANG_CODE)" -AppleLocale "$LOCALE_CODE"
-  sleep 8; osascript -e "tell application id \"$BUNDLE\" to activate" 2>/dev/null; caffeinate -u -t 2; sleep 2
+  # The welcome wall fades its cards in 1.2 s apart; give it time to fill.
+  if [ "$scene" = welcome ]; then sleep 16; else sleep 8; fi; osascript -e "tell application id \"$BUNDLE\" to activate" 2>/dev/null; caffeinate -u -t 2
+  # 16:10, the canvas's own shape: a 4:3 window scaled to 82% of the canvas
+  # width was 98% of its height and hugged the top and bottom edges.
+  osascript -e "tell application \"System Events\" to tell (first process whose name is \"Luma\") to set position of window 1 to {40, 40}" \
+            -e "tell application \"System Events\" to tell (first process whose name is \"Luma\") to set size of window 1 to {$WIN_W, $WIN_H}" >/dev/null 2>&1 \
+    || { echo "✗ $loc $n-$scene: could not size the window (Accessibility)" >&2; exit 1; }
+  sleep 3
   WID=$(findwid)
   [ -n "$WID" ] && [ "$WID" != "0" ] || { echo "✗ $loc $n-$scene: no Luma window on screen" >&2; exit 1; }
   screencapture -o -l"$WID" "$DEST/raw/$n-$scene.png" 2>/dev/null \
     || { echo "✗ $loc $n-$scene: screencapture failed" >&2; exit 1; }
-  "$WIN" "$DEST/raw/$n-$scene.png" 2880 1800 "${GRAD[0]}" "${GRAD[1]}" "${GRAD[2]}" 0.82 "$DEST/$n-$scene.png" >/dev/null \
+  # A window that lost focus draws grey traffic lights and a dimmed accent
+  # button. Re-activate and shoot again rather than keep it.
+  if ! active_window "$DEST/raw/$n-$scene.png"; then
+    osascript -e "tell application id \"$BUNDLE\" to activate" 2>/dev/null; sleep 2
+    screencapture -o -l"$WID" "$DEST/raw/$n-$scene.png" 2>/dev/null
+    active_window "$DEST/raw/$n-$scene.png" || { echo "✗ $loc $n-$scene: window not frontmost" >&2; exit 1; }
+  fi
+  "$WIN" "$DEST/raw/$n-$scene.png" 2880 1800 "${GRAD[0]}" "${GRAD[1]}" "${GRAD[2]}" "$(width_frac "$DEST/raw/$n-$scene.png")" "$DEST/$n-$scene.png" >/dev/null \
     || { echo "✗ $loc $n-$scene: compositing failed" >&2; exit 1; }
   echo "  ✓ $n-$scene"
   i=$((i+1)); done

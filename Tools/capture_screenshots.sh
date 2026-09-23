@@ -49,6 +49,10 @@ DEVICES=(
 # as that locale's COMPLETE set, so each one gets every scene below.
 export CAP_LOCALES="${CAP_LOCALES:-big8}"
 
+# Partial retakes: CAP_DEVICES="iphone-6.9", CAP_SCENES="01-welcome",
+# CAP_LOCALES="ko pt-BR", CAP_SKIP_BASE=1 (skip the English set).
+luma_wants() { [ -z "${CAP_SCENES:-}" ] || case " $CAP_SCENES " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
 # luma_sim NAME TYPE -> udid of the dedicated sim, created on first use.
 luma_sim() {
     local name="$1" type="$2" udid
@@ -75,6 +79,39 @@ luma_scrub_sim() {
         echo "  removing foreign app $bid from the capture sim" >&2
         xcrun simctl uninstall "$udid" "$bid" >/dev/null 2>&1 || true
     done
+}
+
+# The Dynamic Island shows up in a simulator screenshot only mid-animation
+# (a system activity collapsing), and then it is a black blob in the status
+# bar. Luma's status bar is always light, so a dark pixel at the island's
+# centre means the frame is junk. iPhone only; iPad has no island.
+luma_island_dark() {
+    python3 - "$1" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('L'); w, h = im.size
+if w > h * 0.6: sys.exit(1)          # iPad: no island
+px = [im.getpixel((int(w * f), int(h * 0.030))) for f in (0.45, 0.5, 0.55)]
+sys.exit(0 if max(px) < 60 else 1)
+PY
+}
+
+# luma_shot UDID SCENE OUT — launch, capture, verify; retries a frame that
+# caught the island mid-animation.
+luma_shot() {
+    local udid="$1" scene="$2" out="$3" try settle=4.0
+    # The welcome wall fades its cards in one by one, 1.2 s apart; at 4 s a
+    # tall iPad screen was two-thirds blank.
+    [ "$scene" = "welcome" ] && settle=11.0
+    for try in 1 2 3; do
+        luma_launch "$udid" "$scene"
+        cap_screenshot "$udid" "$out" "$settle"
+        luma_assert_foreground "$udid" "$out"
+        luma_island_dark "$out" || return 0
+        echo "  ↻ $(basename "$out"): Dynamic Island in frame, retaking" >&2
+    done
+    echo "  ✗ $(basename "$out"): island still in frame after 3 tries" >&2
+    rm -f "$out"; return 1
 }
 
 # Fails when anything but Luma is running third-party on the sim — the shape
@@ -122,7 +159,10 @@ luma_launch() {
 for entry in "${DEVICES[@]}"; do
     IFS='|' read -r DEVICE_NAME DEVICE_TYPE OUTPUT_KEY <<< "$entry"
     DEVICE_OUT="$OUT_DIR/$OUTPUT_KEY"
-    rm -rf "$DEVICE_OUT"   # clear only this device's captures, not siblings
+    case " ${CAP_DEVICES:-$OUTPUT_KEY} " in *" $OUTPUT_KEY "*) ;; *) continue ;; esac
+    # A partial run (CAP_SCENES / CAP_SKIP_BASE / CAP_DEVICES) retakes frames
+    # in place; only a full run starts this device from empty.
+    [ -z "${CAP_SCENES:-}${CAP_SKIP_BASE:-}" ] && rm -rf "$DEVICE_OUT"
 
     echo ""
     echo "==> $DEVICE_NAME"
@@ -136,11 +176,10 @@ for entry in "${DEVICES[@]}"; do
     cap_build_install "$UDID" "$PROJECT" "$SCHEME" "$BUNDLE_ID" \
         "/tmp/luma-shots-dd-$OUTPUT_KEY"
 
-    for sc in "${SCENES[@]}"; do
+    [ -n "${CAP_SKIP_BASE:-}" ] || for sc in "${SCENES[@]}"; do
         name="${sc%%:*}"; scene="${sc##*:}"
-        luma_launch "$UDID" "$scene"
-        cap_screenshot "$UDID" "$DEVICE_OUT/$name.png" 4.0
-        luma_assert_foreground "$UDID" "$DEVICE_OUT/$name.png"
+        luma_wants "$name" || continue
+        luma_shot "$UDID" "$scene" "$DEVICE_OUT/$name.png"
     done
 
 
@@ -152,9 +191,8 @@ for entry in "${DEVICES[@]}"; do
             export CAP_EXTRA_LAUNCH_ARGS="$(cap_locale_args "$LOCALE")"
             for sc in "${SCENES[@]}"; do
                 lname="${sc%%:*}"; lscene="${sc##*:}"
-                luma_launch "$UDID" "$lscene"
-                cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/$lname.png" 4.0
-                luma_assert_foreground "$UDID" "$DEVICE_OUT/$LOCALE/$lname.png"
+                luma_wants "$lname" || continue
+                luma_shot "$UDID" "$lscene" "$DEVICE_OUT/$LOCALE/$lname.png"
             done
             unset CAP_EXTRA_LAUNCH_ARGS
         done

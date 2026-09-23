@@ -271,12 +271,19 @@ class PhotoStyleModel: ObservableObject {
     }
     
     
-    public static func placeholder() -> PhotoStyleModel {
+    /// Bundled sample cards. The default mix includes two unfinished cards
+    /// per cycle (one still developing, one still looking for a style), which
+    /// is what the editor's "Developing 12 of 18" scene is about.
+    /// `developedOnly` leaves them out: the welcome wall shows previous work,
+    /// and previous work is finished — in screenshot mode the unfinished
+    /// cards drew as rows of spinning gears on a tall iPad or Mac window.
+    public static func placeholder(developedOnly: Bool = false) -> PhotoStyleModel {
         let model = PhotoStyleModel()
         for _ in 0..<3 {
             for i in 0..<4 {
                 model.results.append(PhotoStyle(ref: UIImage(named: "refs-" + String(i+1)), edit: UIImage(named: "edit-" + String(i+1)), developed: UIImage(named: "developed-" + String(i+1))))
             }
+            guard !developedOnly else { continue }
             model.results.append(PhotoStyle(ref: UIImage(named: "refs-5"), edit: UIImage(named: "edit-5")))
             model.results.append(PhotoStyle(edit: UIImage(named: "edit-6")))
         }
@@ -285,7 +292,7 @@ class PhotoStyleModel: ObservableObject {
     public static func previousEdits(_ limited: Bool = true) ->  PhotoStyleModel {
         // Screenshot automation: use bundled samples, never touch the Photo
         // Library (avoids the permission prompt and any personal photos).
-        if ScreenshotMode.isActive { return placeholder() }
+        if ScreenshotMode.isActive { return placeholder(developedOnly: true) }
         let model = PhotoStyleModel()
         DispatchQueue.global(qos: .userInitiated).async {
             var tempResults: [PhotoStyle] = []

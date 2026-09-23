@@ -101,21 +101,36 @@ struct EditCard: View {
                     // a height the content did not have, so it drew over the
                     // picture.
                     //
-                    // `Color.clear` has no ideal size of its own: it takes
-                    // the width it is offered and derives its height from the
-                    // aspect ratio, which is a real measurement rather than a
-                    // guess. Everything in the row then agrees.
+                    // Every size in the row comes from one measurement (the
+                    // width the row is offered) and one fact about the photo
+                    // (its shape), so the chip column and the result are the
+                    // same height by construction. The result pane used to be
+                    // a fixed 4:3 box with the photo fitted inside it: any
+                    // other shape left bands of photo ground above and below
+                    // the picture, which on a dark window read as the chips
+                    // being taller than the photo beside them.
+                    let metrics = Self.rowMetrics(available: rowWidth,
+                                                  aspect: Self.photoAspect(selectedPhotoStyle))
                     HStack(alignment: .top, spacing: LumaDesign.Space.snug) {
                         VStack(spacing: LumaDesign.Space.snug) {
                             sourceChip(selectedPhotoStyle)
                             styleChip(selectedPhotoStyle)
                         }
-                        .frame(width: Self.chipWidth(forRow: rowWidth))
+                        .frame(width: metrics.chipWidth, height: metrics.height)
 
                         resultPane(selectedPhotoStyle)
+                            .frame(width: metrics.paneWidth, height: metrics.height)
                     }
-                    // Measured from the back, where it cannot affect the
-                    // layout it is measuring.
+                    // Centred in whatever is left over — past the width cap on
+                    // a wide window, or beside a portrait that hit the height
+                    // cap — rather than stretched to it. `minWidth: 0`
+                    // matters: without it a flexible frame takes its child's
+                    // width as the floor, so a row laid out for a wide window
+                    // measured its own width back and never shrank with it.
+                    .frame(minWidth: 0, maxWidth: .infinity)
+                    // Measured from the back of the full-width frame, where it
+                    // reports what the row is offered and cannot be changed by
+                    // the sizes it drives.
                     .background(
                         GeometryReader { proxy in
                             Color.clear.preference(key: RowWidthKey.self,
@@ -123,14 +138,6 @@ struct EditCard: View {
                         }
                     )
                     .onPreferenceChange(RowWidthKey.self) { rowWidth = $0 }
-                    // Centred past the cap rather than stretched to the
-                    // window. A 2,000-point-wide row is not the phone layout
-                    // scaled up, it is a different and worse one.
-                    .frame(maxWidth: Self.maxRowWidth)
-                    .frame(maxWidth: .infinity)
-                    // Lets the HStack be exactly as tall as the result pane
-                    // rather than stretching to fill whatever it is given.
-                    .fixedSize(horizontal: false, vertical: true)
                 }
 
                 // The one control that has to be inline, because a slider
@@ -254,8 +261,41 @@ struct EditCard: View {
         guard width > 0 else { return chipWidth }
         return min(max(width * 0.22, chipWidth), 240)
     }
-    /// The result pane's shape, before and after the photo develops.
-    static let resultAspect: CGFloat = 4.0 / 3.0
+    /// The tallest the row gets. A portrait on a wide Mac window would
+    /// otherwise be well over a thousand points tall; past this the pair
+    /// narrows instead, keeping its proportions and its shared edges.
+    static let maxRowHeight: CGFloat = 640
+
+    /// The photo's shape, from the original rather than the result, so the
+    /// row does not jump when a result arrives. Clamped so that a panorama
+    /// or a sliver still makes a usable row; inside the clamp the photo
+    /// fills the pane exactly.
+    static func photoAspect(_ style: PhotoStyle) -> CGFloat {
+        let size = (style.edit ?? style.developed)?.size ?? .zero
+        guard size.width > 0, size.height > 0 else { return 4.0 / 3.0 }
+        return min(max(size.width / size.height, 0.5), 3.0)
+    }
+
+    struct RowMetrics: Equatable {
+        var chipWidth: CGFloat
+        var paneWidth: CGFloat
+        var height: CGFloat
+    }
+
+    /// The row's three sizes from the width it is offered and the photo's
+    /// shape. The chip column is as tall as the pane, always.
+    static func rowMetrics(available: CGFloat, aspect: CGFloat) -> RowMetrics {
+        // Before the first measurement lands, lay out at phone width rather
+        // than at zero.
+        let width = min(available > 0 ? available : 360, maxRowWidth)
+        let chip = chipWidth(forRow: width)
+        let spacing = LumaDesign.Space.snug
+        let room = max(width - chip - spacing, 1)
+        let height = min(room / aspect, maxRowHeight)
+        return RowMetrics(chipWidth: chip,
+                          paneWidth: (height * aspect).rounded(.down),
+                          height: height.rounded(.down))
+    }
     /// Picks up a picture Ari sent back.
     ///
     /// It replaces the card's *source*, not its result: what came back is
@@ -325,7 +365,6 @@ struct EditCard: View {
     @ViewBuilder
     private func resultPane(_ style: PhotoStyle) -> some View {
         Color.clear
-            .aspectRatio(Self.resultAspect, contentMode: .fit)
             .overlay {
                 if style.cantDevelop {
                     placeholder("exclamationmark.triangle", spinning: false)
@@ -345,7 +384,7 @@ struct EditCard: View {
     }
 
 
-    /// A small tile that says what it is.    /// A small tile that says what it is.
+    /// A small tile that says what it is.
     ///
     /// Without the label the two chips are simply two pictures, and which
     /// one is the photo and which is the look being copied is exactly what

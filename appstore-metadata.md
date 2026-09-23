@@ -102,7 +102,7 @@ The App Store screenshots now show Luma in your own language.
 
 Apple's Files and Shortcuts apps are now called by their local names in every language Luma speaks.
 
-On wider screens like iPad, the thumbnails beside each edit now grow with the card instead of staying phone-sized.
+Edit cards line up: the original and style thumbnails are now exactly as tall as the photo beside them at any window size, and they grow with the card on iPad and Mac.
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/

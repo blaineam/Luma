@@ -11,11 +11,26 @@
   simulators with every other third-party app removed, and discards (and
   fails on) any frame taken while anything but Luma is running.
   `Tools/capture_screenshots_mac.sh` captures every scene in all nine locales.
-- **Edit cards keep their proportions on wide screens.** The thumbnail column
-  beside the developed photo was a fixed 92 points, a third of a phone's row
-  and a sliver of an iPad's or Mac's. It now scales with the row (floored at
-  92, so the phone is unchanged) and the row stops growing at 1,100 points and
-  centres instead of stretching across the window.
+- **Edit cards line up at every window size.** The result pane was a fixed
+  4:3 box with the developed photo fitted inside, so any other shape left
+  bands of photo ground above and below the picture — on a dark Mac window
+  the Original and Style thumbnails looked taller than the photo beside
+  them. The row now takes one measurement (the width it is offered) and the
+  photo's own shape, and sizes the thumbnail column and the photo to the
+  same height from those; a portrait that would pass 640 points narrows
+  instead and centres. The thumbnail column scales with the row (floored at
+  92 points, so the phone is unchanged) and the row stops growing at 1,100
+  points. Found along the way: the row measured itself through a flexible
+  frame with no minimum width, which takes its child's width as a floor, so
+  after the window shrank the row kept its old width and ran off the edge.
+- **Store screenshots of the welcome screen show finished work.** In
+  screenshot mode the welcome wall used the editor's sample list, which
+  includes cards still developing, and on a tall iPad or Mac window those
+  drew as rows of spinning gears; the wall also fades its cards in 1.2 s
+  apart and was shot at 4 s. Screenshot mode now fills the wall with
+  developed samples only, and the rigs wait for it to fill. The Mac rig
+  also sizes the window to the canvas's 16:10 shape and leaves even margins
+  above and below, and retakes any frame shot while the window lacked focus.
 - Apple's **Files** and **Shortcuts** apps are now called by their local names in
   every translation (文件 / Dateien / Fichiers…, 快捷指令 / Kurzbefehle /
   Raccourcis…). The translation tool had treated both as untranslatable brand
