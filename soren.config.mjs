@@ -36,6 +36,23 @@ export default {
     //    so it is deliberately not wrapped: it would fail for reasons unrelated to
     //    the code under test.
     //
+    //    What it reaches beyond the app: the Photos editing extension cannot host
+    //    XCTest, so its logic lives in LumaCore and is tested here — the
+    //    cancel-confirmation decision (EditSession.hasUnsavedChanges), the
+    //    payload round trip, and the shared render-and-write path
+    //    (LumaPhotoEditor.renderedData/write). The encrypted iCloud-KVS edit mirror
+    //    runs against an in-memory store and an explicit key, and the Photo Studio
+    //    handoff against a temporary container, so neither needs entitlements.
+    //
+    //    STILL SKIPPED UNDER SOREN (CODE_SIGNING_ALLOWED=NO, no Photos access):
+    //    PhotoOrientationRoundTripTests (2) and five PhotoLibraryManagerIntegration
+    //    tests need Photos authorization; CullingTests' feature-print test needs
+    //    Vision, which the Simulator lacks (it runs in `mac`). The pass count
+    //    includes these as skips — read the skip count, not just the green.
+    //
+    //    TEST-STORE ISOLATION: under XCTest LumaStorage.root is a scratch folder
+    //    (LumaStorage.isHostingTests). That matters most for `mac`, below.
+    //
     //    HISTORICAL NOTE: LumaTests/PhotoLibraryManagerIntegrationTests used to be
     //    skipped here because it HUNG FOREVER on the simulator — not failed, hung.
     //    PhotoLibraryManager's id-mapping helpers filtered their input and then
@@ -58,16 +75,18 @@ export default {
       description: 'LumaTests unit + integration',
     },
 
-    // ── The UI suite: real XCUITest assertions over the welcome screen, the tools
-    //    panel, the intensity slider, the Styles manager, save/export behaviour and
-    //    the photo-library permission-denied path. These are genuine tests, not a
-    //    screenshot rig — the screenshot capture tool is a separate shell entry
-    //    point (Tools/capture_screenshots.sh, Tools/capture_screenshots_mac.sh) and
-    //    is intentionally NOT a suite: it is a capture tool, not a test.
+    // ── The UI suite: XCUITest flows. Most launch with the app's deterministic
+    //    `-LumaScreenshotMode -LumaScreenshotScene <scene>` mode, which drives the
+    //    shipping views over bundled samples with no Photos prompt
+    //    (ScreenshotSceneUITests, EditWorkflowTests, SaveFunctionalityTests):
+    //    welcome wall, slider reset + undo/redo, aspect presets, adding a mask,
+    //    culling's keeper, reset-all, section switching, settings persistence across
+    //    relaunch, the guide. LumaUITests covers the real (non-scene) launch: welcome
+    //    screen, workflow menu, Styles entry. The screenshot capture tool
+    //    (Tools/capture_screenshots*.sh) is still NOT a suite: it is a capture
+    //    tool, not a test.
     //
-    //    Unsigned is fine — Luma holds no keychain items and no App Group; its only
-    //    entitlements are iCloud KVS and the increased-memory-limit flag, neither of
-    //    which the UI tests assert on.
+    //    Unsigned is fine — nothing here asserts on the App Group, Keychain or KVS.
     ui: {
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
@@ -76,12 +95,52 @@ export default {
       extraArgs: ['-only-testing:LumaUITests', '-parallel-testing-enabled', 'NO'],
       description: 'LumaUITests on the iPhone 17 Pro Max simulator',
     },
+
+    // ── The shipped Mac app (Mac Catalyst): the same LumaTests, on the Mac. This
+    //    is where the Metal lens-distortion kernel is proven to load on Mac
+    //    (LensCorrectionTests.testTheDistortionKernelLoads — the -fcikernel
+    //    project-scope flag must reach the Catalyst Metal compile), where Vision
+    //    actually runs (horizon detection, feature prints), and where the
+    //    AppStoreRatingManager macOS branch compiles.
+    //
+    //    SAFETY: an unsigned Catalyst test host is NOT sandboxed. Without the
+    //    XCTest redirect in LumaStorage it would resolve the shipping Mac app's real
+    //    ~/Library/Group Containers/group.com.blainemiller.Luma (the owner's styles
+    //    and presets — tests clear presets) and the real ~/Documents.
+    //    TestStorageIsolationTests guards that redirect; keep it green.
+    mac: {
+      type: 'xcodebuild-test',
+      project: 'Luma.xcodeproj',
+      scheme: 'Luma',
+      platform: 'macos',
+      destination: 'platform=macOS,variant=Mac Catalyst',
+      extraArgs: ['-only-testing:LumaTests', '-parallel-testing-enabled', 'NO'],
+      description: 'LumaTests on Mac Catalyst',
+    },
+
+    // ── iPad layout: the UI suite on a 13-inch iPad, where width-dependent layout
+    //    bugs show (the EditCard first-row overhang in the README was one). Soren
+    //    runs suites one after another, so this boots after the iPhone run, not
+    //    alongside it. Tagged 'ui' (slow).
+    ipad: {
+      type: 'xcodebuild-test',
+      project: 'Luma.xcodeproj',
+      scheme: 'Luma',
+      destination: 'platform=iOS Simulator,name=iPad Pro 13-inch (M5),OS=latest',
+      extraArgs: ['-only-testing:LumaUITests', '-parallel-testing-enabled', 'NO'],
+      tags: ['ui'],
+      description: 'LumaUITests on the iPad Pro 13-inch (M5) simulator',
+    },
   },
+
+  // No `l10n` suite: `levi audit Luma` (non-deep) is clean (exit 0, no gaps) as of
+  // 2026-10-05. The README's `levi audit Luma --deep` remains the real check and
+  // is a manual, build-heavy step.
 
   // No migration surface: styles are Photos-library asset ids plus an iCloud-KVS
   // metadata dictionary, with no versioned schema to upgrade. The one migration-ish
   // path — StyleTitleGenerator's idempotent one-time naming of pre-1.5.0 styles — is
   // covered inside the `unit` suite rather than by a separate harness.
 
-  release: { requireGreen: ['unit', 'ui'] },
+  release: { requireGreen: ['unit', 'ui', 'mac', 'ipad'] },
 };
