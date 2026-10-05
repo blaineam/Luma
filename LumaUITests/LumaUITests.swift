@@ -163,6 +163,10 @@ final class LumaUITests: XCTestCase {
 
     // MARK: - State Persistence Tests
 
+    // There is no Home button to press on the Mac, and XCUIDevice.press does
+    // not exist there — which stopped the whole test bundle compiling for
+    // Mac Catalyst.
+    #if !targetEnvironment(macCatalyst)
     func testAppPreservesStateAfterBackgrounding() {
         app.launch()
 
@@ -180,4 +184,5 @@ final class LumaUITests: XCTestCase {
             "App should return to the foreground after activation (state: \(app.state.rawValue))"
         )
     }
+    #endif
 }
