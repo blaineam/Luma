@@ -24,7 +24,7 @@ enum LumaDiagnostics {
 
     /// Kept small on purpose — this is a breadcrumb trail for the last few
     /// operations, not a record of everything the app has ever done.
-    private static let maximumBytes = 64 * 1024
+    static let maximumBytes = 64 * 1024
     private static let queue = DispatchQueue(label: "com.blainemiller.Luma.diagnostics")
 
     /// Inside `Library/`, not at the container root: `devicectl` will only
@@ -34,6 +34,11 @@ enum LumaDiagnostics {
         LumaStorage.root
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("diagnostics.log")
+    }
+
+    /// Waits for every queued write to reach the file.
+    static func flush() {
+        queue.sync {}
     }
 
     static func log(_ message: String, category: String = "save") {

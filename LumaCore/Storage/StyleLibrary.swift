@@ -19,10 +19,11 @@ enum StyleLibrary {
     /// `maxWidth` bounds the decode: the editor's grid and the solver both
     /// work from small copies, and loading a library of full-size styles in
     /// an extension is a quick way to get jettisoned.
-    static func pickerItems(maxWidth: CGFloat = 512) -> [StylePickerItem] {
-        let images = ImageManager.loadImagesFromDisk(folderName: LumaStorage.styleFolder, maxWidth: maxWidth)
+    static func pickerItems(maxWidth: CGFloat = 512,
+                            folderName: String = LumaStorage.styleFolder) -> [StylePickerItem] {
+        let images = ImageManager.loadImagesFromDisk(folderName: folderName, maxWidth: maxWidth)
         guard !images.isEmpty else { return [] }
-        let metadata = ImageManager.styleMetadata(folderName: LumaStorage.styleFolder)
+        let metadata = ImageManager.styleMetadata(folderName: folderName)
         let sortedIds = images.keys.sorted()
 
         return images.map { id, image in
