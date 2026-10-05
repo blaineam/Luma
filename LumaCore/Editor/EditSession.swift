@@ -108,6 +108,18 @@ final class EditSession: ObservableObject {
                         intensity: intensity)
     }
 
+    /// True when the edit on screen differs from `opening` — the payload the
+    /// editor was opened with, nil for a photo with no Luma edit on it.
+    ///
+    /// This is the Photos extension's cancel-confirmation test: warn about
+    /// losing work only when there is work to lose. The recipe and the
+    /// intensity are the edit; style links alone are not.
+    func hasUnsavedChanges(since opening: LumaEditPayload?) -> Bool {
+        let current = payload
+        return current.recipe != (opening?.recipe ?? .identity)
+            || current.intensity != (opening?.intensity ?? 100)
+    }
+
     /// Never fails. A photo Core Image cannot open still produces a session
     /// so the editor can say so on screen — an editor that silently presents
     /// nothing is the worst of the three outcomes, and it is exactly what a

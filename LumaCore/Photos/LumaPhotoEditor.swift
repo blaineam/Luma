@@ -244,8 +244,16 @@ enum LumaPhotoEditor {
     static func renderedData(_ payload: LumaEditPayload,
                              using loaded: LoadedEdit,
                              destination: URL) -> Data? {
+        renderedData(payload, base: loaded.baseImage, destination: destination)
+    }
+
+    /// The render itself, from the base image alone — everything
+    /// `renderedData(_:using:destination:)` needs from a `LoadedEdit`.
+    static func renderedData(_ payload: LumaEditPayload,
+                             base: CIImage,
+                             destination: URL) -> Data? {
         let rendered = LumaRenderer.shared.apply(payload.effectiveRecipe,
-                                                 to: loaded.baseImage,
+                                                 to: base,
                                                  masks: MaskCache())
         let preferHEIF = ["heic", "heif"].contains(destination.pathExtension.lowercased())
         let data = LumaRenderer.shared.encode(rendered, orientation: .up, preferHEIF: preferHEIF)

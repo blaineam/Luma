@@ -198,10 +198,7 @@ final class PhotoEditingViewController: UIViewController, PHContentEditingContro
     /// Only warn about losing work when there is work to lose.
     var shouldShowCancelConfirmation: Bool {
         guard let session else { return false }
-        let current = session.payload
-        let opening = openingPayload
-        return current.recipe != (opening?.recipe ?? .identity)
-            || current.intensity != (opening?.intensity ?? 100)
+        return session.hasUnsavedChanges(since: openingPayload)
     }
 
     func cancelContentEditing() {

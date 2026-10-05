@@ -68,6 +68,25 @@ struct TestImageFactory {
         }
     }
 
+    /// A left-to-right gradient whose point size *is* its pixel size
+    /// (scale 1), for tests that assert on exact pixel dimensions. The other
+    /// factories draw at the screen's scale, so a 300-point image is 900
+    /// pixels wide on a 3x simulator and 600 on a 2x Mac.
+    static func pixelGradient(width: Int, height: Int,
+                              from startColor: UIColor = UIColor(white: 0.3, alpha: 1),
+                              to endColor: UIColor = UIColor(white: 0.6, alpha: 1)) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: width, height: height)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                            colors: [startColor.cgColor, endColor.cgColor] as CFArray,
+                                            locations: [0, 1]) else { return }
+            context.cgContext.drawLinearGradient(gradient, start: .zero,
+                                                 end: CGPoint(x: size.width, y: 0), options: [])
+        }
+    }
+
     /// Creates a test image with multiple colored quadrants
     static func createMultiColorImage(size: CGSize = CGSize(width: 100, height: 100)) -> UIImage {
         let renderer = UIGraphicsImageRenderer(size: size)
