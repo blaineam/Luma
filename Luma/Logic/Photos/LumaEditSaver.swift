@@ -90,6 +90,12 @@ enum LumaEditSaver {
     /// Mirrors the recipe into Luma's metadata store, alongside the style and
     /// original-asset links the previous-edits list already relies on.
     static func writeMetadata(_ payload: LumaEditPayload, for asset: PHAsset, originalAssetId: String?) {
+        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata(for: payload, originalAssetId: originalAssetId))
+    }
+
+    /// The mirror entry for one edit — what `writeMetadata` stores and
+    /// `recipe(from:)` reads back.
+    static func metadata(for payload: LumaEditPayload, originalAssetId: String?) -> [String: Any] {
         var metadata: [String: Any] = [
             "LumaStyleAssetId": payload.styleIdentifier ?? "",
             "LumaIntensity": String(payload.intensity),
@@ -99,7 +105,7 @@ enum LumaEditSaver {
            let json = String(data: encoded, encoding: .utf8) {
             metadata[recipeMetadataKey] = json
         }
-        PhotoLibraryManager.shared.addExifMetadata(to: asset, metadata: metadata)
+        return metadata
     }
 
     /// Reads a recipe back out of Luma's metadata store, accepting the

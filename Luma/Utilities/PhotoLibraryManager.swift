@@ -15,9 +15,37 @@ import CryptoKit
 
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "PhotoLibrary")
 
+/// The slice of `NSUbiquitousKeyValueStore` the edit-metadata mirror uses —
+/// a seam so the encryption and the legacy-format fallback can be tested
+/// against an in-memory store instead of the user's real iCloud KVS.
+protocol EditMetadataKeyValueStore: AnyObject {
+    func object(forKey key: String) -> Any?
+    func set(_ value: Any?, forKey key: String)
+    @discardableResult func synchronize() -> Bool
+}
+
+extension NSUbiquitousKeyValueStore: EditMetadataKeyValueStore {}
+
 class PhotoLibraryManager {
     static let shared = PhotoLibraryManager()
     private let imageManager = PHImageManager.default()
+    /// Where the encrypted edit-metadata mirror lives.
+    private let metadataStore: EditMetadataKeyValueStore
+    /// Supplies the AES-GCM key for the mirror. In the app this is the
+    /// Keychain-held key; tests pass their own.
+    private let encryptionKeyProvider: (() -> SymmetricKey)?
+    /// The KVS key the whole mirror dictionary is stored under.
+    static let metadataStoreKey = "LumaEdits"
+
+    convenience init() {
+        self.init(metadataStore: NSUbiquitousKeyValueStore.default, encryptionKey: nil)
+    }
+
+    /// Test seam. `encryptionKey` nil means "the Keychain key", as in the app.
+    init(metadataStore: EditMetadataKeyValueStore, encryptionKey: (() -> SymmetricKey)?) {
+        self.metadataStore = metadataStore
+        self.encryptionKeyProvider = encryptionKey
+    }
     /// The album every Luma edit is filed under.
     static let editsAlbumName = "Luma Edits"
     private let albumName = PhotoLibraryManager.editsAlbumName
@@ -26,11 +54,12 @@ class PhotoLibraryManager {
 
     private static let encryptionKeyTag = "com.blainemiller.Luma.kvsEncryptionKey"
     private static let keychainQueue = DispatchQueue(label: "com.blainemiller.Luma.keychainQueue")
-    private static let kvsQueue = DispatchQueue(label: "com.blainemiller.Luma.kvsQueue")
+    static let kvsQueue = DispatchQueue(label: "com.blainemiller.Luma.kvsQueue")
 
     /// Returns a persistent symmetric key stored in the Keychain, creating one if needed.
     private func getOrCreateEncryptionKey() -> SymmetricKey {
-        Self.keychainQueue.sync {
+        if let encryptionKeyProvider { return encryptionKeyProvider() }
+        return Self.keychainQueue.sync {
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: Self.encryptionKeyTag,
@@ -62,7 +91,7 @@ class PhotoLibraryManager {
     }
 
     /// Encrypts a dictionary to a Base64 string using AES-GCM.
-    private func encryptMetadata(_ metadata: [String: Any]) -> String? {
+    func encryptMetadata(_ metadata: [String: Any]) -> String? {
         guard let jsonData = try? JSONSerialization.data(withJSONObject: metadata) else { return nil }
         let key = getOrCreateEncryptionKey()
         guard let sealedBox = try? AES.GCM.seal(jsonData, using: key),
@@ -71,7 +100,7 @@ class PhotoLibraryManager {
     }
 
     /// Decrypts a Base64 AES-GCM string back to a dictionary.
-    private func decryptMetadata(_ encrypted: String) -> [String: Any]? {
+    func decryptMetadata(_ encrypted: String) -> [String: Any]? {
         guard let data = Data(base64Encoded: encrypted) else { return nil }
         let key = getOrCreateEncryptionKey()
         guard let sealedBox = try? AES.GCM.SealedBox(combined: data),
@@ -127,16 +156,23 @@ class PhotoLibraryManager {
     
     func addExifMetadata(to asset: PHAsset, metadata: [String: Any]) {
         let aid = localId2CloudId([asset.localIdentifier]).first ?? asset.localIdentifier
+        storeMetadata(metadata, forKey: aid)
+    }
+
+    /// Encrypts `metadata` and files it in the mirror under `aid` (a cloud
+    /// identifier where one exists). Asynchronous on `kvsQueue`.
+    func storeMetadata(_ metadata: [String: Any], forKey aid: String) {
         guard let encrypted = encryptMetadata(metadata) else {
             logger.error("Failed to encrypt metadata for iCloud storage")
             return
         }
+        let store = metadataStore
         Self.kvsQueue.async {
-            NSUbiquitousKeyValueStore.default.synchronize()
-            var metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: String] ?? [:]
+            store.synchronize()
+            var metaStore = store.object(forKey: Self.metadataStoreKey) as? [String: String] ?? [:]
             metaStore[aid] = encrypted
-            NSUbiquitousKeyValueStore.default.set(metaStore, forKey: "LumaEdits")
-            NSUbiquitousKeyValueStore.default.synchronize()
+            store.set(metaStore, forKey: Self.metadataStoreKey)
+            store.synchronize()
         }
     }
     
@@ -510,23 +546,22 @@ class PhotoLibraryManager {
     func getImageMetadata(for assets: [PHAsset]) -> [String: [String: Any]] {
         guard !assets.isEmpty else { return [:] }
         let localIds = assets.map(\.localIdentifier)
-        let cloudIds = localIdToCloudId(localIds)
+        return metadata(forLocalIds: localIds, cloudIds: localIdToCloudId(localIds))
+    }
 
+    /// The batch lookup, by identifier: each local id is read under its
+    /// cloud id when it has one, and under itself otherwise.
+    func metadata(forLocalIds localIds: [String], cloudIds: [String: String]) -> [String: [String: Any]] {
+        guard !localIds.isEmpty else { return [:] }
+        let store = metadataStore
         return Self.kvsQueue.sync {
-            NSUbiquitousKeyValueStore.default.synchronize()
-            guard let metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: Any] else {
+            store.synchronize()
+            guard let metaStore = store.object(forKey: Self.metadataStoreKey) as? [String: Any] else {
                 return [:]
             }
             var result: [String: [String: Any]] = [:]
             for localId in localIds {
-                let key = cloudIds[localId] ?? localId
-                if let encrypted = metaStore[key] as? String {
-                    result[localId] = decryptMetadata(encrypted) ?? [:]
-                } else if let plain = metaStore[key] as? [String: Any] {
-                    result[localId] = plain
-                } else {
-                    result[localId] = [:]
-                }
+                result[localId] = entry(metaStore[cloudIds[localId] ?? localId])
             }
             return result
         }
@@ -534,20 +569,31 @@ class PhotoLibraryManager {
 
     func getImageMetadata(for asset: PHAsset) -> [String: Any]? {
         let aid = localId2CloudId([asset.localIdentifier]).first ?? asset.localIdentifier
+        return metadata(forKey: aid)
+    }
+
+    /// One entry of the mirror, by the key it was stored under.
+    func metadata(forKey aid: String) -> [String: Any] {
+        let store = metadataStore
         return Self.kvsQueue.sync {
-            NSUbiquitousKeyValueStore.default.synchronize()
-            // Support encrypted (String) format and legacy unencrypted ([String: Any]) format
-            guard let metaStore = NSUbiquitousKeyValueStore.default.object(forKey: "LumaEdits") as? [String: Any] else {
+            store.synchronize()
+            guard let metaStore = store.object(forKey: Self.metadataStoreKey) as? [String: Any] else {
                 return [:]
             }
-            if let encrypted = metaStore[aid] as? String {
-                return decryptMetadata(encrypted) ?? [:]
-            }
-            if let plainDict = metaStore[aid] as? [String: Any] {
-                return plainDict
-            }
-            return [:]
+            return entry(metaStore[aid])
         }
+    }
+
+    /// Supports the encrypted (String) format and the legacy unencrypted
+    /// ([String: Any]) format.
+    private func entry(_ value: Any?) -> [String: Any] {
+        if let encrypted = value as? String {
+            return decryptMetadata(encrypted) ?? [:]
+        }
+        if let plain = value as? [String: Any] {
+            return plain
+        }
+        return [:]
     }
 
     private func addAsset(_ asset: PHAsset, toAlbum collection: PHAssetCollection, completion: @escaping (Bool) -> Void) {
