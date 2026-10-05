@@ -79,15 +79,21 @@ final class EveryTests: XCTestCase {
 
     // MARK: - Timing Tests
 
+    // Measured with ContinuousClock (monotonic, unlike Date). The lower
+    // bounds are exact: Task.sleep never returns early. The upper bounds are
+    // "it did not hang" checks, generous because the test host shares a
+    // machine with other builds — a tight wall-clock ceiling only measured
+    // how busy the machine was.
     func testNext_waitsForSpecifiedDuration() async throws {
         var every = Every(.milliseconds(100))
-        let startTime = Date()
+        let clock = ContinuousClock()
+        let start = clock.now
 
         _ = try await every.next()
 
-        let elapsed = Date().timeIntervalSince(startTime)
-        XCTAssertGreaterThanOrEqual(elapsed, 0.09, "Should wait at least 90ms")
-        XCTAssertLessThan(elapsed, 0.3, "Should not wait too long")
+        let elapsed = clock.now - start
+        XCTAssertGreaterThanOrEqual(elapsed, .milliseconds(100), "Should wait at least the full interval")
+        XCTAssertLessThan(elapsed, .seconds(5), "Should not hang")
     }
 
     // MARK: - AsyncSequence Conformance Tests
@@ -121,26 +127,23 @@ final class EveryTests: XCTestCase {
     // MARK: - Cancellation Tests
 
     func testNext_returnsNilWhenCancelled() async throws {
-        var every = Every(.milliseconds(200))
-
         let task = Task {
+            var every = Every(.seconds(30))
             return try await every.next()
         }
 
-        // Cancel before it completes
+        // Cancel well before the 30 s interval could elapse.
         task.cancel()
 
-        // The task should either throw CancellationError or return nil
+        // Cancellation ends the sequence: either next() returns nil or the
+        // sleep throws CancellationError. Never a tick.
         do {
             let result = try await task.value
-            // If we get here, next() should have returned nil due to cancellation
             XCTAssertNil(result, "Should return nil when cancelled")
         } catch is CancellationError {
-            // This is also acceptable
-            XCTAssertTrue(true)
+            // The sleep was interrupted, which also ends the sequence.
         } catch {
-            // Other errors might occur during cancellation
-            XCTAssertTrue(true)
+            XCTFail("Cancellation should end the sequence, not raise \(error)")
         }
     }
 
@@ -167,17 +170,17 @@ final class EveryTests: XCTestCase {
 
     func testEvery_multipleTicksPerformance() async throws {
         var every = Every(.milliseconds(10))
-
-        let startTime = Date()
+        let clock = ContinuousClock()
+        let start = clock.now
 
         for _ in 0..<5 {
             _ = try await every.next()
         }
 
-        let elapsed = Date().timeIntervalSince(startTime)
+        let elapsed = clock.now - start
 
-        // 5 ticks at 10ms each should take ~50ms, allow some tolerance
-        XCTAssertGreaterThanOrEqual(elapsed, 0.04, "Should take at least 40ms")
-        XCTAssertLessThan(elapsed, 0.2, "Should not take too long")
+        // Five full intervals at minimum; the ceiling only catches a hang.
+        XCTAssertGreaterThanOrEqual(elapsed, .milliseconds(50), "Should take at least five intervals")
+        XCTAssertLessThan(elapsed, .seconds(5), "Should not hang")
     }
 }
