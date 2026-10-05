@@ -137,6 +137,9 @@ Intent results are persisted through `EditedPhotoSaver` (`Luma/AppIntents/Edited
 
 - Open `Luma.xcodeproj` (filesystem-synchronized groups — new files under `Luma/`, `LumaCore/`, `LumaPhotoEditing/` and `LumaTests/` are picked up automatically). `LumaCore/` is compiled into **both** the app and the Photos editing extension, so anything added there must not reach for app-only types.
 - Unit tests: `xcodebuild test -project Luma.xcodeproj -scheme Luma -only-testing:LumaTests -parallel-testing-enabled NO -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'`
+- QA gate: `node ../../_shared/soren/soren.mjs run Luma` runs four suites — `unit` (LumaTests on the iPhone simulator), `ui` (LumaUITests on iPhone), `mac` (LumaTests on Mac Catalyst) and `ipad` (LumaUITests on iPad). Most UI tests launch with `-LumaScreenshotMode -LumaScreenshotScene <scene>`, the same deterministic mode the screenshot tools use, so they drive the shipping screens over bundled samples with no Photos prompt.
+- **A test run never touches a real library.** Under XCTest `LumaStorage.root` is a scratch folder. This is not tidiness: an unsigned Mac Catalyst test host is not sandboxed, so it would otherwise resolve the shipping Mac app's real App Group container (and the real `~/Documents`) — and the preset tests start by deleting every preset. `TestStorageIsolationTests` is the guard.
+- Testability seams, all inert in the shipping app: `PhotoLibraryManager(metadataStore:encryptionKey:)`, `PhotoStudioReturn(defaults:)`, `PhotoStudioHandoff.containerOverride`, `PhotoStyleModel.originalProvider` / `styleLibraryProvider`, `CullFiler` over `CullFilingLibrary`, `EditSession.hasUnsavedChanges(since:)` (the extension's cancel confirmation).
 - The App Intents route through `StyleEditPipelineProtocol` (`Luma/AppIntents/StyleEditPipeline.swift`); tests inject a mock via `EditPipelineProvider.make`.
 
 See [CHANGELOG.md](CHANGELOG.md).
