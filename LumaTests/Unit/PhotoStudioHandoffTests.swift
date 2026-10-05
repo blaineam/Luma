@@ -10,9 +10,27 @@ import CoreImage
 /// nobody tests is a document two apps disagree with separately.
 final class PhotoStudioHandoffTests: XCTestCase {
 
-    private var container: URL? {
-        FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: PhotoStudioHandoff.sharedGroup)
+    /// A temporary folder standing in for the shared App Group container.
+    ///
+    /// These tests used to read the real container and skip when there was
+    /// none — which is always, under an unsigned (CODE_SIGNING_ALLOWED=NO)
+    /// test host, so the contract they guard was never actually checked.
+    private var container: URL?
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PhotoStudioHandoffTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        container = folder
+        PhotoStudioHandoff.containerOverride = folder
+    }
+
+    override func tearDownWithError() throws {
+        PhotoStudioHandoff.containerOverride = nil
+        if let container { try? FileManager.default.removeItem(at: container) }
+        container = nil
+        try super.tearDownWithError()
     }
 
     /// The URL Ari is asked to open, and the files it will look for.
@@ -22,7 +40,6 @@ final class PhotoStudioHandoffTests: XCTestCase {
     /// shared container. If any of those four things move, the other app
     /// silently stops working, and nothing in Luma would otherwise notice.
     func testItWritesWhatAriWillLookFor() throws {
-        try XCTSkipIf(container == nil, "no shared App Group in this test host")
 
         let image = TestImageFactory.createGradientImage(startColor: .red, endColor: .blue,
                                                          size: CGSize(width: 64, height: 64))
@@ -72,7 +89,6 @@ final class PhotoStudioHandoffTests: XCTestCase {
 
     /// Availability is container AND the other app, never one of them.
     func testAvailabilityNeedsBothHalves() throws {
-        try XCTSkipIf(container == nil, "no shared App Group in this test host")
         XCTAssertTrue(PhotoStudioHandoff.isAvailable { _ in true })
         XCTAssertFalse(PhotoStudioHandoff.isAvailable { _ in false },
                        "a container without Ari installed is still a door to nowhere")
@@ -126,13 +142,16 @@ final class PhotoStudioHandoffTests: XCTestCase {
     /// return URL arrives, and the card that sent it can take the picture.
     @MainActor
     func testAReturnLandsWithTheCardThatSentIt() throws {
-        try XCTSkipIf(container == nil, "no shared App Group in this test host")
 
         let sent = TestImageFactory.createGradientImage(startColor: .red, endColor: .blue,
                                                         size: CGSize(width: 64, height: 48))
         let handoff = try PhotoStudioHandoff.prepare(sent)
         let card = UUID()
-        PhotoStudioReturn.shared.willHandOff(handoff: handoff.id, from: card)
+        let suite = "PhotoStudioHandoffTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let studioReturn = PhotoStudioReturn(defaults: defaults)
+        studioReturn.willHandOff(handoff: handoff.id, from: card)
 
         // What Ari writes.
         let directory = try XCTUnwrap(container).appendingPathComponent("PhotoStudioHandoff")
@@ -142,12 +161,12 @@ final class PhotoStudioHandoffTests: XCTestCase {
             .write(to: directory.appendingPathComponent("\(handoff.id)-result.heic"))
 
         let url = try XCTUnwrap(URL(string: "luma://photo-studio-return?handoff=\(handoff.id)"))
-        XCTAssertTrue(PhotoStudioReturn.shared.receive(url))
-        XCTAssertNil(PhotoStudioReturn.shared.take(for: UUID()), "another card must not get it")
-        let taken = try XCTUnwrap(PhotoStudioReturn.shared.take(for: card))
+        XCTAssertTrue(studioReturn.receive(url))
+        XCTAssertNil(studioReturn.take(for: UUID()), "another card must not get it")
+        let taken = try XCTUnwrap(studioReturn.take(for: card))
         XCTAssertEqual(taken.size.width * taken.scale, result.size.width * result.scale, accuracy: 1,
                        "the picture Ari wrote, at its own pixel size")
-        XCTAssertNil(PhotoStudioReturn.shared.take(for: card), "it is taken once")
-        XCTAssertFalse(PhotoStudioReturn.shared.receive(url), "and the same URL again brings nothing")
+        XCTAssertNil(studioReturn.take(for: card), "it is taken once")
+        XCTAssertFalse(studioReturn.receive(url), "and the same URL again brings nothing")
     }
 }

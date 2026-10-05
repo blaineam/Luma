@@ -23,7 +23,15 @@ import Combine
 final class PhotoStudioReturn: ObservableObject {
 
     static let shared = PhotoStudioReturn()
-    private init() {}
+    private convenience init() { self.init(defaults: .standard) }
+
+    /// Where the in-flight handoff is remembered. `.standard` in the app;
+    /// tests pass their own suite.
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
 
     /// The handoff currently out at Ari, and which card sent it.
     ///
@@ -33,9 +41,9 @@ final class PhotoStudioReturn: ObservableObject {
     /// Kept in defaults as well as memory: iOS may close Luma while you are
     /// in Ari — the studio is heavy, and Luma is in the background — and a
     /// return that arrives at a fresh launch has to know where it belongs.
-    private var pending: (handoff: String, card: UUID)? {
+    private(set) var pending: (handoff: String, card: UUID)? {
         get {
-            guard let stored = UserDefaults.standard.dictionary(forKey: Self.pendingKey),
+            guard let stored = defaults.dictionary(forKey: Self.pendingKey),
                   let handoff = stored["handoff"] as? String,
                   let card = (stored["card"] as? String).flatMap(UUID.init(uuidString:))
             else { return nil }
@@ -43,11 +51,11 @@ final class PhotoStudioReturn: ObservableObject {
         }
         set {
             if let newValue {
-                UserDefaults.standard.set(["handoff": newValue.handoff,
+                defaults.set(["handoff": newValue.handoff,
                                            "card": newValue.card.uuidString],
                                           forKey: Self.pendingKey)
             } else {
-                UserDefaults.standard.removeObject(forKey: Self.pendingKey)
+                defaults.removeObject(forKey: Self.pendingKey)
             }
         }
     }

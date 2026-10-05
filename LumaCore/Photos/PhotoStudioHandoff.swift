@@ -82,8 +82,12 @@ enum PhotoStudioHandoff {
     }
 
     private static var container: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: sharedGroup)
+        containerOverride ?? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: sharedGroup)
     }
+
+    /// Test seam: a folder standing in for the shared App Group container,
+    /// which an unsigned test host does not have. Never set by the app.
+    static var containerOverride: URL?
 
     /// What Luma writes beside the image, so the other side knows what it has.
     struct Manifest: Codable {
