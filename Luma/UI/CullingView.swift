@@ -235,49 +235,15 @@ final class CullingModel: ObservableObject {
             return completion()
         }
 
-        let names = options.albumNames()
-        var result = CullTagResult()
         isApplying = true
-
-        func finish() {
-            isApplying = false
-            message = result.message
+        CullFiler.file(keepers: keepers,
+                       rejects: rejects,
+                       options: options,
+                       names: options.albumNames(),
+                       library: PhotoLibraryManager.shared) { result in
+            self.isApplying = false
+            self.message = result.message
             completion()
-        }
-
-        func tagRejects() {
-            guard options.tagRejects, !rejects.isEmpty else { return finish() }
-            PhotoLibraryManager.shared.addPhotos(ids: rejects, toAlbum: names.rejects) { added in
-                if added {
-                    result.rejectsTagged = rejects.count
-                    result.rejectAlbum = names.rejects
-                } else {
-                    result.failure = String(localized: "Luma couldn't create the album for the photos it didn't pick.")
-                }
-                finish()
-            }
-        }
-
-        func favouriteKeepers() {
-            guard options.favouriteKeepers, !keepers.isEmpty else { return tagRejects() }
-            PhotoLibraryManager.shared.favourite(ids: keepers) { count in
-                result.keepersFavourited = count
-                tagRejects()
-            }
-        }
-
-        guard options.tagKeepers, !keepers.isEmpty else {
-            favouriteKeepers()
-            return
-        }
-        PhotoLibraryManager.shared.addPhotos(ids: keepers, toAlbum: names.keepers) { added in
-            if added {
-                result.keepersTagged = keepers.count
-                result.keeperAlbum = names.keepers
-            } else {
-                result.failure = String(localized: "Luma couldn't create the album for its picks.")
-            }
-            favouriteKeepers()
         }
     }
 }
