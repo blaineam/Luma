@@ -2,7 +2,11 @@
 //  EditWorkflowTests.swift
 //  LumaUITests
 //
-//  UI Tests for the edit workflow
+//  The develop-and-refine workflow: the card list, its progress line, and
+//  the editor's sections and intensity. Driven through the deterministic
+//  screenshot launch mode (bundled samples, no Photos library), so every
+//  assertion is unconditional — the previous version guarded each one with
+//  "if it exists" and so passed whether or not the feature worked.
 //
 
 import XCTest
@@ -15,7 +19,6 @@ final class EditWorkflowTests: XCTestCase {
         super.setUp()
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["UI-Testing"]
     }
 
     override func tearDown() {
@@ -23,94 +26,80 @@ final class EditWorkflowTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: - Edit Button Tests
-
-    func testEditsButtonVisibility() {
+    private func launch(_ scene: String) {
+        app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", scene]
         app.launch()
-
-        // Edits button visibility depends on whether styles are loaded
-        let editsButton = app.buttons["Edits"]
-
-        // Just verify we can look for it without crashing
-        _ = editsButton.waitForExistence(timeout: 2)
     }
 
-    // MARK: - Edit Card Tests
-
-    func testEditCardListResponsiveness() {
-        app.launch()
-
-        // Wait for content to load
-        sleep(1)
-
-        // Look for any list or scroll view
-        let scrollViews = app.scrollViews
-        let lists = app.tables
-
-        // At least one container should exist for content
-        let hasContainer = scrollViews.count > 0 || lists.count > 0
-
-        // This may or may not be true depending on state
-        _ = hasContainer
+    private func attachTree() {
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = "Accessibility tree"
+        tree.lifetime = .keepAlways
+        add(tree)
     }
 
-    // MARK: - Intensity Slider Tests
+    private func waitForEnabled(_ element: XCUIElement, _ enabled: Bool, timeout: TimeInterval = 10) -> Bool {
+        let predicate = NSPredicate(format: "isEnabled == %@", NSNumber(value: enabled))
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)],
+                                timeout: timeout) == .completed
+    }
 
-    func testIntensitySliderAccessibility() {
-        app.launch()
+    // MARK: - Card list
 
-        // Look for any slider in the app
-        let sliders = app.sliders
-
-        // If a slider exists, it should be usable
-        if sliders.count > 0 {
-            let slider = sliders.firstMatch
-            XCTAssertTrue(slider.isEnabled || !slider.exists)
+    /// The editor scene loads the sample batch: finished cards and ones
+    /// still developing, and the toolbar says how far along it is.
+    func testTheCardListShowsDevelopingProgress() {
+        launch("editor")
+        let progress = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Developing")).firstMatch
+        guard progress.waitForExistence(timeout: 15) else {
+            attachTree()
+            return XCTFail("the toolbar's progress line")
         }
-    }
-
-    // MARK: - Tools Panel Tests
-
-    func testToolsPanelElements() {
-        app.launch()
-
-        // These buttons may exist when an edit card is expanded
-        let copyButton = app.buttons["Copy"]
-        let deleteButton = app.buttons["Delete"]
-        let exportButton = app.buttons["Export"]
-
-        // Just verify we can search for these elements
-        _ = copyButton.exists
-        _ = deleteButton.exists
-        _ = exportButton.exists
-    }
-
-    // MARK: - Scroll Tests
-
-    func testContentIsScrollable() {
-        app.launch()
-
-        sleep(1)
-
-        let scrollViews = app.scrollViews
-        if scrollViews.count > 0 {
-            let scrollView = scrollViews.firstMatch
-
-            // Try to scroll
-            scrollView.swipeUp()
-
-            // App should still be running
-            XCTAssertEqual(app.state, .runningForeground)
+        // "Developing 12 of 18": some developed, not all.
+        let numbers = progress.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        XCTAssertEqual(numbers.count, 2, "reads 'Developing n of m' (got '\(progress.label)')")
+        if numbers.count == 2 {
+            XCTAssertGreaterThan(numbers[0], 0)
+            XCTAssertLessThan(numbers[0], numbers[1])
         }
+        XCTAssertGreaterThan(app.cells.count, 0, "the cards are listed")
     }
 
-    // MARK: - Error State Tests
+    // MARK: - Editor sections
 
-    func testAppHandlesEmptyState() {
-        app.launch()
+    func testSwitchingSectionsShowsThatSectionsSliders() {
+        launch("adjust")
+        let exposure = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Exposure")).firstMatch
+        guard exposure.waitForExistence(timeout: 15) else {
+            attachTree()
+            return XCTFail("the Light section's Exposure slider")
+        }
+        let detail = app.buttons["Detail"]
+        guard detail.waitForExistence(timeout: 5) else {
+            attachTree()
+            return XCTFail("the Detail section button")
+        }
+        detail.tap()
+        let sharpness = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Sharpness")).firstMatch
+        XCTAssertTrue(sharpness.waitForExistence(timeout: 5), "Detail shows Sharpness")
+        XCTAssertFalse(exposure.exists, "and no longer the Light sliders")
+    }
 
-        // Fresh app should show welcome view or empty state
-        // Verify it doesn't crash
-        XCTAssertEqual(app.state, .runningForeground)
+    // MARK: - Reset
+
+    func testResetAllIsUndoable() {
+        launch("adjust")
+        let reset = app.buttons["Reset all adjustments"]
+        let undo = app.buttons["Undo"]
+        guard reset.waitForExistence(timeout: 15) else {
+            attachTree()
+            return XCTFail("the Reset button")
+        }
+        XCTAssertTrue(reset.isEnabled, "the scene opens on a worked edit")
+        reset.tap()
+        XCTAssertTrue(waitForEnabled(reset, false), "after a reset there is nothing left to reset")
+        XCTAssertTrue(undo.isEnabled, "and the reset can be undone")
+        undo.tap()
+        XCTAssertTrue(waitForEnabled(reset, true), "undo brings the edit back")
     }
 }

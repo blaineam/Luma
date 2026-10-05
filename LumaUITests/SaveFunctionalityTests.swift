@@ -2,7 +2,13 @@
 //  SaveFunctionalityTests.swift
 //  LumaUITests
 //
-//  UI Tests for save functionality
+//  Settings that decide how edits are saved, and the save action's
+//  visibility. Driven through the deterministic screenshot launch mode, so
+//  nothing depends on the simulator's Photos library or permission state.
+//
+//  The previous version of this file asserted nothing — `XCTAssertTrue(true)`,
+//  `_ = toggles.count`, and checks wrapped in "if it exists" — so it passed
+//  whether or not any of this worked.
 //
 
 import XCTest
@@ -15,7 +21,6 @@ final class SaveFunctionalityTests: XCTestCase {
         super.setUp()
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["UI-Testing"]
     }
 
     override func tearDown() {
@@ -23,122 +28,58 @@ final class SaveFunctionalityTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: - Save Button Tests
-
-    func testSaveButtonVisibility() {
+    private func launch(_ scene: String) {
+        app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", scene]
         app.launch()
-
-        // Save button should not be visible without completed edits
-        let saveButton = app.buttons["Save"]
-        let exists = saveButton.waitForExistence(timeout: 2)
-
-        // In initial state, Save should not be visible
-        // (or it exists but is disabled)
-        if exists {
-            // If it exists, just verify it doesn't crash
-            XCTAssertTrue(true)
-        } else {
-            XCTAssertFalse(exists, "Save button should not be visible initially")
-        }
     }
 
-    // MARK: - Configuration View Tests
+    // MARK: - Save button
 
-    func testConfigurationViewCanBeOpened() {
-        app.launch()
-
-        // Look for configuration button
-        let gearButton = app.buttons.matching(identifier: "gear.badge.questionmark").firstMatch
-
-        if gearButton.waitForExistence(timeout: 2) {
-            gearButton.tap()
-
-            // Wait for configuration view
-            sleep(1)
-
-            // App should still be running
-            XCTAssertEqual(app.state, .runningForeground)
-        }
+    /// Nothing to save on the welcome screen, so no Save action.
+    func testThereIsNoSaveActionBeforeAnythingIsDeveloped() {
+        launch("welcome")
+        XCTAssertTrue(app.buttons["Add Photos"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["Save"].exists)
     }
 
-    func testConfigurationViewContainsSettings() {
-        app.launch()
+    // MARK: - Settings
 
-        let gearButton = app.buttons.matching(identifier: "gear.badge.questionmark").firstMatch
-
-        if gearButton.waitForExistence(timeout: 2) {
-            gearButton.tap()
-            sleep(1)
-
-            // Look for common configuration elements
-            let toggles = app.switches
-            let sliders = app.sliders
-
-            // Configuration should have some controls
-            _ = toggles.count
-            _ = sliders.count
-        }
+    func testSettingsOfferTheSaveChoices() {
+        launch("settings")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "the Settings screen")
+        XCTAssertTrue(app.switches["Update Original Photos"].exists
+                      || app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch.exists,
+                      "the in-place vs copy choice")
+        XCTAssertTrue(app.staticTexts["Default Intensity"].exists)
+        XCTAssertEqual(app.sliders.count, 1, "one slider: the default intensity")
     }
 
-    // MARK: - Export Tests
-
-    func testExportButtonBehavior() {
-        app.launch()
-
-        // Export button in edit card tools
-        let exportButton = app.buttons["Export"]
-
-        if exportButton.waitForExistence(timeout: 2) {
-            exportButton.tap()
-
-            // Should show action sheet or other UI
-            sleep(1)
-
-            // Verify app is still responsive
-            XCTAssertEqual(app.state, .runningForeground)
-        }
-    }
-
-    // MARK: - Permission Handling Tests
-
-    func testAppHandlesPhotoLibraryPermissionDenied() {
-        // This test documents expected behavior
-        // Actual permission testing requires device settings manipulation
-        app.launch()
-
-        // App should handle permission states gracefully
-        XCTAssertEqual(app.state, .runningForeground)
-    }
-
-    // MARK: - Progress Indicator Tests
-
-    func testProgressIndicatorDuringSave() {
-        app.launch()
-
-        // Look for any activity indicator or progress view
-        let activityIndicators = app.activityIndicators
-
-        // Just verify we can search for them
-        _ = activityIndicators.count
-    }
-
-    // MARK: - Alert Handling Tests
-
-    func testAlertsAreDismissable() {
-        app.launch()
-
-        // If any alert appears, it should be dismissable
-        let alerts = app.alerts
-
-        if alerts.count > 0 {
-            let alert = alerts.firstMatch
-            let buttons = alert.buttons
-
-            if buttons.count > 0 {
-                buttons.firstMatch.tap()
+    func testUpdateOriginalsTogglesAndPersists() {
+        launch("settings")
+        let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        let before = toggle.value as? String
+        addTeardownBlock { [app] in
+            guard let app else { return }
+            app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", "settings"]
+            app.launch()
+            let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
+            if toggle.waitForExistence(timeout: 10), (toggle.value as? String) != before {
+                toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
             }
+            app.terminate()
         }
 
-        XCTAssertEqual(app.state, .runningForeground)
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        let flipped = NSPredicate(format: "value != %@", before ?? "")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: flipped, object: toggle)],
+                                        timeout: 5), .completed, "the switch flips")
+        let after = toggle.value as? String
+
+        app.terminate()
+        launch("settings")
+        let relaunched = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
+        XCTAssertTrue(relaunched.waitForExistence(timeout: 15))
+        XCTAssertEqual(relaunched.value as? String, after, "the choice survives a relaunch")
     }
 }

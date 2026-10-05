@@ -15,7 +15,9 @@ final class LumaUITests: XCTestCase {
         super.setUp()
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["UI-Testing"]
+        // These launch the real, non-screenshot path. (They used to pass
+        // "UI-Testing", which the app has never read.) Scene-driven flows
+        // live in ScreenshotSceneUITests.
     }
 
     override func tearDown() {
@@ -44,12 +46,9 @@ final class LumaUITests: XCTestCase {
     func testWelcomeViewIsDisplayed() {
         app.launch()
 
-        // The welcome view or main content should be visible
-        // Give the app time to load
-        sleep(1)
-
-        // The app should have some content visible
-        XCTAssertTrue(app.windows.count > 0)
+        XCTAssertTrue(app.staticTexts["A photographer's toolkit"].waitForExistence(timeout: 15),
+                      "a launch with nothing in progress lands on the welcome screen")
+        XCTAssertTrue(app.buttons["Add Photos"].exists, "with its primary action")
     }
 
     // MARK: - Styles Entry Tests
@@ -97,36 +96,43 @@ final class LumaUITests: XCTestCase {
 
         stylesItem.tap()
 
-        // After tapping, something should happen (sheet, picker, or alert)
-        sleep(1)
-
-        // Verify the app is still running and didn't crash
-        XCTAssertEqual(app.state, .runningForeground)
+        // With no library yet this asks for photos: either the Photos
+        // permission prompt (SpringBoard) or, once access is settled, a
+        // picker or the Styles screen with a Cancel/Done to leave it.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let responded = NSPredicate { _, _ in
+            springboard.alerts.firstMatch.exists
+                || self.app.buttons["Cancel"].exists
+                || self.app.buttons["Done"].exists
+                || self.app.alerts.firstMatch.exists
+        }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: responded, object: nil)],
+                                        timeout: 10), .completed,
+                       "tapping Styles opens something to choose styles with")
     }
 
     // MARK: - Navigation Tests
 
-    func testAppRespondsToInteraction() {
+    func testTheWorkflowMenuOffersEveryStage() {
         app.launch()
 
-        // Tap somewhere on the screen to verify interaction works
-        app.tap()
-
-        // App should still be running
-        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(openWorkflowMenu(), "Workflow menu should exist")
+        XCTAssertTrue(stylesItem.waitForExistence(timeout: 5), "styles")
+        XCTAssertTrue(app.buttons["Cull a Shoot"].exists, "culling")
     }
 
     // MARK: - Configuration Tests
 
-    func testConfigurationButtonExistsWhenAvailable() {
+    /// Settings only makes sense once there is a style
+    /// library; the menu must agree with itself about whether there is one.
+    func testSettingsAppearOnlyWithAStyleLibrary() {
         app.launch()
 
-        // Look for the gear button (settings)
-        let gearButton = app.buttons.matching(identifier: "gear.badge.questionmark").firstMatch
-
-        // The button may or may not exist depending on app state
-        // Just verify we can check for it without crashing
-        _ = gearButton.exists
+        XCTAssertTrue(openWorkflowMenu())
+        XCTAssertTrue(stylesItem.waitForExistence(timeout: 5))
+        let hasLibrary = stylesItem.label.hasPrefix("My")
+        XCTAssertEqual(app.buttons["Settings"].exists, hasLibrary,
+                       "Settings is offered exactly when there are styles (\(stylesItem.label))")
     }
 
     // MARK: - Accessibility Tests
@@ -134,12 +140,11 @@ final class LumaUITests: XCTestCase {
     func testMainButtonsAreAccessible() {
         app.launch()
 
-        let stylesButton = app.buttons["Styles"]
-        guard stylesButton.waitForExistence(timeout: 5) else {
-            return
-        }
-
-        XCTAssertTrue(stylesButton.isEnabled, "Styles button should be enabled")
+        let menu = app.buttons["workflowMenu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertEqual(menu.label, "Luma menu", "an icon-only button needs a spoken name")
+        XCTAssertTrue(menu.isEnabled)
+        XCTAssertTrue(menu.isHittable)
     }
 
     // MARK: - Screenshot Tests
@@ -147,8 +152,7 @@ final class LumaUITests: XCTestCase {
     func testTakeAppLaunchScreenshot() {
         app.launch()
 
-        // Wait for UI to settle
-        sleep(1)
+        XCTAssertTrue(app.buttons["workflowMenu"].waitForExistence(timeout: 15), "the UI has come up")
 
         let screenshot = app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)

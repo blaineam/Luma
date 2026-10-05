@@ -107,6 +107,7 @@ struct WelcomeView: View {
                     VStack(spacing: 0) {
                         ForEach(previousEditsModel.results, id: \.id) { result in
                             EditCardStatic(selectedPhotoStyle: result, delayMultiplier: CGFloat(previousEditsModel.findIndex(of: result.id) ?? 0) * multiplier)
+                                .accessibilityIdentifier("welcomeWallCard")
                                 .selectionDisabled()
                                 .listRowBackground(Color.clear)
                         }

@@ -490,6 +490,7 @@ struct CullingView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(candidate.isKeeper ? "cullKeeper" : "cullCandidate")
     }
 }
 
