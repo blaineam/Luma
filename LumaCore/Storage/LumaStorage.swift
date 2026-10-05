@@ -31,12 +31,34 @@ enum LumaStorage {
     /// Falling back rather than trapping keeps a mis-provisioned build
     /// usable instead of crashing on launch.
     static let root: URL = {
+        if isHostingTests {
+            return testRoot
+        }
         if let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) {
             return shared
         }
         logger.error("App Group container unavailable; falling back to this process's Documents directory")
         return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }()
+
+    /// True when this process is the host app of an XCTest run.
+    ///
+    /// A test run must never read or write a real library. On the iOS
+    /// Simulator an unsigned test host has no App Group and falls back to
+    /// its own Documents — but an unsigned *Mac Catalyst* test host is not
+    /// sandboxed, so it resolves the real `~/Library/Group Containers`
+    /// folder the shipping Mac app keeps its styles and presets in (and its
+    /// Documents is the user's real `~/Documents`). Tests that clear presets
+    /// or style folders would then be clearing the owner's. Under XCTest the
+    /// whole store is redirected to a scratch folder instead.
+    static let isHostingTests: Bool = {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["XCTestConfigurationFilePath"] != nil || environment["XCTestBundlePath"] != nil
+    }()
+
+    /// The scratch root used under XCTest.
+    static let testRoot: URL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("LumaTestStorage", isDirectory: true)
 
     /// True when the shared container is actually available — the extension
     /// uses this to decide whether it can offer Match a Style.
@@ -59,6 +81,8 @@ enum LumaStorage {
     /// replaced, so an interrupted migration can be resumed without losing
     /// styles.
     static func migrateLegacyDocumentsIfNeeded() {
+        // Never move a real Documents library while hosting tests.
+        guard !isHostingTests else { return }
         let fileManager = FileManager.default
         guard let shared = fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
             return
