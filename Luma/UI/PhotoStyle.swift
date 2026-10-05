@@ -210,7 +210,19 @@ class PhotoStyleModel: ObservableObject {
     /// someone who has plenty of work.
     @Published var isLoading = false
     private var cancellable: AnyCancellable?
-    private var isProcessing = false
+    private(set) var isProcessing = false
+
+    /// Where `processItems` gets a card's full-size original. The library in
+    /// the app; tests supply fixtures.
+    var originalProvider: (PhotoStyle) -> UIImage? = PhotoStyleModel.libraryOriginal
+    /// The style library `processItems` auto-matches against.
+    var styleLibraryProvider: () -> [String: UIImage] = {
+        ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: CGFloat(256))
+    }
+
+    static func libraryOriginal(_ style: PhotoStyle) -> UIImage? {
+        PhotoLibraryManager.shared.fetchOriginal(for: PhotoLibraryManager.shared.asset(id: style.assetId ?? "") ?? PHAsset())
+    }
     
 //    init(_ processable: Bool = true) {
 //        if processable {
@@ -231,12 +243,13 @@ class PhotoStyleModel: ObservableObject {
         if unprocessedEdits.isEmpty { return }
         self.updateProcessing(true)
         let serialQueue = DispatchQueue(label: "com.luma.PhotoStyleModel.processingQueue")
-        let refImages = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: CGFloat(256))
+        let refImages = styleLibraryProvider()
+        let originalProvider = self.originalProvider
         for (index, result) in unprocessedEdits.enumerated() {
             serialQueue.async { [weak self] in
                 autoreleasepool { [weak self] in
                     logger.debug("Processing item")
-                    guard let edit = PhotoLibraryManager.shared.fetchOriginal(for: PhotoLibraryManager.shared.asset(id: result.assetId ?? "") ?? PHAsset()) else {
+                    guard let edit = originalProvider(result) else {
                         if index == unprocessedEdits.count - 1 {
                             self?.updateProcessing(false)
                         }
