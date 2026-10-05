@@ -327,7 +327,7 @@ class PhotoStyleModel: ObservableObject {
     /// stays untouched, because a fetch before the person has decided is
     /// either a surprise permission prompt or an empty answer.
     private static var libraryReadable: Bool {
-        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        switch PhotoLibraryManager.readWriteAuthorizationStatus {
         case .authorized, .limited: return true
         default: return false
         }

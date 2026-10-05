@@ -16,6 +16,10 @@
   it shows your own work the next time you come back to it. "Reopen a
   Previous Edit" now appears only when there is something of yours to
   reopen — the samples used to count.
+- **Nothing else reads the library before access is given, either.**
+  Looking up past edits and matching photos between devices waited on
+  Photos even without access, which could stall; they now return
+  straight away until you allow access.
 - **German: "Split Toning" and "Presets" were still English.** They are
   "Teiltonung" and "Vorgaben" now, as in the German photo apps people
   already use, and the rest of the German interface and store description

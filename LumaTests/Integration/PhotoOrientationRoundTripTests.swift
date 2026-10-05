@@ -35,7 +35,7 @@ final class PhotoOrientationRoundTripTests: XCTestCase {
     }
 
     private func skipUnlessPhotosAuthorized() throws {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let status = PhotoLibraryManager.readWriteAuthorizationStatus
         try XCTSkipUnless(status == .authorized,
                           "Requires full Photos authorization; test host is \(status.rawValue)")
     }

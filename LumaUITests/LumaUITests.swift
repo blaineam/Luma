@@ -14,6 +14,13 @@ final class LumaUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
+        #if !targetEnvironment(macCatalyst)
+        // The Simulator's orientation outlives a test run. Another suite's
+        // launch tests (runsForEachTargetApplicationUIConfiguration) left the
+        // shared device in landscape, where these portrait layouts put the
+        // toolbar and the crop presets off-screen (11 failures, 2026-10-05).
+        XCUIDevice.shared.orientation = .portrait
+        #endif
         app = XCUIApplication()
         // These launch the real, non-screenshot path. (They used to pass
         // "UI-Testing", which the app has never read.) Scene-driven flows

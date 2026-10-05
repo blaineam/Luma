@@ -43,7 +43,7 @@ protocol LatestPhotoProviding {
 /// Production implementation backed by PhotoKit.
 final class PhotoKitLatestPhotoProvider: LatestPhotoProviding {
     func fetchLatestPhoto() async throws -> LatestPhoto {
-        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        switch PhotoLibraryManager.readWriteAuthorizationStatus {
         case .authorized, .limited:
             break
         default:

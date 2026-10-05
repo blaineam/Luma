@@ -45,7 +45,7 @@ final class PhotoKitEditedPhotoSaver: EditedPhotoSaving {
 
         // Album operations require full read-write access; with add-only or
         // limited access the creation request alone must succeed.
-        let canUseAlbum = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
+        let canUseAlbum = PhotoLibraryManager.readWriteAuthorizationStatus == .authorized
         let existingAlbum = canUseAlbum ? Self.fetchAlbum() : nil
 
         var localIdentifier: String?

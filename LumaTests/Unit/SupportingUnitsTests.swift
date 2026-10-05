@@ -277,4 +277,21 @@ final class TestStorageIsolationTests: XCTestCase {
             XCTAssertNotEqual(LumaStorage.root.standardizedFileURL, real.standardizedFileURL)
         }
     }
+
+    /// The same rule for the Photos library. The unsigned Mac Catalyst host
+    /// shares the shipping app's bundle id and so inherits the owner's real
+    /// Photos access; tests that need Photos would create, edit and delete
+    /// pictures in that real library. Under XCTest on the Mac the library
+    /// reads as off-limits unless a run opts in explicitly.
+    func testATestRunOnTheMacLeavesTheRealPhotosLibraryAlone() throws {
+        #if targetEnvironment(macCatalyst)
+        try XCTSkipIf(ProcessInfo.processInfo.environment["LUMA_TESTS_USE_REAL_PHOTOS"] == "1",
+                      "this run opted into the real Photos library")
+        XCTAssertEqual(PhotoLibraryManager.readWriteAuthorizationStatus, .denied)
+        XCTAssertFalse(PhotoLibraryManager.isLibraryReadable)
+        XCTAssertTrue(PhotoLibraryManager.shared.fetchEdits().isEmpty)
+        #else
+        throw XCTSkip("the Simulator's test host has its own, empty Photos library")
+        #endif
+    }
 }

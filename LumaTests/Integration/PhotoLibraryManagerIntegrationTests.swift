@@ -28,7 +28,7 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
     /// test host already has access — keeps the suite hermetic/deterministic
     /// (no system permission prompt, no dependency on simulator state).
     private func skipUnlessPhotosAuthorized() throws {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let status = PhotoLibraryManager.readWriteAuthorizationStatus
         try XCTSkipUnless(status == .authorized || status == .limited,
                           "Requires Photos authorization; test host is \(status.rawValue)")
     }
@@ -47,7 +47,7 @@ final class PhotoLibraryManagerIntegrationTests: XCTestCase {
     func testRequestPhotoLibraryAuthorization_completesWithResult() throws {
         // When status is notDetermined, requesting authorization shows a system
         // prompt that never completes in unattended test runs — skip instead.
-        try XCTSkipIf(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined,
+        try XCTSkipIf(PhotoLibraryManager.readWriteAuthorizationStatus == .notDetermined,
                       "Would trigger an interactive permission prompt")
         let expectation = expectation(description: "Authorization completes")
 

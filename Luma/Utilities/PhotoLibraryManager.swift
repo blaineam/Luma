@@ -28,6 +28,40 @@ extension NSUbiquitousKeyValueStore: EditMetadataKeyValueStore {}
 
 class PhotoLibraryManager {
     static let shared = PhotoLibraryManager()
+
+    /// Read-write Photos access as Luma should act on it.
+    ///
+    /// Normally just the system's answer. The exception is an XCTest run
+    /// hosted by the unsigned Mac Catalyst app: that host is not sandboxed
+    /// and shares the shipping app's bundle identifier, so it inherits the
+    /// owner's real Photos authorization — and every "requires Photos" test
+    /// would then create, edit and delete photos in the owner's real
+    /// library (and, reaching the library from an unsigned process, can
+    /// block indefinitely inside the sandbox-extension handshake: the `mac`
+    /// suite hung in PhotoLibraryFilingTests on exactly that). Under that
+    /// host the library reads as denied, as it does on the Simulator, unless
+    /// `LUMA_TESTS_USE_REAL_PHOTOS=1` opts in on purpose. Same rule as
+    /// LumaStorage's test-root redirect.
+    static var readWriteAuthorizationStatus: PHAuthorizationStatus {
+        #if targetEnvironment(macCatalyst)
+        if LumaStorage.isHostingTests,
+           ProcessInfo.processInfo.environment["LUMA_TESTS_USE_REAL_PHOTOS"] != "1" {
+            return .denied
+        }
+        #endif
+        return PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    }
+
+    /// Whether the library may be read without asking: access was already
+    /// given. Reads before that either raise the permission prompt from
+    /// wherever they happen to run or — for the identifier-mapping calls —
+    /// block on a synchronous Photos round-trip that never answers.
+    static var isLibraryReadable: Bool {
+        switch readWriteAuthorizationStatus {
+        case .authorized, .limited: return true
+        default: return false
+        }
+    }
     private let imageManager = PHImageManager.default()
     /// Where the encrypted edit-metadata mirror lives.
     private let metadataStore: EditMetadataKeyValueStore
@@ -114,7 +148,7 @@ class PhotoLibraryManager {
         // (avoids the permission prompt); the app uses bundled samples.
         if ScreenshotMode.isActive { completion(true); return }
         var state = "Unknown";
-        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        switch Self.readWriteAuthorizationStatus {
             
         case .notDetermined:
             state = "not determined"
@@ -146,7 +180,7 @@ class PhotoLibraryManager {
     /// App Store screenshot. Asking is left to the paths that ask on purpose.
     func asset(id: String) -> PHAsset? {
         guard !id.isEmpty else { return nil }
-        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        switch Self.readWriteAuthorizationStatus {
         case .authorized, .limited: break
         default: return nil
         }
@@ -415,6 +449,7 @@ class PhotoLibraryManager {
     }
 
     func fetchEdits() -> [PHAsset] {
+            guard Self.isLibraryReadable else { return [] }
             // Fetch the album
             let fetchOptions = PHFetchOptions()
             fetchOptions.predicate = NSPredicate(format: "localizedTitle = %@", self.albumName)
@@ -445,7 +480,7 @@ class PhotoLibraryManager {
         // synchronous XPC round-trip into the Photos daemon that can block
         // indefinitely when the process has no Photos authorization, and there
         // is nothing to map anyway.
-        guard !localIdentifiers.isEmpty else { return [] }
+        guard !localIdentifiers.isEmpty, Self.isLibraryReadable else { return [] }
         let library = PHPhotoLibrary.shared()
         // The mapping APIs raise NSException (not Error) on malformed
         // identifier strings — trap it so corrupt input degrades to "no
@@ -474,7 +509,7 @@ class PhotoLibraryManager {
     /// which returns a bare list of whatever mapped successfully).
     func localIdToCloudId(_ ids: [String]) -> [String: String] {
         let localIdentifiers = ids.filter { !$0.isEmpty }
-        guard !localIdentifiers.isEmpty else { return [:] }
+        guard !localIdentifiers.isEmpty, Self.isLibraryReadable else { return [:] }
         var mappings: [String: Result<PHCloudIdentifier, Error>] = [:]
         if let exception = LumaExceptionCatcher.catchException({
             mappings = PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: localIdentifiers)
@@ -497,7 +532,7 @@ class PhotoLibraryManager {
        // synchronous XPC round-trip into the Photos daemon that can block
        // indefinitely when the process has no Photos authorization, and there
        // is nothing to map anyway.
-       guard !assetCloudIdentifiers.isEmpty else { return [] }
+       guard !assetCloudIdentifiers.isEmpty, Self.isLibraryReadable else { return [] }
        var localIDs = [String]()
        // localIdentifierMappings raises NSInvalidArgumentException ("key
        // cannot be nil") for malformed cloud-identifier strings instead of
