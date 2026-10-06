@@ -19,6 +19,33 @@
 // with "Mach error -308 (ipc/mig) server died" before a single test runs.
 
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+// DEDICATED UI SIMULATORS. The default "iPhone 17 Pro Max" / "iPad Pro 13-inch
+// (M5)" devices are shared by every app's suites, and several agents run UI
+// suites at once. On 2026-10-05 Luma's `ui` failed 8–11 tests because other
+// suites were driving the same iPhone at the same moment (Zap, SightQuick, and
+// an orphaned Mi Speaks launch-test run that left it in landscape). The UI
+// suites therefore run on simulators only Luma uses, created on first use on
+// the newest iOS runtime and shut down afterwards (`shutdownSimulator`).
+function dedicatedSimulator(name, deviceType) {
+  try {
+    const list = (...a) => JSON.parse(execFileSync('xcrun', ['simctl', 'list', ...a, '--json'], { encoding: 'utf8' }));
+    for (const devs of Object.values(list('devices').devices)) {
+      const hit = devs.find((d) => d.name === name && d.isAvailable);
+      if (hit) return `platform=iOS Simulator,id=${hit.udid}`;
+    }
+    const runtime = list('runtimes').runtimes
+      .filter((r) => r.platform === 'iOS' && r.isAvailable)
+      .sort((x, y) => x.version.localeCompare(y.version, undefined, { numeric: true }))
+      .pop();
+    if (runtime) {
+      const udid = execFileSync('xcrun', ['simctl', 'create', name, deviceType, runtime.identifier], { encoding: 'utf8' }).trim();
+      return `platform=iOS Simulator,id=${udid}`;
+    }
+  } catch { /* no simctl on this host — fall through */ }
+  return null;
+}
 
 export default {
   name: 'Luma',
@@ -91,9 +118,11 @@ export default {
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
       scheme: 'Luma',
-      destination: 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest',
+      destination: dedicatedSimulator('Luma UI iPhone 17 Pro Max', 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max')
+        ?? 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest',
+      shutdownSimulator: true,
       extraArgs: ['-only-testing:LumaUITests', '-parallel-testing-enabled', 'NO'],
-      description: 'LumaUITests on the iPhone 17 Pro Max simulator',
+      description: 'LumaUITests on a dedicated iPhone 17 Pro Max simulator',
     },
 
     // ── The shipped Mac app (Mac Catalyst): the same LumaTests, on the Mac. This
@@ -126,10 +155,12 @@ export default {
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
       scheme: 'Luma',
-      destination: 'platform=iOS Simulator,name=iPad Pro 13-inch (M5),OS=latest',
+      destination: dedicatedSimulator('Luma UI iPad Pro 13-inch (M5)', 'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB')
+        ?? 'platform=iOS Simulator,name=iPad Pro 13-inch (M5),OS=latest',
+      shutdownSimulator: true,
       extraArgs: ['-only-testing:LumaUITests', '-parallel-testing-enabled', 'NO'],
       tags: ['ui'],
-      description: 'LumaUITests on the iPad Pro 13-inch (M5) simulator',
+      description: 'LumaUITests on a dedicated iPad Pro 13-inch (M5) simulator',
     },
   },
 
