@@ -619,9 +619,11 @@ struct EditCard: View {
     /// Nothing about this is a re-match: the sliders are the state, so a new
     /// intensity is a new render of the same numbers.
     private func rerender(_ style: PhotoStyle) {
-        DispatchQueue.main.async {
-            resultsModel.updateDeveloped(id: style.id, newDeveloped: nil, cantDevelop: false)
-        }
+        // Not `updateDeveloped(nil)`: a card with no developed image looks
+        // unprocessed, and the processing loop (every second) would then
+        // re-match it and replace the recipe being rendered — an editor Done
+        // or an intensity change came back as a fresh style solve.
+        resultsModel.markRerendering(id: style.id)
         DispatchQueue.global(qos: .userInitiated).async {
             autoreleasepool {
                 guard let source = StudioSource.source(for: style),

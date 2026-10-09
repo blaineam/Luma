@@ -189,6 +189,10 @@ struct PhotoStyle: Identifiable, Equatable, Hashable {
     var intensity: Float = 70.0
     var cantRef: Bool = false
     var cantDevelop: Bool = false
+    /// True while the card's existing recipe is being rendered again (a new
+    /// intensity, an editor Done, a picture back from Ari). Such a card has
+    /// no developed image for a moment, and must not be taken for a new one.
+    var isRerendering: Bool = false
     /// True once the solver has produced a recipe for this photo.
     var isDeveloped: Bool { developed != nil }
     func hash(into hasher: inout Hasher) {
@@ -234,7 +238,10 @@ class PhotoStyleModel: ObservableObject {
 //    }
     
     func getUnprocessed() -> [PhotoStyle] {
-        return self.results.filter { ($0.ref == nil && !$0.cantRef) || ($0.developed == nil && !$0.cantDevelop) }
+        // A card being re-rendered has its recipe already: matching it again
+        // would replace the person's edits with a fresh solve.
+        return self.results.filter { !$0.isRerendering
+            && (($0.ref == nil && !$0.cantRef) || ($0.developed == nil && !$0.cantDevelop)) }
     }
     
     func processItems() {
@@ -459,7 +466,7 @@ class PhotoStyleModel: ObservableObject {
     }
     
     public static func clone(_ seq: [PhotoStyle]) -> [PhotoStyle] {
-        return seq.map({ PhotoStyle(id: UUID(), assetId: $0.assetId, refId: $0.refId, ref: $0.ref, edit: $0.edit, developed: $0.developed, recipe: $0.recipe, intensity: $0.intensity, cantRef: $0.cantRef, cantDevelop: $0.cantDevelop) })
+        return seq.map({ PhotoStyle(id: UUID(), assetId: $0.assetId, refId: $0.refId, ref: $0.ref, edit: $0.edit, developed: $0.developed, recipe: $0.recipe, intensity: $0.intensity, cantRef: $0.cantRef, cantDevelop: $0.cantDevelop, isRerendering: $0.isRerendering) })
     }
     
     
@@ -524,6 +531,19 @@ class PhotoStyleModel: ObservableObject {
                 self?.results[index].developed = newDeveloped
                 if let recipe { self?.results[index].recipe = recipe }
                 self?.results[index].cantDevelop = cantDevelop
+                self?.results[index].isRerendering = false
+            }
+        }
+    }
+
+    /// Clears a card's developed image while its existing recipe is rendered
+    /// again, without making it look like a card that still needs a match.
+    func markRerendering(id: UUID) {
+        if let index = findIndex(of: id) {
+            DispatchQueue.main.async { [weak self] in
+                self?.results[index].developed = nil
+                self?.results[index].cantDevelop = false
+                self?.results[index].isRerendering = true
             }
         }
     }
