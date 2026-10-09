@@ -6,6 +6,7 @@
 //
 
 import XCTest
+import Combine
 import UIKit
 @testable import Luma
 
@@ -97,6 +98,24 @@ final class PresetAndEnhanceTests: XCTestCase {
         XCTAssertEqual(pasted.geometry, LumaGeometry(),
                        "a crop belongs to the photo it was drawn on")
         XCTAssertEqual(pasted.base.exposure, 0.3, accuracy: 1e-5)
+    }
+
+    /// Paste is enabled from `canPaste`, which reads a file SwiftUI cannot
+    /// watch — so Copy has to tell the editor to look again, or Paste stays
+    /// greyed out after a copy.
+    @MainActor
+    func testCopyingTellsTheEditorPasteIsAvailable() {
+        RecipeClipboard.clear()
+        let image = TestImageFactory.createGradientImage(startColor: .black, endColor: .white,
+                                                         size: CGSize(width: 80, height: 60))
+        let session = EditSession(image: image, recipe: sampleRecipe())
+        XCTAssertFalse(session.canPaste)
+        var changes = 0
+        let watcher = session.objectWillChange.sink { changes += 1 }
+        defer { watcher.cancel() }
+        session.copyRecipe()
+        XCTAssertGreaterThan(changes, 0, "the editor is told to redraw")
+        XCTAssertTrue(session.canPaste)
     }
 
     @MainActor

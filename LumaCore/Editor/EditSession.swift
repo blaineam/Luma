@@ -615,6 +615,10 @@ final class EditSession: ObservableObject {
         var travelling = recipe
         travelling.geometry = LumaGeometry()
         RecipeClipboard.copy(travelling)
+        // `canPaste` reads the clipboard file, which SwiftUI cannot observe:
+        // without this, Paste stayed disabled after Copy until something
+        // else happened to redraw the editor.
+        objectWillChange.send()
     }
 
     func pasteRecipe() {
