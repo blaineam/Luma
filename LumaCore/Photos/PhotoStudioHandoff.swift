@@ -76,6 +76,9 @@ enum PhotoStudioHandoff {
     /// LumaCore — so reaching for it here would stop the extension building
     /// to serve a feature the extension cannot use anyway.
     static func isAvailable(canOpen: (URL) -> Bool) -> Bool {
+        // The UI tests never hand off, and must not look the shared
+        // container up: on the Mac that is the real one.
+        guard !UITestMode.isActive else { return false }
         guard container != nil else { return false }
         guard let probe = URL(string: "\(scheme)://") else { return false }
         return canOpen(probe)

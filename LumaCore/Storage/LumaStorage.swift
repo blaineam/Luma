@@ -34,6 +34,12 @@ enum LumaStorage {
         if isHostingTests {
             return testRoot
         }
+        #if DEBUG
+        // The UI tests' launch mode: never the real library, on any platform.
+        if UITestMode.isActive {
+            return UITestMode.storageRoot
+        }
+        #endif
         if let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) {
             return shared
         }
@@ -81,8 +87,8 @@ enum LumaStorage {
     /// replaced, so an interrupted migration can be resumed without losing
     /// styles.
     static func migrateLegacyDocumentsIfNeeded() {
-        // Never move a real Documents library while hosting tests.
-        guard !isHostingTests else { return }
+        // Never move a real Documents library while hosting tests, unit or UI.
+        guard !isHostingTests, !UITestMode.isActive else { return }
         let fileManager = FileManager.default
         guard let shared = fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
             return

@@ -25,7 +25,7 @@ struct DevelopedPicker: View {
                 .navigationTitle("Change")
                 .navigationBarItems(leading: Button("Cancel") {
                     self.isPresented = false
-                }, trailing: Button("Edit") {
+                }.accessibilityIdentifier("developedCancel"), trailing: Button("Edit") {
                     resultsModel.results.removeAll()
                     selectedAssets.removeAll()
                     for style in selection {
@@ -34,7 +34,7 @@ struct DevelopedPicker: View {
                     }
                     self.isPresented = false
                     
-                })
+                }.accessibilityIdentifier("developedEdit"))
             }
         }
     }

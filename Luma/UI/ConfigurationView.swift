@@ -34,10 +34,12 @@ struct ConfigurationView: View {
                             logger.debug("Photo Library Authorization updated")
                         }
                     }
+                    .accessibilityIdentifier("settingsCheckAccess")
                     Toggle(isOn: $updateOriginals) {
                         Text("Update Original Photos")
                         Text("Edits are saved onto the photo itself, where Revert to Original still works.")
                     }
+                    .accessibilityIdentifier("settingsUpdateOriginals")
                 }
 
                 Section(String(localized: "Styles")) {
@@ -45,6 +47,7 @@ struct ConfigurationView: View {
                         isConfigurationPresented = false
                         isRefsPickerPresented = true
                     }
+                    .accessibilityIdentifier("settingsUpdateStyles")
                 }
 
                 Section {
@@ -55,8 +58,10 @@ struct ConfigurationView: View {
                             Text(verbatim: .init(format: "%.0f%%", defaultIntensity))
                                 .font(LumaDesign.Face.value)
                                 .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("settingsDefaultIntensityValue")
                         }
                         Slider(value: $defaultIntensity, in: 0.0...100.0, step: 10.0)
+                            .accessibilityIdentifier("settingsDefaultIntensity")
                     }
                 } header: {
                     Text("Developing")
@@ -73,6 +78,7 @@ struct ConfigurationView: View {
                     } label: {
                         Label("How Luma Works", systemImage: "book")
                     }
+                    .accessibilityIdentifier("settingsGuide")
                 }
 
                 SupportSection(app: .lumaEditor)
@@ -86,6 +92,7 @@ struct ConfigurationView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { isConfigurationPresented = false }
+                        .accessibilityIdentifier("settingsDone")
                 }
             }
             .alert(isPresented: $showAlert) {

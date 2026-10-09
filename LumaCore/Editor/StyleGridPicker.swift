@@ -69,6 +69,7 @@ struct StyleGridPicker: View {
                                     }
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityIdentifier("styleGridItem")
                             }
                         }
                         .padding(LumaDesign.Space.regular)
@@ -80,6 +81,7 @@ struct StyleGridPicker: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("styleGridCancel")
                 }
             }
         }

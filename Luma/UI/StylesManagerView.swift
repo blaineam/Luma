@@ -54,6 +54,7 @@ struct StylesManagerView: View {
                     } actions: {
                         Button("Pick Photos") { pickStyles() }
                             .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("stylesPickPhotos")
                     }
                 } else {
                     List {
@@ -81,10 +82,12 @@ struct StylesManagerView: View {
                         } label: {
                             Label("Add or Replace Styles", systemImage: "photo.badge.plus")
                         }
+                        .accessibilityIdentifier("stylesReplace")
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
                     .accessibilityLabel(Text("Style options"))
+                    .accessibilityIdentifier("stylesOptions")
                 }
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
@@ -95,12 +98,14 @@ struct StylesManagerView: View {
                                  : String(localized: "\(items.count) styles"))
                                 .font(LumaDesign.Face.caption)
                                 .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("stylesCount")
                         }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { isPresented = false }
                         .fontWeight(.semibold)
+                        .accessibilityIdentifier("stylesDone")
                 }
             }
             .alert("Rename Style", isPresented: Binding(
@@ -139,6 +144,7 @@ struct StylesManagerView: View {
             Text(item.title)
                 .font(LumaDesign.Face.control)
                 .lineLimit(2)
+                .accessibilityIdentifier("styleTitle")
             Spacer()
             Button {
                 beginRename(item)
@@ -147,6 +153,7 @@ struct StylesManagerView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Rename \(item.title)")
+            .accessibilityIdentifier("styleRename")
         }
         .contentShape(Rectangle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -165,6 +172,7 @@ struct StylesManagerView: View {
             } label: {
                 Label("Regenerate Name", systemImage: "sparkles")
             }
+            .accessibilityIdentifier("styleRegenerate")
         }
         .contextMenu {
             Button {
@@ -172,16 +180,19 @@ struct StylesManagerView: View {
             } label: {
                 Label("Rename Style", systemImage: "pencil")
             }
+            .accessibilityIdentifier("styleRenameMenu")
             Button {
                 regenerate(item)
             } label: {
                 Label("Regenerate Name", systemImage: "sparkles")
             }
+            .accessibilityIdentifier("styleRegenerate")
             Button(role: .destructive) {
                 delete(item)
             } label: {
                 Label("Delete Style", systemImage: "trash")
             }
+            .accessibilityIdentifier("styleDelete")
         }
     }
 

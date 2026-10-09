@@ -11,6 +11,11 @@ import StoreKit
 @main
 struct LumaApp: App {
     init() {
+        #if DEBUG
+        // UI tests: scratch store and defaults, seeded fixtures. Must run
+        // before anything below reads the store.
+        UITestFixtures.prepare()
+        #endif
         // The style library moved into the shared App Group container so the
         // Photos editing extension can offer Match a Style. Run the move
         // before anything reads a style — it is idempotent and a no-op once
@@ -19,12 +24,15 @@ struct LumaApp: App {
         LumaStorage.migrateLegacyDocumentsIfNeeded()
 
         // Track app launch for rating prompt
-        AppStoreRatingManager.shared.incrementLaunchCount()
+        if !UITestMode.isActive {
+            AppStoreRatingManager.shared.incrementLaunchCount()
+        }
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .uiTestDefaults()
                 // luma://photo-studio-return — Ari handing an edited picture
                 // back. The receiving side existed and was tested; nothing
                 // was listening for the URL, so Ari's Save opened Luma and
@@ -35,5 +43,22 @@ struct LumaApp: App {
                                         category: "studio")
                 }
         }
+    }
+}
+
+private extension View {
+    /// The UI tests' scratch defaults suite for every `@AppStorage` below.
+    /// A no-op outside UI-test mode, and absent from Release builds.
+    @ViewBuilder
+    func uiTestDefaults() -> some View {
+        #if DEBUG
+        if UITestMode.isActive {
+            self.defaultAppStorage(LumaSettings.defaults)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }

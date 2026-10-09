@@ -31,6 +31,7 @@ struct PresetsSection: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("presetAutoEnhance")
             .disabled(session.isEnhancing)
 
             Text("Places the blacks, midtones and highlights where a well-printed photo has them, neutralises a colour cast, and lifts flat colour a little. Curves, the colour mixer and any masks are left alone.")
@@ -46,6 +47,7 @@ struct PresetsSection: View {
                 } label: {
                     Label("Copy", systemImage: "doc.on.doc")
                 }
+                .accessibilityIdentifier("presetCopy")
                 .disabled(session.recipe.base.isIdentity && session.recipe.layers.isEmpty)
 
                 Button {
@@ -53,6 +55,7 @@ struct PresetsSection: View {
                 } label: {
                     Label("Paste", systemImage: "doc.on.clipboard")
                 }
+                .accessibilityIdentifier("presetPaste")
                 .disabled(!session.canPaste)
 
                 Spacer()
@@ -63,6 +66,7 @@ struct PresetsSection: View {
                 } label: {
                     Label("Save Preset", systemImage: "square.and.arrow.down")
                 }
+                .accessibilityIdentifier("presetSave")
                 .disabled(session.recipe.isIdentity)
             }
             .buttonStyle(.bordered)
@@ -98,6 +102,7 @@ struct PresetsSection: View {
                                     in: RoundedRectangle(cornerRadius: 9))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("presetRow")
                     .contextMenu {
                         Button {
                             newName = preset.name

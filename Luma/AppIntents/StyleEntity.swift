@@ -136,6 +136,9 @@ enum StyleIndexer {
 
     /// Fire-and-forget entry point used by the app.
     static func reindex() {
+        // The UI tests' styles are scratch fixtures; on the Mac, donating
+        // them would put them in the owner's real Spotlight index.
+        guard !UITestMode.isActive else { return }
         Task.detached(priority: .background) {
             await reindex(into: CSSearchableIndex.default())
         }

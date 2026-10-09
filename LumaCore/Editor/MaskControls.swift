@@ -93,6 +93,7 @@ struct MasksSection: View {
             Label("Add Mask", systemImage: "plus.circle")
                 .font(.footnote)
         }
+        .accessibilityIdentifier("maskAdd")
     }
 
     /// Selecting this points the sliders back at the whole photo.
@@ -141,6 +142,7 @@ struct MasksSection: View {
                                          set: { session.setLayerEnabled(layer.id, $0) }))
                     .labelsHidden()
                     .scaleEffect(0.8)
+                    .accessibilityIdentifier("maskEnabled")
             }
             .padding(.vertical, 5)
             .padding(.horizontal, 10)
@@ -149,6 +151,7 @@ struct MasksSection: View {
             .opacity(layer.isEnabled ? 1 : 0.5)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("maskRow")
         .contextMenu {
             Button {
                 renameText = layer.name ?? ""
@@ -191,12 +194,14 @@ struct MasksSection: View {
                 Label("Show Mask", systemImage: "eye")
                     .font(.subheadline)
             }
+            .accessibilityIdentifier("maskShow")
 
             Toggle(isOn: Binding(get: { session.selectedMask.isInverted },
                                  set: { value in interaction.discrete { session.selectedMask.isInverted = value } })) {
                 Label("Invert", systemImage: "circle.righthalf.filled")
                     .font(.subheadline)
             }
+            .accessibilityIdentifier("maskInvert")
 
             MaskParameterControls(mask: Binding(get: { session.selectedMask },
                                                 set: { session.selectedMask = $0 }),
@@ -208,6 +213,7 @@ struct MasksSection: View {
                         .font(.footnote)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("maskMatchStyle")
                 .disabled(session.isSolving)
                 Text("Fits a style to this area alone. For a mask that finds something — the subject, the shadows, a colour — the same area of the style photo is what it matches against.")
                     .font(.caption)
@@ -228,6 +234,7 @@ struct MasksSection: View {
                     Label("Delete Mask", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("maskDelete")
             }
         }
     }

@@ -58,6 +58,7 @@ struct AdjustmentSliderRow: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { interaction.discrete { value = 0 } }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("slider-\(slider.id)")
         .accessibilityLabel(slider.localizedName)
         .accessibilityValue(Text(verbatim: "\(displayValue)"))
         .accessibilityAdjustableAction { direction in
@@ -214,6 +215,7 @@ struct ToneCurvesEditor: View {
                 ForEach(Channel.allCases) { Text($0.localizedName).tag($0) }
             }
             .pickerStyle(.segmented)
+            .accessibilityIdentifier("curvesChannel")
 
             ToneCurveEditor(curve: binding, tint: channel.tint, interaction: interaction)
                 .frame(maxHeight: 240)
@@ -224,6 +226,7 @@ struct ToneCurvesEditor: View {
                 Label("Reset \(channel.localizedName) Curve", systemImage: "arrow.uturn.backward")
             }
             .buttonStyle(.bordered)
+            .accessibilityIdentifier("curvesReset")
             .disabled(binding.wrappedValue.isIdentity)
         }
     }
@@ -261,11 +264,14 @@ struct ColorMixerEditor: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(candidate.localizedName)
+                    .accessibilityIdentifier("mixerBand-\(candidate.rawValue)")
+                    .accessibilityAddTraits(band == candidate ? .isSelected : [])
                 }
             }
             .frame(maxWidth: .infinity)
 
             Text(band.localizedName).font(.headline)
+                .accessibilityIdentifier("mixerBandName")
 
             mixerSlider(String(localized: "Hue"), value: Binding(
                 get: { mixer[band].hue },
@@ -283,6 +289,7 @@ struct ColorMixerEditor: View {
                 Label("Reset \(band.localizedName)", systemImage: "arrow.uturn.backward")
             }
             .buttonStyle(.bordered)
+            .accessibilityIdentifier("mixerReset")
             .disabled(mixer[band].isIdentity)
         }
     }
@@ -295,10 +302,12 @@ struct ColorMixerEditor: View {
                 Text(verbatim: "\(Int((value.wrappedValue * 100).rounded()))")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(value.wrappedValue == 0 ? .secondary : Color.accentColor)
+                    .accessibilityIdentifier("mixerValue-\(title)")
             }
             Slider(value: Binding(get: { Double(value.wrappedValue) },
                                   set: { value.wrappedValue = Float($0) }), in: -1...1,
                    onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
+                .accessibilityIdentifier("mixerSlider-\(title)")
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { interaction.discrete { value.wrappedValue = 0 } }
@@ -332,10 +341,12 @@ struct SplitToningEditor: View {
                     Text(verbatim: "\(Int((toning.balance * 100).rounded()))")
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(toning.balance == 0 ? .secondary : Color.accentColor)
+                        .accessibilityIdentifier("toningBalanceValue")
                 }
                 Slider(value: Binding(get: { Double(toning.balance) },
                                       set: { toning.balance = Float($0) }), in: -1...1,
                        onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
+                    .accessibilityIdentifier("toningBalance")
             }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { interaction.discrete { toning.balance = 0 } }

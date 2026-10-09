@@ -195,6 +195,7 @@ struct EditCard: View {
                     rerender(result)
                 }
             }
+            .accessibilityIdentifier("editCardIntensitySlider")
             Text(verbatim: "\(Int(style.intensity))%")
                 .font(LumaDesign.Face.value)
                 .foregroundStyle(.secondary)
@@ -221,8 +222,10 @@ struct EditCard: View {
                 guard allowed, let result = resultsModel.get(id: style.id) else { return }
                 LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
                     if success {
-                        AppStoreRatingManager.shared.incrementSignificantActionCount()
-                        AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                        if !UITestMode.isActive {
+                            AppStoreRatingManager.shared.incrementSignificantActionCount()
+                            AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                        }
                     } else {
                         // Previously this only wrote to the log, so a failed
                         // save looked exactly like a successful one.
@@ -447,12 +450,14 @@ struct EditCard: View {
                 Text(name)
                     .font(LumaDesign.Face.section)
                     .lineLimit(1)
+                    .accessibilityIdentifier("editCardStyleName")
             }
 
             if selectedPhotoStyle.isDeveloped {
                 Text(verbatim: "\(Int(selectedPhotoStyle.intensity))%")
                     .font(LumaDesign.Face.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("editCardIntensityValue")
             }
 
             Spacer(minLength: LumaDesign.Space.hairline)
@@ -475,6 +480,7 @@ struct EditCard: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
+                .accessibilityIdentifier("editCardAdjust")
 
                 Menu {
                     Button {
@@ -482,22 +488,26 @@ struct EditCard: View {
                     } label: {
                         Label("Copy Photo", systemImage: "document.on.document")
                     }
+                    .accessibilityIdentifier("editCardCopy")
                     Button {
                         saveOne(selectedPhotoStyle)
                     } label: {
                         Label("Save to Photos", systemImage: "square.and.arrow.down")
                     }
+                    .accessibilityIdentifier("editCardSave")
                     Button {
                         exportAdjustments(for: selectedPhotoStyle)
                     } label: {
                         Label("Export Adjustments", systemImage: "square.and.arrow.up")
                     }
+                    .accessibilityIdentifier("editCardExport")
                     Divider()
                     Button(role: .destructive) {
                         resultsModel.remove(id: selectedPhotoStyle.id)
                     } label: {
                         Label("Remove", systemImage: "trash")
                     }
+                    .accessibilityIdentifier("editCardRemove")
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(LumaDesign.Face.control)
@@ -506,10 +516,12 @@ struct EditCard: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("More actions"))
+                .accessibilityIdentifier("editCardMore")
             } else {
                 Text(statusText(selectedPhotoStyle))
                     .font(LumaDesign.Face.caption)
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("editCardStatus")
             }
         }
         .frame(height: Self.captionHeight)

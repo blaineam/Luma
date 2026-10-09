@@ -50,6 +50,7 @@ struct RetouchSection: View {
                     Text("Fill")
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier("retouchFill")
 
                 if spot.wrappedValue.fill == .contentAware {
                     Text("Rebuilds the spot from the texture around it, so a repair can follow an edge instead of stamping over it.")
@@ -91,6 +92,7 @@ struct RetouchSection: View {
                             .font(.caption)
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier("retouchRemoveSpot")
                 }
             } else if !session.recipe.retouch.isEmpty {
                 Text("Tap a spot on the photo to adjust it.")
@@ -124,6 +126,7 @@ struct RetouchSection: View {
                     Text(spotCountLabel)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("retouchSpotCount")
                     Spacer()
                     Button(role: .destructive) {
                         session.clearRetouch()
@@ -131,6 +134,7 @@ struct RetouchSection: View {
                         Text("Clear All").font(.caption)
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier("retouchClearAll")
                 }
             }
         }

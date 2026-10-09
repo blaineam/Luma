@@ -43,6 +43,9 @@ class PhotoLibraryManager {
     /// `LUMA_TESTS_USE_REAL_PHOTOS=1` opts in on purpose. Same rule as
     /// LumaStorage's test-root redirect.
     static var readWriteAuthorizationStatus: PHAuthorizationStatus {
+        // The UI tests never read the real library: every Photos path is
+        // either stubbed or reads as "no access".
+        if UITestMode.isActive { return .denied }
         if masksRealLibraryForTests { return .denied }
         return PHPhotoLibrary.authorizationStatus(for: .readWrite)
     }
@@ -153,7 +156,7 @@ class PhotoLibraryManager {
     func requestPhotoLibraryAuthorization(completion: @escaping (Bool) -> Void) {
         // Screenshot automation: never touch the system photo authorization
         // (avoids the permission prompt); the app uses bundled samples.
-        if ScreenshotMode.isActive { completion(true); return }
+        if ScreenshotMode.isActive { completion(!UITestMode.deniesPhotos); return }
         // The masked test host answers as denied without asking. Asking for
         // real meant a status the mask reported as settled (.denied) turned
         // into the system prompt for this unsigned host, and the request

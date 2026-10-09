@@ -34,6 +34,16 @@ enum LumaEditSaver {
     static func save(_ style: PhotoStyle,
                      updateOriginals: Bool,
                      completion: @escaping (Bool, Error?) -> Void) {
+        #if DEBUG
+        // UI tests: the outcome a test asked for, without the library.
+        if UITestMode.isActive {
+            let fails = UITestMode.failsSaves
+            DispatchQueue.global(qos: .utility).async {
+                completion(!fails, fails ? UITestFixtures.saveError : nil)
+            }
+            return
+        }
+        #endif
         guard let assetId = style.assetId, let asset = PhotoLibraryManager.shared.asset(id: assetId) else {
             completion(false, LumaPhotoEditorError.notEditable)
             return

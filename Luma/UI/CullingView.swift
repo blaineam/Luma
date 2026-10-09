@@ -236,11 +236,18 @@ final class CullingModel: ObservableObject {
         }
 
         isApplying = true
+        let library: CullFilingLibrary
+        #if DEBUG
+        // UI tests: file into nothing, report what would have been filed.
+        library = UITestMode.isActive ? UITestFixtures.CullLibrary() : PhotoLibraryManager.shared
+        #else
+        library = PhotoLibraryManager.shared
+        #endif
         CullFiler.file(keepers: keepers,
                        rejects: rejects,
                        options: options,
                        names: options.albumNames(),
-                       library: PhotoLibraryManager.shared) { result in
+                       library: library) { result in
             self.isApplying = false
             self.message = result.message
             completion()
@@ -252,8 +259,11 @@ struct CullingView: View {
     @StateObject private var model = CullingModel()
     @Binding var isPresented: Bool
     let assets: [PHAsset]
+    /// Cull the bundled sample burst rather than `assets` — the screenshot
+    /// scene does, and so do the UI tests.
+    var usesSampleBurst = false
 
-    @State private var options = CullTagOptions.load()
+    @State private var options = CullTagOptions.load(from: LumaSettings.defaults)
     @State private var isShowingOptions = false
     /// The group open in the full-size reviewer.
     @State private var reviewingGroup: Int?
@@ -269,7 +279,7 @@ struct CullingView: View {
                     VStack(spacing: LumaDesign.Space.regular) {
                         ProgressView(value: model.progress)
                             .frame(maxWidth: 240)
-                        Text("Looking at \(ScreenshotMode.isCullingScene ? 6 : assets.count) photos…")
+                        Text("Looking at \(sampleBurst ? 6 : assets.count) photos…")
                             .font(LumaDesign.Face.control)
                         Text("Measuring focus on the subject, expression, motion and composition.")
                             .font(LumaDesign.Face.caption)
@@ -277,7 +287,7 @@ struct CullingView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, LumaDesign.Space.wide)
                     }
-                } else if assets.isEmpty, !ScreenshotMode.isCullingScene {
+                } else if assets.isEmpty, !sampleBurst {
                     // Distinct from "no duplicates", and deliberately so.
                     // When the sheet was presented on a Bool it could open
                     // before the chosen photos arrived, and the honest
@@ -303,6 +313,7 @@ struct CullingView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { isPresented = false }
+                        .accessibilityIdentifier("cullClose")
                 }
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
@@ -322,22 +333,26 @@ struct CullingView: View {
                             Label("Edit the Picks", systemImage: "slider.horizontal.3")
                         }
                         .disabled(model.keeperIDs.isEmpty)
+                        .accessibilityIdentifier("cullEditPicks")
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
                     .disabled(model.decisions.isEmpty || model.isAnalyzing)
+                    .accessibilityLabel(Text("More"))
+                    .accessibilityIdentifier("cullMore")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
-                        options.save()
+                        options.save(to: LumaSettings.defaults)
                         model.apply(options) { }
                     }
                     .disabled(model.decisions.isEmpty || model.isAnalyzing || model.isApplying
                               || !options.changesAnything)
+                    .accessibilityIdentifier("cullApply")
                 }
             }
             .task {
-                if ScreenshotMode.scene == "culling" {
+                if sampleBurst {
                     model.analyzeSampleBurst()
                 } else {
                     model.analyze(assets: assets)
@@ -358,6 +373,8 @@ struct CullingView: View {
             }
         }
     }
+
+    private var sampleBurst: Bool { usesSampleBurst || ScreenshotMode.isCullingScene }
 
     /// Where you are, in a phrase — the same contract as the main toolbar.
     private var stageDescription: String? {
@@ -398,24 +415,29 @@ struct CullingView: View {
                         Text("Album of picks")
                         Text("Best first, so the album reads like the ranking.")
                     }
+                    .accessibilityIdentifier("cullOption-tagKeepers")
                     Toggle(isOn: $options.tagRejects) {
                         Text("Album of the rest")
                         Text("For a review pass before you decide what to remove.")
                     }
+                    .accessibilityIdentifier("cullOption-tagRejects")
                     Toggle(isOn: $options.favouriteKeepers) {
                         Text("Also favourite the picks")
                         Text("Off by default — Favourites is your own signal, not Luma's to spend.")
                     }
+                    .accessibilityIdentifier("cullOption-favouriteKeepers")
                     Toggle(isOn: $options.separateAlbumPerSession) {
                         Text("Separate albums each time")
                         Text("Off by default — one album per cull is tidy for a week and unusable by the end of a month.")
                     }
+                    .accessibilityIdentifier("cullOption-separateAlbumPerSession")
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Where results go").font(.subheadline)
                         Text(options.summary)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("cullOptionsSummary")
                     }
                 }
                 .tint(.accentColor)
@@ -448,6 +470,7 @@ struct CullingView: View {
                                 .font(.caption)
                         }
                         .buttonStyle(.bordered)
+                        .accessibilityIdentifier("cullReview")
                     }
                 }
             }

@@ -52,6 +52,8 @@ struct ContentView: View {
     private struct CullRequest: Identifiable {
         let id = UUID()
         let assets: [PHAsset]
+        /// Cull the bundled sample burst instead (UI tests only).
+        var usesSampleBurst = false
     }
 
     // MARK: - Toolbar
@@ -79,17 +81,20 @@ struct ContentView: View {
                           : String(localized: "My Styles"),
                           systemImage: "photo.artframe")
                 }
+                .accessibilityIdentifier("menuStyles")
                 Button {
                     openCull()
                 } label: {
                     Label("Cull a Shoot", systemImage: "square.stack.3d.down.right")
                 }
+                .accessibilityIdentifier("menuCull")
                 if !refImages.isEmpty {
                     Button {
                         openEdits()
                     } label: {
                         Label("Add Photos", systemImage: "plus.rectangle.on.rectangle")
                     }
+                    .accessibilityIdentifier("menuAddPhotos")
                 }
                 Divider()
                 if !refImages.isEmpty {
@@ -98,6 +103,7 @@ struct ContentView: View {
                     } label: {
                         Label("Settings", systemImage: "gearshape")
                     }
+                    .accessibilityIdentifier("menuSettings")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -113,6 +119,7 @@ struct ContentView: View {
                     Text(stage)
                         .font(LumaDesign.Face.caption)
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("stageSubtitle")
                 }
             }
         }
@@ -157,11 +164,13 @@ struct ContentView: View {
             }
             .fontWeight(.semibold)
             .disabled(savingToLibrary)
+            .accessibilityIdentifier("primarySave")
         } else {
             Button { openEdits() } label: {
                 Image(systemName: "plus")
             }
             .accessibilityLabel(Text("Add photos"))
+            .accessibilityIdentifier("primaryAddPhotos")
         }
     }
 
@@ -235,8 +244,10 @@ struct ContentView: View {
                         let reason = firstFailureReason.map { "\n\n\($0)" } ?? ""
                         alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library.\(reason)"
                     } else {
-                        AppStoreRatingManager.shared.incrementSignificantActionCount()
-                        AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                        if !UITestMode.isActive {
+                            AppStoreRatingManager.shared.incrementSignificantActionCount()
+                            AppStoreRatingManager.shared.requestReviewIfAppropriate()
+                        }
                         alertMessage = String(localized: "Your style edits have been saved to your Photos Library in the Luma Edits Album.")
                     }
                     showAlert = true
@@ -283,6 +294,7 @@ struct ContentView: View {
                     List(resultsModel.results, id: \.id) { result in
                         EditCard(editCardId: result.id, resultsModel: resultsModel, isRefPickerPresented: $isRefPickerPresented,updateOriginals: $updateOriginals,  intensityAdjustmentIsPresented: $intensityAdjustmentIsPresented, isDone: $isEditingDone)
                     }
+                    .accessibilityIdentifier("board")
                     .listStyle(PlainListStyle())
                 }
             }
@@ -295,6 +307,12 @@ struct ContentView: View {
             if ScreenshotMode.isActive, ScreenshotMode.scene == "editor", resultsModel.results.isEmpty {
                 resultsModel.results = PhotoStyleModel.placeholder().results
             }
+            #if DEBUG
+            // UI tests: a board of finished cards, backed by files on disk.
+            if UITestMode.opensBoard, resultsModel.results.isEmpty {
+                resultsModel.results = UITestFixtures.board()
+            }
+            #endif
             // Cold launch from the intent fallback: the request may be set
             // before onChange is observing.
             handleEditPickerRequestIfNeeded()
@@ -355,51 +373,30 @@ struct ContentView: View {
             ConfigurationView(updateOriginals: $updateOriginals,defaultIntensity: $defaultIntensity, isConfigurationPresented: $isConfigurationPresented, isRefsPickerPresented: $isRefsPickerPresented)
         }
         .sheet(isPresented: $isRefsPickerPresented) {
-            PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isRefsLoading) { assets in
-                logger.debug("Assets picked: \(assets.count)")
-                let images = assets.map { asset in
-                    return (asset.localIdentifier, PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 512, height: 512)))
-                }
-                
-                DispatchQueue.main.async {
-                    refImages.removeAll()
-                    for (identifier, image) in images {
-                        guard let img = image else { continue }
-                        refImages.updateValue(img, forKey: identifier)
-                    }
-                    if refImages.count == 0 {
-                        refImages = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: CGFloat(512))
-                    } else {
-                        // Snapshot titles so user renames survive a style-list refresh.
-                        let previousMetadata = ImageManager.styleMetadata(folderName: "refs")
-                        ImageManager.clearImagesOnDisk(folderName: "refs")
-                        for (identifier, image) in refImages {
-                            if let scaled = image.scaleImage(toWidth: 512) {
-                                            ImageManager.saveImagesToDisk([identifier:scaled], folderName: "refs")
-                                        }
-                        }
-                        // Restore user-set titles for styles that are still present.
-                        for (id, meta) in previousMetadata where refImages[id] != nil {
-                            if meta.titleSource == .user, let title = meta.title {
-                                ImageManager.setStyleTitle(title, source: .user, labels: meta.labels, for: id, folderName: "refs")
-                            }
-                        }
-                        isRefsLoading = false
-                        // Generate descriptive titles for new styles, then keep
-                        // the Spotlight index in sync for App Intents.
-                        Task.detached(priority: .background) {
-                            StyleTitleGenerator.nameStyles()
-                            StyleIndexer.reindex()
-                        }
-                    }
-                }
+            #if DEBUG
+            if UITestMode.isActive {
+                UITestPickerView(kind: .styles, isPresented: $isRefsPickerPresented) { adoptStyles($0) }
+            } else {
+                refsPicker
             }
+            #else
+            refsPicker
+            #endif
         }
         .sheet(isPresented: $isCullPickerPresented) {
-            PhotoPickerView(selectedImages: $cullAssets, isLoading: $cullLoading) { assets in
-                guard !assets.isEmpty else { return }
-                cullRequest = CullRequest(assets: assets)
+            #if DEBUG
+            if UITestMode.isActive {
+                UITestPickerView(kind: .photos, isPresented: $isCullPickerPresented) { picked in
+                    guard !picked.isEmpty else { return }
+                    // The picked photos stand for a burst: the bundled one.
+                    cullRequest = CullRequest(assets: [], usesSampleBurst: true)
+                }
+            } else {
+                cullPicker
             }
+            #else
+            cullPicker
+            #endif
         }
         // Presented on the value, never on a Bool beside it.
         //
@@ -414,6 +411,7 @@ struct ContentView: View {
             CullingView(isPresented: Binding(get: { cullRequest != nil },
                                              set: { if !$0 { cullRequest = nil } }),
                         assets: request.assets,
+                        usesSampleBurst: request.usesSampleBurst,
                         onEditAsset: { identifier in
                             cullRequest = nil
                             developFromCull([identifier])
@@ -443,31 +441,38 @@ struct ContentView: View {
             )
         }
         .sheet(isPresented: $isEditsPickerPresented) {
-            PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isEditsLoading) { assets in
-                logger.debug("Assets picked: \(assets.count)")
-                let images = assets.map { asset in
-                    return (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset))
+            #if DEBUG
+            if UITestMode.isActive {
+                UITestPickerView(kind: .photos, isPresented: $isEditsPickerPresented) { picked in
+                    // What the real picker leaves behind: one entry per photo.
+                    selectedAssets = picked.map { _ in PHAsset() }
+                    developPicked(picked)
                 }
-                // Siri fallback: develop this batch with the style the intent
-                // carried (instead of auto-match). PHPicker delegates run on
-                // the main thread, so consuming here is safe.
-                let pendingStyleID = editPickerRouter.consumePendingStyle()
-                let pendingRef = pendingStyleID.flatMap {
-                    ImageManager.loadImagesFromDisk(folderName: "refs", ids: [$0]).first?.value
-                }
-
-                develop(images, styleID: pendingStyleID, ref: pendingRef)
+            } else {
+                editsPicker
             }
+            #else
+            editsPicker
+            #endif
         }
         .task {
-            // Screenshot automation: skip the background processing loop, which
-            // touches the Photo Library (triggers the permission prompt).
-            if ScreenshotMode.isActive { return }
-            // One-shot migration: name all pre-existing styles with
-            // Vision-generated titles (idempotent, background QoS).
-            StyleTitleMigrator.runIfNeededInBackground()
-            // Donate the current styles to Spotlight (App Intents IndexedEntity).
-            StyleIndexer.reindex()
+            if UITestMode.isActive {
+                // UI tests: the processing loop runs (that is the develop
+                // flow under test), over the copies `develop` stored rather
+                // than the library. No title migration, no Spotlight.
+                #if DEBUG
+                resultsModel.originalProvider = UITestFixtures.original(for:)
+                #endif
+            } else {
+                // Screenshot automation: skip the background processing loop, which
+                // touches the Photo Library (triggers the permission prompt).
+                if ScreenshotMode.isActive { return }
+                // One-shot migration: name all pre-existing styles with
+                // Vision-generated titles (idempotent, background QoS).
+                StyleTitleMigrator.runIfNeededInBackground()
+                // Donate the current styles to Spotlight (App Intents IndexedEntity).
+                StyleIndexer.reindex()
+            }
             do {
                 for try await _ in Every(.seconds(1)) {
                     resultsModel.processItems()
@@ -478,6 +483,92 @@ struct ContentView: View {
         }
     }
     
+    /// The photo picker for a cull.
+    private var cullPicker: some View {
+        PhotoPickerView(selectedImages: $cullAssets, isLoading: $cullLoading) { assets in
+            guard !assets.isEmpty else { return }
+            cullRequest = CullRequest(assets: assets)
+        }
+    }
+
+    /// The photo picker for photos to develop.
+    private var editsPicker: some View {
+        PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isEditsLoading) { assets in
+            logger.debug("Assets picked: \(assets.count)")
+            let images = assets.map { asset in
+                return (asset.localIdentifier, PhotoLibraryManager.shared.fetchOriginal(for: asset))
+            }
+            developPicked(images)
+        }
+    }
+
+    /// Develops a picked batch.
+    func developPicked(_ images: [(String, UIImage?)]) {
+        // Siri fallback: develop this batch with the style the intent
+        // carried (instead of auto-match). PHPicker delegates run on
+        // the main thread, so consuming here is safe.
+        let pendingStyleID = editPickerRouter.consumePendingStyle()
+        let pendingRef = pendingStyleID.flatMap {
+            ImageManager.loadImagesFromDisk(folderName: "refs", ids: [$0]).first?.value
+        }
+
+        develop(images, styleID: pendingStyleID, ref: pendingRef)
+    }
+
+    /// The style photo picker.
+    private var refsPicker: some View {
+        PhotoPickerView(selectedImages: $selectedAssets, isLoading: $isRefsLoading) { assets in
+            logger.debug("Assets picked: \(assets.count)")
+            let images = assets.map { asset in
+                return (asset.localIdentifier, PhotoLibraryManager.shared.fetchCurrent(for: asset, targetSize: CGSize(width: 512, height: 512)))
+            }
+            adoptStyles(images)
+        }
+    }
+
+    /// Replaces the style library with freshly picked photos.
+    func adoptStyles(_ images: [(String, UIImage?)]) {
+        DispatchQueue.main.async {
+            refImages.removeAll()
+            for (identifier, image) in images {
+                guard let img = image else { continue }
+                refImages.updateValue(img, forKey: identifier)
+            }
+            if refImages.count == 0 {
+                refImages = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: CGFloat(512))
+            } else {
+                // Snapshot titles so user renames survive a style-list refresh.
+                let previousMetadata = ImageManager.styleMetadata(folderName: "refs")
+                ImageManager.clearImagesOnDisk(folderName: "refs")
+                for (identifier, image) in refImages {
+                    if let scaled = image.scaleImage(toWidth: 512) {
+                        ImageManager.saveImagesToDisk([identifier:scaled], folderName: "refs")
+                    }
+                }
+                // Restore user-set titles for styles that are still present.
+                for (id, meta) in previousMetadata where refImages[id] != nil {
+                    if meta.titleSource == .user, let title = meta.title {
+                        ImageManager.setStyleTitle(title, source: .user, labels: meta.labels, for: id, folderName: "refs")
+                    }
+                }
+                isRefsLoading = false
+                #if DEBUG
+                // UI tests: fixed titles, not whatever Vision makes of them.
+                if UITestMode.isActive {
+                    UITestFixtures.titleStyles(Array(refImages.keys))
+                    return
+                }
+                #endif
+                // Generate descriptive titles for new styles, then keep
+                // the Spotlight index in sync for App Intents.
+                Task.detached(priority: .background) {
+                    StyleTitleGenerator.nameStyles()
+                    StyleIndexer.reindex()
+                }
+            }
+        }
+    }
+
     /// Develops a batch of photos into cards — the one path every entry
     /// point uses, so picking from the library and handing over a cull
     /// result cannot drift apart in behaviour.
@@ -518,6 +609,11 @@ struct ContentView: View {
         isEditsLoading = true
         DispatchQueue.global(qos: .userInitiated).async {
             let images = wanted.map { identifier -> (String, UIImage?) in
+                #if DEBUG
+                if UITestMode.isActive {
+                    return (identifier, UITestFixtures.cullImage(for: identifier))
+                }
+                #endif
                 guard let asset = PhotoLibraryManager.shared.asset(id: identifier) else {
                     return (identifier, nil)
                 }

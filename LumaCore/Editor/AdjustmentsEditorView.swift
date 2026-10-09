@@ -272,6 +272,7 @@ struct AdjustmentsEditorContent: View {
                 }
             }
             .disabled(!session.canRender || !session.hasVisibleEdit)
+            .accessibilityIdentifier("editorCompare")
             .accessibilityLabel(Text("Compare with the original"))
             .accessibilityValue(session.isComparing
                                 ? Text("Showing the original")
@@ -320,6 +321,7 @@ struct AdjustmentsEditorContent: View {
                                 Label("Black & White", systemImage: "circle.lefthalf.filled")
                                     .font(.subheadline)
                             }
+                            .accessibilityIdentifier("editorBlackAndWhite")
                             if session.adjustments.blackAndWhite {
                                 Text("Use the Color Mixer's luminance sliders to set how each colour turns out — the way a coloured filter changes a black-and-white print.")
                                     .font(.caption)
@@ -361,6 +363,7 @@ struct AdjustmentsEditorContent: View {
                 }
                 .disabled(!session.canUndo)
                 .accessibilityLabel(Text("Undo"))
+                .accessibilityIdentifier("editorUndo")
 
                 Button {
                     session.redo()
@@ -369,6 +372,7 @@ struct AdjustmentsEditorContent: View {
                 }
                 .disabled(!session.canRedo)
                 .accessibilityLabel(Text("Redo"))
+                .accessibilityIdentifier("editorRedo")
 
                 if showsInlineCompareControl {
                     CompareButton(session: session, showsLabel: false)
@@ -386,6 +390,7 @@ struct AdjustmentsEditorContent: View {
                     .accessibilityLabel(session.styleTitle == nil
                                         ? Text("Match a style")
                                         : Text("Change style"))
+                    .accessibilityIdentifier("editorMatchStyle")
                 }
 
                 Spacer(minLength: LumaDesign.Space.hairline)
@@ -394,6 +399,7 @@ struct AdjustmentsEditorContent: View {
                     .font(LumaDesign.Face.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .accessibilityIdentifier("editorChangeSummary")
 
                 // Not `role: .destructive`. Nothing here is destroyed —
                 // every adjustment is a parameter and the photo underneath
@@ -407,6 +413,7 @@ struct AdjustmentsEditorContent: View {
                 }
                 .disabled(session.adjustments.isIdentity && session.recipe.isIdentity)
                 .accessibilityLabel(Text("Reset all adjustments"))
+                .accessibilityIdentifier("editorResetAll")
             }
 
             if session.styleTitle != nil {
@@ -417,9 +424,11 @@ struct AdjustmentsEditorContent: View {
                            onEditingChanged: { editing in
                                editing ? session.beginInteraction() : session.endInteraction()
                            })
+                    .accessibilityIdentifier("editorIntensity")
                     Text(verbatim: "\(Int(session.intensity))%")
                         .font(LumaDesign.Face.value)
                         .frame(width: 40, alignment: .trailing)
+                        .accessibilityIdentifier("editorIntensityValue")
                 }
             }
         }
@@ -483,6 +492,8 @@ struct AdjustmentsEditorContent: View {
                         .foregroundStyle(section == candidate ? Color.accentColor : Color.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("editorSection-\(candidate.rawValue)")
+                    .accessibilityAddTraits(section == candidate ? .isSelected : [])
                     .id(candidate)
                 }
         }
@@ -564,6 +575,7 @@ struct AdjustmentsEditorView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }
+                            .accessibilityIdentifier("editorCancel")
                     }
                     ToolbarItem(placement: .principal) {
                         if session.isSolving {
@@ -582,6 +594,7 @@ struct AdjustmentsEditorView: View {
                         }
                         .fontWeight(.semibold)
                         .disabled(session.isSolving)
+                        .accessibilityIdentifier("editorDone")
                     }
                 }
         }

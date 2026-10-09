@@ -38,8 +38,10 @@ struct CropSection: View {
                             .font(.caption)
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier("cropAutoStraighten")
                     .disabled(session.isStraightening)
                     Text(verbatim: "\(Int(geometry.wrappedValue.straighten))°")
+                        .accessibilityIdentifier("cropStraightenValue")
                         .font(.subheadline.monospacedDigit())
                         .frame(width: 42, alignment: .trailing)
                         .foregroundStyle(geometry.wrappedValue.straighten == 0 ? .secondary : Color.accentColor)
@@ -48,6 +50,7 @@ struct CropSection: View {
                                       set: { geometry.wrappedValue.straighten = Float($0) }),
                        in: -45...45,
                        onEditingChanged: { editing in editing ? interaction.began() : interaction.ended() })
+                    .accessibilityIdentifier("cropStraighten")
             }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { interaction.discrete { geometry.wrappedValue.straighten = 0 } }
@@ -77,6 +80,7 @@ struct CropSection: View {
                 Label("Reset Framing", systemImage: "arrow.uturn.backward")
             }
             .buttonStyle(.bordered)
+            .accessibilityIdentifier("cropReset")
             .disabled(geometry.wrappedValue.isIdentity)
         }
         .alert("Couldn't Straighten", isPresented: Binding(get: { session.straightenFailure != nil },
@@ -107,6 +111,7 @@ struct CropSection: View {
                             .background(Color(UIColor.secondarySystemBackground), in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("cropAspect-\(preset.rawValue)")
                 }
             }
             .padding(.vertical, 2)
@@ -120,15 +125,18 @@ struct CropSection: View {
             } label: {
                 Label("Rotate Left", systemImage: "rotate.left")
             }
+            .accessibilityIdentifier("cropRotateLeft")
             Button {
                 interaction.discrete { geometry.wrappedValue.quarterTurns = (geometry.wrappedValue.quarterTurns + 1) % 4 }
             } label: {
                 Label("Rotate Right", systemImage: "rotate.right")
             }
+            .accessibilityIdentifier("cropRotateRight")
             Toggle(isOn: Binding(get: { geometry.wrappedValue.isMirrored },
                                  set: { value in interaction.discrete { geometry.wrappedValue.isMirrored = value } })) {
                 Label("Flip", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
             }
+            .accessibilityIdentifier("cropFlip")
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.bordered)

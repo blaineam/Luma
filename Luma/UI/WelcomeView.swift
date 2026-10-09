@@ -61,6 +61,7 @@ struct WelcomeView: View {
                 Label("Add Photos", systemImage: "plus")
             }
             .buttonStyle(StudioPrimaryButtonStyle())
+            .accessibilityIdentifier("welcomeAddPhotos")
 
             if hasPreviousWork {
                 Button {
@@ -72,6 +73,7 @@ struct WelcomeView: View {
                 .font(LumaDesign.Face.control)
                 .foregroundStyle(Color.accentColor)
                 .frame(height: LumaDesign.minimumTarget)
+                .accessibilityIdentifier("welcomeReopenPrevious")
             }
         }
         .padding(.horizontal, LumaDesign.Space.wide)
@@ -95,6 +97,7 @@ struct WelcomeView: View {
                 Text("Pick photos whose look you love to use as styles, then add the photos you want to develop.")
             }
             .frame(maxHeight: .infinity)
+            .accessibilityIdentifier("welcomeEmptyState")
         }
     }
 

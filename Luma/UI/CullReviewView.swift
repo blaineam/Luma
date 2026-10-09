@@ -42,6 +42,7 @@ struct CullReviewView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
+                        .accessibilityIdentifier("cullReviewDone")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -50,6 +51,7 @@ struct CullReviewView: View {
                         Image(systemName: showsDetail ? "info.circle.fill" : "info.circle")
                     }
                     .accessibilityLabel(Text("Show what Luma measured"))
+                    .accessibilityIdentifier("cullReviewDetail")
                 }
             }
         }
@@ -161,6 +163,7 @@ struct CullReviewView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(current?.isKeeper == true)
+            .accessibilityIdentifier("cullReviewKeep")
 
             if let onEdit {
                 Button {
@@ -172,6 +175,7 @@ struct CullReviewView: View {
                     Label("Edit", systemImage: "slider.horizontal.3")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("cullReviewEdit")
             }
         }
         .padding(.horizontal, 16)

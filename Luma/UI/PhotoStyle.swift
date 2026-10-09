@@ -19,7 +19,10 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 /// permission prompt fires and no personal photos appear), and
 /// `-LumaScreenshotScene` selects which screen to land on.
 enum ScreenshotMode {
+    /// The UI tests' launch mode (DEBUG only) drives the same scenes, so it
+    /// implies this one.
     static let isActive = ProcessInfo.processInfo.arguments.contains("-LumaScreenshotMode")
+        || UITestMode.isActive
     static var scene: String {
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-LumaScreenshotScene"), i + 1 < args.count { return args[i + 1] }
@@ -350,6 +353,9 @@ class PhotoStyleModel: ObservableObject {
     public static func previousEdits(_ limited: Bool = true) ->  PhotoStyleModel {
         // Screenshot automation: use bundled samples, never touch the Photo
         // Library (avoids the permission prompt and any personal photos).
+        if UITestMode.showsEmptyWall {
+            return PhotoStyleModel()
+        }
         if ScreenshotMode.isActive {
             let model = sampleWall()
             model.hasRealWork = true
