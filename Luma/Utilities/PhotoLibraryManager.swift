@@ -43,13 +43,20 @@ class PhotoLibraryManager {
     /// `LUMA_TESTS_USE_REAL_PHOTOS=1` opts in on purpose. Same rule as
     /// LumaStorage's test-root redirect.
     static var readWriteAuthorizationStatus: PHAuthorizationStatus {
-        #if targetEnvironment(macCatalyst)
-        if LumaStorage.isHostingTests,
-           ProcessInfo.processInfo.environment["LUMA_TESTS_USE_REAL_PHOTOS"] != "1" {
-            return .denied
-        }
-        #endif
+        if masksRealLibraryForTests { return .denied }
         return PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    }
+
+    /// True under the Mac Catalyst XCTest host, where the library must read
+    /// as denied (see above) — for the authorization *request* as much as
+    /// for the status.
+    private static var masksRealLibraryForTests: Bool {
+        #if targetEnvironment(macCatalyst)
+        return LumaStorage.isHostingTests
+            && ProcessInfo.processInfo.environment["LUMA_TESTS_USE_REAL_PHOTOS"] != "1"
+        #else
+        return false
+        #endif
     }
 
     /// Whether the library may be read without asking: access was already
@@ -147,6 +154,14 @@ class PhotoLibraryManager {
         // Screenshot automation: never touch the system photo authorization
         // (avoids the permission prompt); the app uses bundled samples.
         if ScreenshotMode.isActive { completion(true); return }
+        // The masked test host answers as denied without asking. Asking for
+        // real meant a status the mask reported as settled (.denied) turned
+        // into the system prompt for this unsigned host, and the request
+        // never completed (the `mac` suite timed out waiting, 2026-10-09).
+        if Self.masksRealLibraryForTests {
+            DispatchQueue.main.async { completion(false) }
+            return
+        }
         var state = "Unknown";
         switch Self.readWriteAuthorizationStatus {
             
