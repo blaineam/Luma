@@ -27,7 +27,7 @@ final class EditorSectionTests: LumaUITestCase {
             start.press(forDuration: 0.05, thenDragTo: end)
             swipes += 1
         }
-        tab.tap()
+        tab.hit()
         waitUntil(tab, "selected == true", message: "\(name) is selected")
     }
 
@@ -37,7 +37,7 @@ final class EditorSectionTests: LumaUITestCase {
         let row = elements("maskRow").element(boundBy: index)
         require(row, "mask row \(index)")
         reveal(row)
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).hit()
     }
 
     private var undo: XCUIElement { element("editorUndo") }
@@ -47,7 +47,7 @@ final class EditorSectionTests: LumaUITestCase {
     override func tap(_ identifier: String, _ message: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = require(element(identifier), message ?? identifier, file: file, line: line)
         if !identifier.hasPrefix("editor"), !identifier.hasPrefix("styleGrid") { reveal(target) }
-        target.tap()
+        target.hit()
     }
 
     func testEachSliderSectionShowsItsOwnSliders() {
@@ -78,12 +78,12 @@ final class EditorSectionTests: LumaUITestCase {
         XCTAssertTrue(saturation.isEnabled)
         let toggle = require(element("editorBlackAndWhite"), "the Black & White switch")
         XCTAssertEqual(toggle.value as? String, "0")
-        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.hit() : toggle.hit()
         waitForValue(toggle, "1", "Black & White turns on")
         waitForEnabled(saturation, false, "Saturation means nothing in black and white")
         XCTAssertFalse(element("slider-vibrance").isEnabled)
         require(text(containing: "luminance sliders"), "and the editor says what to use instead")
-        undo.tap()
+        undo.hit()
         waitForValue(toggle, "0", "the switch is undoable")
         waitForEnabled(saturation, true)
     }
@@ -94,12 +94,12 @@ final class EditorSectionTests: LumaUITestCase {
         let reset = require(element("curvesReset"), "the reset button")
         XCTAssertTrue(reset.isEnabled, "the scene's master curve is an S")
         XCTAssertTrue(reset.text.contains("Master") || reset.text.contains("RGB"), "for the master channel (\(reset.text))")
-        channel.buttons["Red"].tap()
+        channel.buttons["Red"].hit()
         waitForText(reset, containing: "Red", "the reset follows the channel")
         XCTAssertFalse(reset.isEnabled, "the red curve is untouched")
-        channel.buttons.element(boundBy: 0).tap()
+        channel.buttons.element(boundBy: 0).hit()
         waitForEnabled(reset, true)
-        reset.tap()
+        reset.hit()
         waitForEnabled(reset, false, "reset straightens the curve")
         XCTAssertTrue(undo.isEnabled, "as one undo step")
     }
@@ -127,7 +127,7 @@ final class EditorSectionTests: LumaUITestCase {
         XCTExpectFailure("slider drags never end their undo interaction on the Simulator", options: options) {
             XCTAssertTrue(undo.isEnabled, "a drag is one undo step")
         }
-        reset.tap()
+        reset.hit()
         waitForLabel(element("mixerValue-Hue"), "0", "reset puts the band back")
         waitForEnabled(reset, false, "and has nothing left to reset")
     }
@@ -154,14 +154,14 @@ final class EditorSectionTests: LumaUITestCase {
         waitForEnabled(undo, true, "rotating is an edit")
         tap("cropRotateLeft")
         let flip = require(element("cropFlip"), "Flip")
-        flip.tap()
+        flip.hit()
         waitUntil(flip, "value == '1' OR selected == true", message: "Flip is on")
         tap("cropAspect-sixteenNine")
 
         element("cropStraighten").adjust(toNormalizedSliderPosition: 0.75)
         waitForText(straighten, toChangeFrom: "-2°", "the straighten slider moves")
 
-        reset.tap()
+        reset.hit()
         waitForLabel(straighten, "0°", "Reset Framing clears the straighten")
         waitForEnabled(reset, false, "and has nothing left to reset")
         XCTAssertTrue(element("cropAspect-original").exists)
@@ -174,16 +174,16 @@ final class EditorSectionTests: LumaUITestCase {
         selectMask(0)
         let invert = require(element("maskInvert"), "the selected mask's controls")
         XCTAssertTrue(staticText("Editing Sky").exists || staticText("Sky").exists)
-        invert.switches.firstMatch.exists ? invert.switches.firstMatch.tap() : invert.tap()
+        invert.switches.firstMatch.exists ? invert.switches.firstMatch.hit() : invert.hit()
         require(staticText("Inverted"), "the row says the mask is inverted")
         let show = require(element("maskShow"), "Show Mask")
-        show.switches.firstMatch.exists ? show.switches.firstMatch.tap() : show.tap()
+        show.switches.firstMatch.exists ? show.switches.firstMatch.hit() : show.hit()
         waitForValue(show, "1", "the mask overlay turns on")
 
         tap("maskDelete")
         waitForCount(rows, 1, "Delete Mask removes it")
         XCTAssertFalse(staticText("Sky").exists)
-        undo.tap()
+        undo.hit()
         waitForCount(rows, 2, "and the deletion is undoable")
     }
 
@@ -193,7 +193,7 @@ final class EditorSectionTests: LumaUITestCase {
         waitForCount(toggles, 2, "each mask has an on/off switch")
         let first = toggles.firstMatch
         XCTAssertEqual(first.value as? String, "1")
-        first.switches.firstMatch.exists ? first.switches.firstMatch.tap() : first.tap()
+        first.switches.firstMatch.exists ? first.switches.firstMatch.hit() : first.hit()
         waitForValue(first, "0", "the mask switches off")
         waitForEnabled(undo, true)
     }
@@ -203,13 +203,13 @@ final class EditorSectionTests: LumaUITestCase {
         let count = require(element("retouchSpotCount"), "the spot count")
         XCTAssertEqual(count.text, "2 spots")
         let fill = require(element("retouchFill"), "the selected spot's fill picker")
-        fill.buttons.element(boundBy: 1).tap()
+        fill.buttons.element(boundBy: 1).hit()
         waitForEnabled(undo, true, "changing the fill is an edit")
         tap("retouchRemoveSpot")
         waitForLabel(count, "1 spot", "Remove Spot removes the selected one")
         tap("retouchClearAll")
         waitForAbsence(element("retouchSpotCount"), "Clear All removes the rest")
-        undo.tap()
+        undo.hit()
         require(element("retouchSpotCount"), "undo brings them back")
     }
 
@@ -220,7 +220,7 @@ final class EditorSectionTests: LumaUITestCase {
         launch(board: true)
         waitForLabel(require(element("stageSubtitle"), "the board"), "3 photos ready")
         let adjust = elements("editCardAdjust").element(boundBy: index)
-        require(adjust, "card \(index)'s Adjust").tap()
+        require(adjust, "card \(index)'s Adjust").hit()
         require(element("editorDone"), "the editor")
     }
 
@@ -229,7 +229,7 @@ final class EditorSectionTests: LumaUITestCase {
         section("masks")
         let rows = elements("maskRow")
         waitForCount(rows, 1, "the card's gradient mask")
-        openContextMenu(on: rows.firstMatch, item: "Rename").tap()
+        openContextMenu(on: rows.firstMatch, item: "Rename").hit()
         require(staticText("Rename Mask"), "the rename alert")
         typeIntoAlertField("Horizon")
         commitAlert("Rename")
@@ -251,16 +251,16 @@ final class EditorSectionTests: LumaUITestCase {
         // Applying it is an edit even onto the same look.
         tap("editorResetAll")
         waitForEnabled(element("editorResetAll"), false)
-        reveal(row).tap()
+        reveal(row).hit()
         waitForEnabled(element("editorResetAll"), true, "applying the preset brings the look back")
 
-        openContextMenu(on: row, item: "Rename").tap()
+        openContextMenu(on: row, item: "Rename").hit()
         require(staticText("Rename Preset"), "the rename alert")
         typeIntoAlertField("Night Sky")
         commitAlert("Rename")
         waitForText(element("presetRow"), containing: "Night Sky", "the preset is renamed")
 
-        openContextMenu(on: element("presetRow"), item: "Delete").tap()
+        openContextMenu(on: element("presetRow"), item: "Delete").hit()
         waitForAbsence(element("presetRow"), "the preset is deleted")
     }
 
@@ -273,7 +273,7 @@ final class EditorSectionTests: LumaUITestCase {
         waitForEnabled(paste, true, "copying fills the clipboard")
         tap("editorResetAll")
         waitForEnabled(element("editorResetAll"), false)
-        paste.tap()
+        paste.hit()
         waitForEnabled(element("editorResetAll"), true, "pasting brings the look back")
         tap("presetAutoEnhance")
         waitForEnabled(element("presetAutoEnhance"), true, timeout: 30, "auto enhance finishes")
@@ -285,9 +285,9 @@ final class EditorSectionTests: LumaUITestCase {
         let compare = require(element("editorCompare"), "the compare button")
         XCTAssertTrue(compare.isEnabled, "a worked edit can be compared")
         XCTAssertEqual(compare.value as? String, "Showing the edit")
-        compare.tap()
+        compare.hit()
         waitForValue(compare, "Showing the original", "compare shows the original")
-        compare.tap()
+        compare.hit()
         waitForValue(compare, "Showing the edit", "and back")
     }
 
@@ -295,11 +295,11 @@ final class EditorSectionTests: LumaUITestCase {
         launch(scene: "adjust", styles: true)
         let match = require(element("editorMatchStyle"), "with styles, the editor can match one")
         XCTAssertEqual(match.text, "Match a style")
-        match.tap()
+        match.hit()
         require(app.navigationBars["Choose a Style"], "the style grid")
         waitForCount(elements("styleGridItem"), 3, "the three seeded styles")
         let blueDusk = elements("styleGridItem").matching(NSPredicate(format: "label CONTAINS %@", "Blue Dusk")).firstMatch
-        require(blueDusk, "Blue Dusk in the grid").tap()
+        require(blueDusk, "Blue Dusk in the grid").hit()
         require(app.navigationBars["Blue Dusk"], timeout: 60, "the editor takes the style's name")
         waitForLabel(element("editorMatchStyle"), "Change style")
         require(element("editorIntensity"), "a matched style has an intensity")

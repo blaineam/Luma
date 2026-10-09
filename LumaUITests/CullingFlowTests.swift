@@ -18,13 +18,13 @@ final class CullingFlowTests: LumaUITestCase {
     }
 
     private func openOptions() {
-        require(staticText("Where results go"), "the where-results-go group").tap()
+        require(staticText("Where results go"), "the where-results-go group").hit()
         require(element("cullOption-tagKeepers"), "the options are shown")
     }
 
     private func flip(_ identifier: String) {
         let toggle = require(element(identifier), identifier)
-        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.hit() : toggle.hit()
     }
 
     func testWhereResultsGoIsRememberedAcrossLaunches() {
@@ -64,7 +64,7 @@ final class CullingFlowTests: LumaUITestCase {
     func testTheReviewerMovesThePick() {
         launch(scene: "culling")
         waitForAnalysis()
-        elements("cullReview").firstMatch.tap()
+        elements("cullReview").firstMatch.hit()
         let keep = require(element("cullReviewKeep"), "the reviewer's Keep button")
         XCTAssertEqual(keep.text, "Kept", "it opens on the current keeper")
         XCTAssertFalse(keep.isEnabled)
@@ -74,7 +74,7 @@ final class CullingFlowTests: LumaUITestCase {
         // Another frame, then keep it.
         app.swipeLeft()
         waitForLabel(keep, "Keep This One", "a different frame is not the keeper")
-        keep.tap()
+        keep.hit()
         waitForLabel(keep, "Kept", "now it is")
         require(staticText("Your pick"), "and marked as your own pick")
 
@@ -103,7 +103,7 @@ final class CullingFlowTests: LumaUITestCase {
         chooseFromWorkflowMenu("menuCull")
         pick(2)
         waitForAnalysis()
-        elements("cullReview").firstMatch.tap()
+        elements("cullReview").firstMatch.hit()
         tap("cullReviewEdit", "the reviewer's Edit button")
         waitForLabel(require(element("stageSubtitle"), "the frame lands on the board"),
                      "1 photo ready", timeout: 90, "and develops")

@@ -43,7 +43,7 @@ final class WelcomeFlowTests: LumaUITestCase {
         app.typeKey(.escape, modifierFlags: [])
         #else
         // Outside the menu, on the wall (which ignores touches).
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).hit()
         #endif
         waitForAbsence(element("menuStyles"), "the menu closes")
 

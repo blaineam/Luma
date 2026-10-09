@@ -142,7 +142,7 @@ class LumaUITestCase: XCTestCase {
 
     func waitForLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 15, _ message: String = "",
                       file: StaticString = #filePath, line: UInt = #line) {
-        waitUntil(element, "label == %@ OR value == %@", [label, label], timeout: timeout, message: message, file: file, line: line)
+        waitUntil(element, "label == %@ OR value == %@ OR title == %@", [label, label, label], timeout: timeout, message: message, file: file, line: line)
     }
 
     /// Waits for an element's words (label, or value on the Mac) to contain this.
@@ -173,7 +173,7 @@ class LumaUITestCase: XCTestCase {
 
     /// Taps a toolbar/menu item by identifier, whatever its element type.
     func tap(_ identifier: String, _ message: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
-        require(element(identifier), message ?? identifier, file: file, line: line).tap()
+        require(element(identifier), message ?? identifier, file: file, line: line).hit()
     }
 
     /// Opens the main workflow menu and chooses an item from it.
@@ -192,8 +192,8 @@ class LumaUITestCase: XCTestCase {
 
     /// The OK of whatever alert is up.
     func dismissAlert(_ button: String = "OK", file: StaticString = #filePath, line: UInt = #line) {
-        let ok = app.buttons[button].firstMatch
-        require(ok, "the alert's \(button) button", file: file, line: line).tap()
+        let ok = alertButton(button)
+        require(ok, "the alert's \(button) button", file: file, line: line).hit()
         waitForAbsence(ok, "the alert goes away", file: file, line: line)
     }
 
@@ -220,8 +220,14 @@ class LumaUITestCase: XCTestCase {
     /// A button in the alert that is up, falling back to any button with
     /// that label (a Mac alert is a sheet).
     func alertButton(_ label: String) -> XCUIElement {
+        #if targetEnvironment(macCatalyst)
+        // In the window (the alert is a sheet there), not the Touch Bar's
+        // copy of the same button, which cannot be clicked.
+        return app.windows.buttons.matching(NSPredicate(format: "label == %@ OR title == %@", label, label)).firstMatch
+        #else
         let inAlert = app.alerts.buttons[label].firstMatch
         return inAlert.exists ? inAlert : app.buttons.matching(NSPredicate(format: "label == %@", label)).element(boundBy: 0)
+        #endif
     }
 
     /// Commits an alert that has a text field: taps its button at the
@@ -231,7 +237,7 @@ class LumaUITestCase: XCTestCase {
     func commitAlert(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = alertButton(label)
         require(button, "the alert's \(label) button", file: file, line: line)
-        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hit()
         waitForAbsence(app.textFields.firstMatch, "the alert closes", file: file, line: line)
         // The keyboard outlives the alert for a moment, and on an iPad it
         // covers the bottom of the editor's panel.
@@ -243,9 +249,9 @@ class LumaUITestCase: XCTestCase {
     func dismissActionSheet() {
         let outside = app.otherElements["PopoverDismissRegion"].firstMatch
         if outside.exists {
-            outside.tap()
+            outside.hit()
         } else {
-            alertButton("Cancel").tap()
+            alertButton("Cancel").hit()
         }
     }
 
@@ -301,7 +307,7 @@ class LumaUITestCase: XCTestCase {
     func typeIntoAlertField(_ text: String) {
         let field = app.textFields.firstMatch
         require(field, "the alert's text field")
-        field.tap()
+        field.hit()
         // Select whatever is there and type over it.
         if let current = field.value as? String, !current.isEmpty {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
@@ -315,6 +321,47 @@ extension XCUIElement {
     /// text's words are its value) its value.
     var text: String {
         if !label.isEmpty { return label }
-        return (value as? String) ?? ""
+        if let value = value as? String, !value.isEmpty { return value }
+        return title
+    }
+}
+
+// A tap is a click on the Mac. XCUIElement.tap() exists on Mac Catalyst but
+// its synthesized touch never reached the app's SwiftUI controls (probe,
+// 2026-10-09: tap() did nothing, click() opened the alert), so every test
+// taps through these.
+extension XCUIElement {
+    func hit() {
+        #if targetEnvironment(macCatalyst)
+        click()
+        #else
+        tap()
+        #endif
+    }
+
+    func doubleHit() {
+        #if targetEnvironment(macCatalyst)
+        doubleClick()
+        #else
+        doubleTap()
+        #endif
+    }
+}
+
+extension XCUICoordinate {
+    func hit() {
+        #if targetEnvironment(macCatalyst)
+        click()
+        #else
+        tap()
+        #endif
+    }
+
+    func doubleHit() {
+        #if targetEnvironment(macCatalyst)
+        doubleClick()
+        #else
+        doubleTap()
+        #endif
     }
 }

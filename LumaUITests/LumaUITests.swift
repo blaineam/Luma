@@ -18,7 +18,7 @@ final class LumaUITests: LumaUITestCase {
     private func openWorkflowMenu() -> Bool {
         let menu = app.buttons["workflowMenu"]
         guard menu.waitForExistence(timeout: 5) else { return false }
-        menu.tap()
+        menu.hit()
         return true
     }
 
@@ -68,7 +68,7 @@ final class LumaUITests: LumaUITestCase {
         XCTAssertEqual(app.buttons["Settings"].exists, hasLibrary,
                        "Settings is offered exactly when there are styles (\(stylesItem.text))")
 
-        stylesItem.tap()
+        stylesItem.hit()
 
         // With no library yet this asks for photos: the picker, with a
         // Cancel to leave it.

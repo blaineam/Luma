@@ -58,14 +58,14 @@ final class ScreenshotSceneUITests: LumaUITestCase {
         let before = exposure.value as? String
         XCTAssertNotEqual(before, "0", "the scene's develop has moved Exposure")
         // On the label row: the slider track itself takes the touches.
-        exposure.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).doubleTap()
+        exposure.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).doubleHit()
 
         let reset = NSPredicate(format: "value == %@", "0")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: reset, object: exposure)],
                                         timeout: 10), .completed, "a double tap resets the slider to zero")
         XCTAssertTrue(waitFor(undo, toBeEnabled: true), "the reset records an undo step")
 
-        undo.tap()
+        undo.hit()
         let restored = NSPredicate(format: "value == %@", before ?? "")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: restored, object: exposure)],
                                         timeout: 10), .completed, "Undo restores the original value")
@@ -82,11 +82,11 @@ final class ScreenshotSceneUITests: LumaUITestCase {
         require(undo, "the Undo button")
         XCTAssertFalse(undo.isEnabled)
 
-        square.tap()
+        square.hit()
         XCTAssertTrue(waitFor(undo, toBeEnabled: true), "choosing Square reframes the photo")
 
         // Back to the scene's own framing.
-        undo.tap()
+        undo.hit()
         XCTAssertTrue(waitFor(undo, toBeEnabled: false))
         XCTAssertTrue(app.buttons["Reset Framing"].exists)
     }
@@ -102,10 +102,10 @@ final class ScreenshotSceneUITests: LumaUITestCase {
 
         let add = app.buttons["Add Mask"]
         require(add, "the Add Mask menu")
-        add.tap()
+        add.hit()
         let linear = app.buttons["Linear Gradient"]
         require(linear, "Linear Gradient in the Add Mask menu")
-        linear.tap()
+        linear.hit()
 
         let gradients = app.staticTexts.matching(NSPredicate(format: "label == %@", "Linear Gradient"))
         let added = NSPredicate(format: "count > %d", gradientsBefore)

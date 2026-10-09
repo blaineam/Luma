@@ -46,7 +46,7 @@ final class SaveFunctionalityTests: LumaUITestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 15))
         let before = toggle.value as? String
 
-        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.hit() : toggle.hit()
         let flipped = NSPredicate(format: "value != %@", before ?? "")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: flipped, object: toggle)],
                                         timeout: 5), .completed, "the switch flips")

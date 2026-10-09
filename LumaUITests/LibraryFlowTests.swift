@@ -33,7 +33,7 @@ final class LibraryFlowTests: LumaUITestCase {
         openMyStyles()
         let rename = elements("styleRename").element(boundBy: 0)
         XCTAssertEqual(rename.text, "Rename Blue Dusk")
-        rename.tap()
+        rename.hit()
         require(staticText("Rename Style"), "the rename alert")
         typeIntoAlertField("Harbour Night")
         commitAlert("Save")
@@ -49,10 +49,10 @@ final class LibraryFlowTests: LumaUITestCase {
         let row = app.staticTexts[title]
         require(row, "\(title) in the list")
         #if targetEnvironment(macCatalyst)
-        openContextMenu(on: row, item: "styleDelete").tap()
+        openContextMenu(on: row, item: "styleDelete").hit()
         #else
         row.swipeLeft()
-        require(app.buttons["Delete"], "the swipe's Delete").tap()
+        require(app.buttons["Delete"], "the swipe's Delete").hit()
         #endif
         waitForAbsence(app.staticTexts[title], "\(title) is deleted")
     }
@@ -81,7 +81,7 @@ final class LibraryFlowTests: LumaUITestCase {
         openMyStyles()
         let row = staticText("Golden Hour")
         require(row, "Golden Hour")
-        openContextMenu(on: row, item: "styleRegenerate").tap()
+        openContextMenu(on: row, item: "styleRegenerate").hit()
         // Vision names it on the Mac; the Simulator has no classifier, and
         // the old name stays. Either way the row keeps a title.
         waitForCount(elements("styleTitle"), 3, "every style still has a title")
@@ -125,7 +125,7 @@ final class LibraryFlowTests: LumaUITestCase {
         tap("settingsGuide")
         require(staticText("Build a shelf of styles"), "How Luma Works opens the guide")
         let back = app.navigationBars.buttons.matching(NSPredicate(format: "label == 'Settings' OR identifier == 'BackButton'")).firstMatch
-        (back.exists ? back : app.navigationBars.buttons.element(boundBy: 0)).tap()
+        (back.exists ? back : app.navigationBars.buttons.element(boundBy: 0)).hit()
         require(element("settingsDone"), "back to Settings")
 
         XCTAssertTrue(scrollTo(staticText("Version")).exists, "the About section shows the version")
@@ -170,9 +170,9 @@ final class LibraryFlowTests: LumaUITestCase {
         tap("welcomeReopenPrevious")
         let edit = require(element("developedEdit"), "the previous-edits list")
         XCTAssertGreaterThanOrEqual(app.cells.count, 2, "lists the previous work")
-        app.cells.element(boundBy: 0).tap()
-        app.cells.element(boundBy: 1).tap()
-        edit.tap()
+        app.cells.element(boundBy: 0).hit()
+        app.cells.element(boundBy: 1).hit()
+        edit.hit()
         let stage = require(element("stageSubtitle"), "the board")
         waitForLabel(stage, "2 photos ready", "the two chosen edits, ready to adjust")
         require(elements("editCardAdjust").firstMatch, "the reopened edits can be adjusted")

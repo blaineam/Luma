@@ -35,7 +35,7 @@ final class DevelopFlowTests: LumaUITestCase {
         developTwo()
         let save = require(element("primarySave"), "Save once everything is developed")
         XCTAssertEqual(save.text, "Save")
-        save.tap()
+        save.hit()
         require(text(containing: "saved to your Photos Library in the Luma Edits Album"), "the success message")
         dismissAlert()
         require(element("welcomeAddPhotos"), "the board is cleared back to the welcome screen")

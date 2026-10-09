@@ -58,7 +58,7 @@ final class EditWorkflowTests: LumaUITestCase {
             attachTree()
             return XCTFail("the Detail section button")
         }
-        detail.tap()
+        detail.hit()
         let sharpness = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Sharpness")).firstMatch
         XCTAssertTrue(sharpness.waitForExistence(timeout: 5), "Detail shows Sharpness")
         XCTAssertFalse(exposure.exists, "and no longer the Light sliders")
@@ -75,10 +75,10 @@ final class EditWorkflowTests: LumaUITestCase {
             return XCTFail("the Reset button")
         }
         XCTAssertTrue(reset.isEnabled, "the scene opens on a worked edit")
-        reset.tap()
+        reset.hit()
         XCTAssertTrue(becomes(reset, enabled: false), "after a reset there is nothing left to reset")
         XCTAssertTrue(undo.isEnabled, "and the reset can be undone")
-        undo.tap()
+        undo.hit()
         XCTAssertTrue(becomes(reset, enabled: true), "undo brings the edit back")
     }
 }

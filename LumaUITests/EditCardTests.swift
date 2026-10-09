@@ -26,7 +26,7 @@ final class EditCardTests: LumaUITestCase {
     private func openMoreMenu(card index: Int = 0) {
         let more = elements("editCardMore").element(boundBy: index)
         require(more, "card \(index)'s More actions menu")
-        more.tap()
+        more.hit()
     }
 
     func testIntensityRedevelopsTheCard() {
@@ -44,7 +44,7 @@ final class EditCardTests: LumaUITestCase {
         waitForLabel(element("stageSubtitle"), "3 photos ready", "and is finished again")
         // Reopening the editor shows the same intensity, and the recipe
         // underneath was not re-solved.
-        elements("editCardAdjust").firstMatch.tap()
+        elements("editCardAdjust").firstMatch.hit()
         waitForLabel(require(element("editorIntensityValue"), "the editor's intensity"), chosen)
         XCTAssertEqual(element("slider-exposure").value as? String, "20", "the card's own recipe, not a new match")
         tap("editorCancel")
@@ -103,7 +103,7 @@ final class EditCardTests: LumaUITestCase {
         openBoard()
         let style = elements("editCardStyleName").firstMatch.text
         XCTAssertEqual(style, "Golden Hour")
-        adjustButtons.firstMatch.tap()
+        adjustButtons.firstMatch.hit()
         require(element("editorDone"), "Adjust opens the editor")
         XCTAssertTrue(app.navigationBars[style].exists, "titled with the card's style")
         let exposure = require(element("slider-exposure"), "the Light section")
@@ -115,15 +115,15 @@ final class EditCardTests: LumaUITestCase {
         XCTAssertEqual(element("stageSubtitle").text, "3 photos ready")
 
         // Done keeps a change: reset Exposure and save it.
-        adjustButtons.firstMatch.tap()
+        adjustButtons.firstMatch.hit()
         require(element("slider-exposure"), "the editor again")
-        element("slider-exposure").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).doubleTap()
+        element("slider-exposure").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).doubleHit()
         waitForValue(element("slider-exposure"), "0", "double tap resets Exposure")
         tap("editorDone")
         waitForAbsence(element("editorDone"), "Done closes the editor")
         waitForLabel(element("stageSubtitle"), "3 photos ready", "the card re-renders from the new recipe")
 
-        adjustButtons.firstMatch.tap()
+        adjustButtons.firstMatch.hit()
         require(element("slider-exposure"), "the editor a third time")
         waitForValue(element("slider-exposure"), "0", "the card kept the edit")
         tap("editorCancel")
