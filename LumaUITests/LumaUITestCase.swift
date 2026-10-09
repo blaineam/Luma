@@ -198,13 +198,23 @@ class LumaUITestCase: XCTestCase {
     }
 
     /// Opens the context menu on an element (long press on iOS, secondary
-    /// click on the Mac).
-    func openContextMenu(on element: XCUIElement) {
-        #if targetEnvironment(macCatalyst)
-        element.rightClick()
-        #else
-        element.press(forDuration: 1.2)
-        #endif
+    /// click on the Mac) and returns its item with this label. A long press
+    /// that lands while the sheet is still settling opens nothing, so it is
+    /// tried a second time, held longer.
+    @discardableResult
+    func openContextMenu(on element: XCUIElement, item: String,
+                         file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        reveal(element)
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR identifier == %@)", XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.menuItem.rawValue, item, item)).firstMatch
+        for hold in [1.2, 2.5] {
+            #if targetEnvironment(macCatalyst)
+            element.rightClick()
+            #else
+            element.press(forDuration: hold)
+            #endif
+            if target.waitForExistence(timeout: 3) { return target }
+        }
+        return require(target, "\(item) in the context menu", file: file, line: line)
     }
 
     /// A button in the alert that is up, falling back to any button with
@@ -223,6 +233,9 @@ class LumaUITestCase: XCTestCase {
         require(button, "the alert's \(label) button", file: file, line: line)
         button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitForAbsence(app.textFields.firstMatch, "the alert closes", file: file, line: line)
+        // The keyboard outlives the alert for a moment, and on an iPad it
+        // covers the bottom of the editor's panel.
+        waitForAbsence(app.keyboards.firstMatch, "the keyboard goes", file: file, line: line)
     }
 
     /// Closes an action sheet: its Cancel where there is one, the tap
@@ -243,6 +256,34 @@ class LumaUITestCase: XCTestCase {
         while !(element.exists && element.isHittable) && swipes < maxSwipes {
             up ? app.swipeUp() : app.swipeDown()
             swipes += 1
+        }
+        return element
+    }
+
+    /// Scrolls the editor's control panel (or any vertical scroller under
+    /// the right-hand edge) until the element sits clear of the bottom
+    /// section bar. On an iPad the panel is tall and its last controls start
+    /// out underneath the bar, where a tap lands on the bar instead.
+    @discardableResult
+    func reveal(_ element: XCUIElement, maxSwipes: Int = 6) -> XCUIElement {
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<maxSwipes {
+            let frame = element.frame
+            guard !frame.isEmpty else { break }
+            // The editor's section bar is the bottom of the panel — in a
+            // sheet on an iPad, well above the bottom of the window.
+            let bar = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier BEGINSWITH 'editorSection-'")).firstMatch
+            let bottom = bar.exists ? min(bar.frame.minY - 12, window.maxY - 150) : window.maxY - 150
+            let tooLow = frame.maxY > bottom
+            let tooHigh = frame.minY < window.minY + 90
+            if !tooLow && !tooHigh { break }
+            // In the panel's trailing padding, clear of any slider.
+            let x = min(frame.maxX + 6, window.maxX - 4)
+            let startY = tooLow ? bottom - 40 : frame.maxY + 40
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: startY))
+            let end = start.withOffset(CGVector(dx: 0, dy: tooLow ? -180 : 180))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
         return element
     }

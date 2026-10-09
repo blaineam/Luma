@@ -42,7 +42,8 @@ final class WelcomeFlowTests: LumaUITestCase {
         #if targetEnvironment(macCatalyst)
         app.typeKey(.escape, modifierFlags: [])
         #else
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        // Outside the menu, on the wall (which ignores touches).
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
         #endif
         waitForAbsence(element("menuStyles"), "the menu closes")
 

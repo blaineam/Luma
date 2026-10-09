@@ -17,8 +17,10 @@ final class EditCardTests: LumaUITestCase {
     private func openBoard(extra: [String] = []) {
         launch(board: true, extra: extra)
         require(element("stageSubtitle"), "the board")
-        waitForLabel(element("stageSubtitle"), "3 photos ready")
-        waitForCount(adjustButtons, 3, "three finished cards")
+        // The toolbar counts the cards; a tall iPad card means the list only
+        // builds the rows on screen, so the rows themselves are not counted.
+        waitForLabel(element("stageSubtitle"), "3 photos ready", "three finished cards")
+        require(adjustButtons.firstMatch, "a finished card offers Adjust")
     }
 
     private func openMoreMenu(card index: Int = 0) {
@@ -74,19 +76,17 @@ final class EditCardTests: LumaUITestCase {
         openMoreMenu()
         tap("editCardCopy", "Copy Photo in the menu")
         waitForAbsence(element("editCardCopy"), "the menu closes")
-        XCTAssertEqual(adjustButtons.count, 3)
-        XCTAssertEqual(element("stageSubtitle").text, "3 photos ready")
+        XCTAssertEqual(element("stageSubtitle").text, "3 photos ready", "the board is as it was")
 
         openMoreMenu()
         tap("editCardSave", "Save to Photos in the menu")
         waitForAbsence(element("editCardSave"), "the menu closes")
         XCTAssertFalse(staticText("Couldn't Save").waitForExistence(timeout: 2), "no failure alert")
-        XCTAssertEqual(adjustButtons.count, 3)
+        XCTAssertEqual(element("stageSubtitle").text, "3 photos ready")
 
         openMoreMenu()
         tap("editCardRemove", "Remove in the menu")
-        waitForCount(adjustButtons, 2, "one card fewer")
-        waitForLabel(element("stageSubtitle"), "2 photos ready")
+        waitForLabel(element("stageSubtitle"), "2 photos ready", "one card fewer")
     }
 
     func testAFailedSaveIsReportedOnTheCard() {
@@ -96,7 +96,7 @@ final class EditCardTests: LumaUITestCase {
         require(staticText("Couldn't Save"), "the card says the save failed")
         XCTAssertTrue(text(containing: "UI test").exists, "and why")
         dismissAlert()
-        XCTAssertEqual(adjustButtons.count, 3, "the card stays on the board")
+        XCTAssertEqual(element("stageSubtitle").text, "3 photos ready", "the card stays on the board")
     }
 
     func testAdjustOpensTheEditorOnTheCardsStyle() {
@@ -112,7 +112,7 @@ final class EditCardTests: LumaUITestCase {
         // Cancel leaves the card alone.
         tap("editorCancel")
         waitForAbsence(element("editorDone"), "Cancel closes the editor")
-        XCTAssertEqual(adjustButtons.count, 3)
+        XCTAssertEqual(element("stageSubtitle").text, "3 photos ready")
 
         // Done keeps a change: reset Exposure and save it.
         adjustButtons.firstMatch.tap()

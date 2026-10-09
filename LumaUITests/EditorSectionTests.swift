@@ -36,10 +36,19 @@ final class EditorSectionTests: LumaUITestCase {
     private func selectMask(_ index: Int = 0) {
         let row = elements("maskRow").element(boundBy: index)
         require(row, "mask row \(index)")
+        reveal(row)
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
     }
 
     private var undo: XCUIElement { element("editorUndo") }
+
+    /// Controls in the panel are scrolled clear of the section bar first;
+    /// the editor's own bar buttons and the style grid are left where they are.
+    override func tap(_ identifier: String, _ message: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let target = require(element(identifier), message ?? identifier, file: file, line: line)
+        if !identifier.hasPrefix("editor"), !identifier.hasPrefix("styleGrid") { reveal(target) }
+        target.tap()
+    }
 
     func testEachSliderSectionShowsItsOwnSliders() {
         launch(scene: "adjust")
@@ -158,7 +167,7 @@ final class EditorSectionTests: LumaUITestCase {
         XCTAssertTrue(element("cropAspect-original").exists)
     }
 
-    func testMasksCanBeSelectedInvertedRenamedAndDeleted() {
+    func testMasksCanBeSelectedInvertedAndDeleted() {
         launch(scene: "masks")
         let rows = elements("maskRow")
         waitForCount(rows, 2, "the scene's two masks")
@@ -171,15 +180,9 @@ final class EditorSectionTests: LumaUITestCase {
         show.switches.firstMatch.exists ? show.switches.firstMatch.tap() : show.tap()
         waitForValue(show, "1", "the mask overlay turns on")
 
-        openContextMenu(on: rows.firstMatch)
-        require(app.buttons["Rename"], "Rename in the mask's menu").tap()
-        typeIntoAlertField("Horizon")
-        commitAlert("Rename")
-        require(staticText("Horizon"), "the mask takes its new name")
-
         tap("maskDelete")
         waitForCount(rows, 1, "Delete Mask removes it")
-        XCTAssertFalse(staticText("Horizon").exists)
+        XCTAssertFalse(staticText("Sky").exists)
         undo.tap()
         waitForCount(rows, 2, "and the deletion is undoable")
     }
@@ -210,8 +213,32 @@ final class EditorSectionTests: LumaUITestCase {
         require(element("retouchSpotCount"), "undo brings them back")
     }
 
+    /// Opens the editor the way a person does, from a finished card. (The
+    /// screenshot rig's editor scenes are the editor as a whole window, and
+    /// on an iPad the panel's own alerts do not present there.)
+    private func openEditorFromCard(_ index: Int = 0) {
+        launch(board: true)
+        waitForLabel(require(element("stageSubtitle"), "the board"), "3 photos ready")
+        let adjust = elements("editCardAdjust").element(boundBy: index)
+        require(adjust, "card \(index)'s Adjust").tap()
+        require(element("editorDone"), "the editor")
+    }
+
+    func testAMaskCanBeRenamed() {
+        openEditorFromCard(1)
+        section("masks")
+        let rows = elements("maskRow")
+        waitForCount(rows, 1, "the card's gradient mask")
+        openContextMenu(on: rows.firstMatch, item: "Rename").tap()
+        require(staticText("Rename Mask"), "the rename alert")
+        typeIntoAlertField("Horizon")
+        commitAlert("Rename")
+        require(staticText("Horizon"), "the mask takes its new name")
+        XCTAssertTrue(undo.isEnabled, "renaming is undoable")
+    }
+
     func testPresetsSaveApplyRenameAndDelete() {
-        launch(scene: "adjust")
+        openEditorFromCard()
         section("presets")
         XCTAssertEqual(elements("presetRow").count, 0, "a fresh store has no presets")
         tap("presetSave")
@@ -224,18 +251,16 @@ final class EditorSectionTests: LumaUITestCase {
         // Applying it is an edit even onto the same look.
         tap("editorResetAll")
         waitForEnabled(element("editorResetAll"), false)
-        row.tap()
+        reveal(row).tap()
         waitForEnabled(element("editorResetAll"), true, "applying the preset brings the look back")
 
-        openContextMenu(on: row)
-        require(app.buttons["Rename"], "Rename in the preset's menu").tap()
+        openContextMenu(on: row, item: "Rename").tap()
         require(staticText("Rename Preset"), "the rename alert")
         typeIntoAlertField("Night Sky")
         commitAlert("Rename")
         waitForText(element("presetRow"), containing: "Night Sky", "the preset is renamed")
 
-        openContextMenu(on: element("presetRow"))
-        require(app.buttons["Delete"], "Delete in the preset's menu").tap()
+        openContextMenu(on: element("presetRow"), item: "Delete").tap()
         waitForAbsence(element("presetRow"), "the preset is deleted")
     }
 
