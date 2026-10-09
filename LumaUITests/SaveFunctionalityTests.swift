@@ -36,7 +36,7 @@ final class SaveFunctionalityTests: LumaUITestCase {
         XCTAssertTrue(app.switches["Update Original Photos"].exists
                       || app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch.exists,
                       "the in-place vs copy choice")
-        XCTAssertTrue(app.staticTexts["Default Intensity"].exists)
+        XCTAssertTrue(staticText("Default Intensity").exists)
         XCTAssertEqual(app.sliders.count, 1, "one slider: the default intensity")
     }
 

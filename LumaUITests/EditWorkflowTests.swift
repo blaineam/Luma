@@ -35,8 +35,8 @@ final class EditWorkflowTests: LumaUITestCase {
             return XCTFail("the toolbar's progress line")
         }
         // "Developing 12 of 18": some developed, not all.
-        let numbers = progress.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
-        XCTAssertEqual(numbers.count, 2, "reads 'Developing n of m' (got '\(progress.label)')")
+        let numbers = progress.text.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        XCTAssertEqual(numbers.count, 2, "reads 'Developing n of m' (got '\(progress.text)')")
         if numbers.count == 2 {
             XCTAssertGreaterThan(numbers[0], 0)
             XCTAssertLessThan(numbers[0], numbers[1])

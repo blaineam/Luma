@@ -96,8 +96,8 @@ final class ScreenshotSceneUITests: LumaUITestCase {
     func testAddingALinearGradientAddsAMask() {
         launch("masks")
         // The scene's recipe carries two masks.
-        require(app.staticTexts["Sky"], "the scene's Sky mask")
-        require(app.staticTexts["Rock Face"], "the scene's Rock Face mask")
+        require(staticText("Sky"), "the scene's Sky mask")
+        require(staticText("Rock Face"), "the scene's Rock Face mask")
         let gradientsBefore = app.staticTexts.matching(NSPredicate(format: "label == %@", "Linear Gradient")).count
 
         let add = app.buttons["Add Mask"]
@@ -111,7 +111,7 @@ final class ScreenshotSceneUITests: LumaUITestCase {
         let added = NSPredicate(format: "count > %d", gradientsBefore)
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: added, object: gradients)],
                                         timeout: 10), .completed, "a new mask row appears")
-        XCTAssertTrue(app.staticTexts["Sky"].exists, "the existing masks stay")
+        XCTAssertTrue(staticText("Sky").exists, "the existing masks stay")
         XCTAssertTrue(undo.isEnabled, "adding a mask is undoable")
     }
 
@@ -143,12 +143,12 @@ final class ScreenshotSceneUITests: LumaUITestCase {
 
         let target: CGFloat = original > 0.5 ? 0.1 : 0.9
         slider.adjust(toNormalizedSliderPosition: target)
-        let chosen = intensityValue.label
+        let chosen = intensityValue.text
         XCTAssertNotEqual(chosen, "", "a value is shown")
 
         relaunch(scene: "settings")
         require(app.sliders.firstMatch, "the slider after relaunch")
-        XCTAssertEqual(intensityValue.label, chosen, "the chosen default intensity survives a relaunch")
+        XCTAssertEqual(intensityValue.text, chosen, "the chosen default intensity survives a relaunch")
         XCTAssertEqual(app.sliders.firstMatch.normalizedSliderPosition, target, accuracy: 0.11)
     }
 
@@ -156,10 +156,10 @@ final class ScreenshotSceneUITests: LumaUITestCase {
 
     func testTheGuideWalksThroughTheWorkflowInOrder() {
         launch("guide")
-        let first = app.staticTexts["Build a shelf of styles"]
+        let first = staticText("Build a shelf of styles")
         require(first, "the guide's first step")
-        let cull = app.staticTexts["Cull the shoot"]
-        let develop = app.staticTexts["Develop"]
+        let cull = staticText("Cull the shoot")
+        let develop = staticText("Develop")
         require(cull, "the culling step")
         require(develop, "the develop step")
         XCTAssertLessThan(first.frame.minY, cull.frame.minY, "styles come before culling")

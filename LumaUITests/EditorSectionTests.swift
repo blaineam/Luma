@@ -84,9 +84,9 @@ final class EditorSectionTests: LumaUITestCase {
         let channel = require(element("curvesChannel"), "the channel picker")
         let reset = require(element("curvesReset"), "the reset button")
         XCTAssertTrue(reset.isEnabled, "the scene's master curve is an S")
-        XCTAssertTrue(reset.label.contains("Master") || reset.label.contains("RGB"), "for the master channel (\(reset.label))")
+        XCTAssertTrue(reset.text.contains("Master") || reset.text.contains("RGB"), "for the master channel (\(reset.text))")
         channel.buttons["Red"].tap()
-        waitUntil(reset, "label CONTAINS %@", ["Red"], message: "the reset follows the channel")
+        waitForText(reset, containing: "Red", "the reset follows the channel")
         XCTAssertFalse(reset.isEnabled, "the red curve is untouched")
         channel.buttons.element(boundBy: 0).tap()
         waitForEnabled(reset, true)
@@ -99,14 +99,14 @@ final class EditorSectionTests: LumaUITestCase {
         launch(scene: "adjust")
         section("mixer")
         let name = require(element("mixerBandName"), "the selected band")
-        XCTAssertEqual(name.label, "Red")
+        XCTAssertEqual(name.text, "Red")
         tap("mixerBand-5")
         waitForLabel(name, "Blue", "choosing a swatch selects its band")
         let hue = require(element("mixerSlider-Hue"), "the band's Hue slider")
         let reset = require(element("mixerReset"), "the band's reset")
         XCTAssertFalse(reset.isEnabled)
         drag(hue, to: 0.8)
-        waitUntil(element("mixerValue-Hue"), "label != %@", ["0"], message: "the hue moves")
+        waitForText(element("mixerValue-Hue"), toChangeFrom: "0", "the hue moves")
         waitForEnabled(reset, true, "a moved band can be reset")
         // KNOWN ISSUE (reported, not fixed here): on the iOS 27 Simulator a
         // slider drag in the editor delivers onEditingChanged(true) and never
@@ -127,17 +127,17 @@ final class EditorSectionTests: LumaUITestCase {
         launch(scene: "adjust")
         section("toning")
         let value = require(element("toningBalanceValue"), "the balance readout")
-        XCTAssertEqual(value.label, "0")
+        XCTAssertEqual(value.text, "0")
         element("toningBalance").adjust(toNormalizedSliderPosition: 0.9)
-        waitUntil(value, "label != %@", ["0"], message: "balance moves")
-        XCTAssertTrue(app.staticTexts["Shadows"].exists)
-        XCTAssertTrue(app.staticTexts["Highlights"].exists)
+        waitForText(value, toChangeFrom: "0", "balance moves")
+        XCTAssertTrue(staticText("Shadows").exists)
+        XCTAssertTrue(staticText("Highlights").exists)
     }
 
     func testCropRotatesFlipsStraightensAndResets() {
         launch(scene: "crop")
         let straighten = require(element("cropStraightenValue"), "the straighten readout")
-        XCTAssertEqual(straighten.label, "-2°", "the scene starts slightly rotated")
+        XCTAssertEqual(straighten.text, "-2°", "the scene starts slightly rotated")
         let reset = require(element("cropReset"), "Reset Framing")
         XCTAssertTrue(reset.isEnabled)
 
@@ -150,7 +150,7 @@ final class EditorSectionTests: LumaUITestCase {
         tap("cropAspect-sixteenNine")
 
         element("cropStraighten").adjust(toNormalizedSliderPosition: 0.75)
-        waitUntil(straighten, "label != %@", ["-2°"], message: "the straighten slider moves")
+        waitForText(straighten, toChangeFrom: "-2°", "the straighten slider moves")
 
         reset.tap()
         waitForLabel(straighten, "0°", "Reset Framing clears the straighten")
@@ -164,9 +164,9 @@ final class EditorSectionTests: LumaUITestCase {
         waitForCount(rows, 2, "the scene's two masks")
         selectMask(0)
         let invert = require(element("maskInvert"), "the selected mask's controls")
-        XCTAssertTrue(app.staticTexts["Editing Sky"].exists || app.staticTexts["Sky"].exists)
+        XCTAssertTrue(staticText("Editing Sky").exists || staticText("Sky").exists)
         invert.switches.firstMatch.exists ? invert.switches.firstMatch.tap() : invert.tap()
-        require(app.staticTexts["Inverted"], "the row says the mask is inverted")
+        require(staticText("Inverted"), "the row says the mask is inverted")
         let show = require(element("maskShow"), "Show Mask")
         show.switches.firstMatch.exists ? show.switches.firstMatch.tap() : show.tap()
         waitForValue(show, "1", "the mask overlay turns on")
@@ -175,11 +175,11 @@ final class EditorSectionTests: LumaUITestCase {
         require(app.buttons["Rename"], "Rename in the mask's menu").tap()
         typeIntoAlertField("Horizon")
         commitAlert("Rename")
-        require(app.staticTexts["Horizon"], "the mask takes its new name")
+        require(staticText("Horizon"), "the mask takes its new name")
 
         tap("maskDelete")
         waitForCount(rows, 1, "Delete Mask removes it")
-        XCTAssertFalse(app.staticTexts["Horizon"].exists)
+        XCTAssertFalse(staticText("Horizon").exists)
         undo.tap()
         waitForCount(rows, 2, "and the deletion is undoable")
     }
@@ -198,7 +198,7 @@ final class EditorSectionTests: LumaUITestCase {
     func testRetouchSpotsCanBeChangedAndRemoved() {
         launch(scene: "retouch")
         let count = require(element("retouchSpotCount"), "the spot count")
-        XCTAssertEqual(count.label, "2 spots")
+        XCTAssertEqual(count.text, "2 spots")
         let fill = require(element("retouchFill"), "the selected spot's fill picker")
         fill.buttons.element(boundBy: 1).tap()
         waitForEnabled(undo, true, "changing the fill is an edit")
@@ -215,11 +215,11 @@ final class EditorSectionTests: LumaUITestCase {
         section("presets")
         XCTAssertEqual(elements("presetRow").count, 0, "a fresh store has no presets")
         tap("presetSave")
-        require(app.staticTexts["Name This Preset"], "the naming alert")
+        require(staticText("Name This Preset"), "the naming alert")
         typeIntoAlertField("UITest Look")
         commitAlert("Save")
         let row = require(element("presetRow"), "the saved preset is listed")
-        XCTAssertTrue(row.label.contains("UITest Look"), "under its name (\(row.label))")
+        XCTAssertTrue(row.text.contains("UITest Look"), "under its name (\(row.text))")
 
         // Applying it is an edit even onto the same look.
         tap("editorResetAll")
@@ -229,10 +229,10 @@ final class EditorSectionTests: LumaUITestCase {
 
         openContextMenu(on: row)
         require(app.buttons["Rename"], "Rename in the preset's menu").tap()
-        require(app.staticTexts["Rename Preset"], "the rename alert")
+        require(staticText("Rename Preset"), "the rename alert")
         typeIntoAlertField("Night Sky")
         commitAlert("Rename")
-        waitUntil(element("presetRow"), "label CONTAINS %@", ["Night Sky"], message: "the preset is renamed")
+        waitForText(element("presetRow"), containing: "Night Sky", "the preset is renamed")
 
         openContextMenu(on: element("presetRow"))
         require(app.buttons["Delete"], "Delete in the preset's menu").tap()
@@ -269,7 +269,7 @@ final class EditorSectionTests: LumaUITestCase {
     func testMatchingAStyleRetitlesTheEditor() {
         launch(scene: "adjust", styles: true)
         let match = require(element("editorMatchStyle"), "with styles, the editor can match one")
-        XCTAssertEqual(match.label, "Match a style")
+        XCTAssertEqual(match.text, "Match a style")
         match.tap()
         require(app.navigationBars["Choose a Style"], "the style grid")
         waitForCount(elements("styleGridItem"), 3, "the three seeded styles")
@@ -278,7 +278,7 @@ final class EditorSectionTests: LumaUITestCase {
         require(app.navigationBars["Blue Dusk"], timeout: 60, "the editor takes the style's name")
         waitForLabel(element("editorMatchStyle"), "Change style")
         require(element("editorIntensity"), "a matched style has an intensity")
-        XCTAssertEqual(element("editorIntensityValue").label, "100%")
+        XCTAssertEqual(element("editorIntensityValue").text, "100%")
     }
 
     func testCancellingTheStyleGridChangesNothing() {

@@ -22,7 +22,7 @@ final class DevelopFlowTests: LumaUITestCase {
         waitForLabel(stage, "2 photos ready", timeout: 90, "both photos match a style and develop")
         waitForCount(cards, 2, "each card offers Adjust once developed")
         XCTAssertGreaterThanOrEqual(elements("editCardStyleName").count, 2, "and names the style it matched")
-        let names = elements("editCardStyleName").allElementsBoundByIndex.map(\.label)
+        let names = elements("editCardStyleName").allElementsBoundByIndex.map(\.text)
         for name in names {
             XCTAssertTrue(["Golden Hour", "Blue Dusk", "Forest Shade"].contains(name),
                           "matched against a seeded style (got \(name))")
@@ -34,7 +34,7 @@ final class DevelopFlowTests: LumaUITestCase {
         XCTAssertFalse(element("primarySave").exists, "nothing to save yet")
         developTwo()
         let save = require(element("primarySave"), "Save once everything is developed")
-        XCTAssertEqual(save.label, "Save")
+        XCTAssertEqual(save.text, "Save")
         save.tap()
         require(text(containing: "saved to your Photos Library in the Luma Edits Album"), "the success message")
         dismissAlert()

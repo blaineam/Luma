@@ -33,13 +33,13 @@ final class LumaUITests: LumaUITestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         XCTAssertTrue(app.state == .runningForeground)
 
-        XCTAssertTrue(app.staticTexts["A photographer's toolkit"].waitForExistence(timeout: 15),
+        XCTAssertTrue(staticText("A photographer's toolkit").waitForExistence(timeout: 15),
                       "a launch with nothing in progress lands on the welcome screen")
         XCTAssertTrue(app.buttons["Add Photos"].exists, "with its primary action")
 
         let menu = app.buttons["workflowMenu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "the UI has come up")
-        XCTAssertEqual(menu.label, "Luma menu", "an icon-only button needs a spoken name")
+        XCTAssertEqual(menu.text, "Luma menu", "an icon-only button needs a spoken name")
         XCTAssertTrue(menu.isEnabled)
         XCTAssertTrue(menu.isHittable)
 
@@ -63,10 +63,10 @@ final class LumaUITests: LumaUITestCase {
         XCTAssertTrue(stylesItem.waitForExistence(timeout: 5), "Styles item should exist")
         XCTAssertTrue(stylesItem.isHittable, "Styles item should be tappable")
         XCTAssertTrue(app.buttons["Cull a Shoot"].exists, "culling")
-        let hasLibrary = stylesItem.label.hasPrefix("My")
+        let hasLibrary = stylesItem.text.hasPrefix("My")
         XCTAssertFalse(hasLibrary, "a fresh launch has no library")
         XCTAssertEqual(app.buttons["Settings"].exists, hasLibrary,
-                       "Settings is offered exactly when there are styles (\(stylesItem.label))")
+                       "Settings is offered exactly when there are styles (\(stylesItem.text))")
 
         stylesItem.tap()
 

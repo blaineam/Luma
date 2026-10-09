@@ -22,7 +22,7 @@ final class LibraryFlowTests: LumaUITestCase {
         launch(styles: true)
         openMyStyles()
         waitForLabel(element("stylesCount"), "3 styles")
-        let titles = elements("styleTitle").allElementsBoundByIndex.map(\.label)
+        let titles = elements("styleTitle").allElementsBoundByIndex.map(\.text)
         XCTAssertEqual(titles, ["Blue Dusk", "Forest Shade", "Golden Hour"])
         tap("stylesDone")
         waitForAbsence(element("stylesDone"), "Done closes My Styles")
@@ -32,17 +32,17 @@ final class LibraryFlowTests: LumaUITestCase {
         launch(styles: true)
         openMyStyles()
         let rename = elements("styleRename").element(boundBy: 0)
-        XCTAssertEqual(rename.label, "Rename Blue Dusk")
+        XCTAssertEqual(rename.text, "Rename Blue Dusk")
         rename.tap()
-        require(app.staticTexts["Rename Style"], "the rename alert")
+        require(staticText("Rename Style"), "the rename alert")
         typeIntoAlertField("Harbour Night")
         commitAlert("Save")
-        require(app.staticTexts["Harbour Night"], "the new name shows at once")
+        require(staticText("Harbour Night"), "the new name shows at once")
         tap("stylesDone")
 
         openMyStyles()
-        require(app.staticTexts["Harbour Night"], "and is still there when My Styles reopens")
-        XCTAssertFalse(app.staticTexts["Blue Dusk"].exists)
+        require(staticText("Harbour Night"), "and is still there when My Styles reopens")
+        XCTAssertFalse(staticText("Blue Dusk").exists)
     }
 
     private func delete(_ title: String) {
@@ -66,7 +66,7 @@ final class LibraryFlowTests: LumaUITestCase {
         delete("Blue Dusk")
         waitForLabel(element("stylesCount"), "1 style")
         delete("Golden Hour")
-        require(app.staticTexts["No Styles Yet"], "the empty state")
+        require(staticText("No Styles Yet"), "the empty state")
         tap("stylesPickPhotos")
         require(element("uitestPickerChoose"), "Pick Photos opens the picker")
         tap("uitestPickerCancel")
@@ -80,14 +80,14 @@ final class LibraryFlowTests: LumaUITestCase {
     func testRegeneratingANameKeepsATitle() {
         launch(styles: true)
         openMyStyles()
-        let row = app.staticTexts["Golden Hour"]
+        let row = staticText("Golden Hour")
         require(row, "Golden Hour")
         openContextMenu(on: row)
         require(element("styleRegenerate"), "Regenerate Name in the menu").tap()
         // Vision names it on the Mac; the Simulator has no classifier, and
         // the old name stays. Either way the row keeps a title.
         waitForCount(elements("styleTitle"), 3, "every style still has a title")
-        for title in elements("styleTitle").allElementsBoundByIndex.map(\.label) {
+        for title in elements("styleTitle").allElementsBoundByIndex.map(\.text) {
             XCTAssertFalse(title.isEmpty)
         }
     }
@@ -102,7 +102,7 @@ final class LibraryFlowTests: LumaUITestCase {
         waitForAbsence(element("uitestPickerChoose"), "the picker closes")
         openMyStyles()
         waitForLabel(element("stylesCount"), "1 style", "the pick replaces the library")
-        XCTAssertTrue(app.staticTexts["Golden Hour"].exists)
+        XCTAssertTrue(staticText("Golden Hour").exists)
     }
 
     // MARK: - Settings
@@ -116,20 +116,20 @@ final class LibraryFlowTests: LumaUITestCase {
         launch(styles: true)
         openSettings()
         tap("settingsCheckAccess")
-        require(app.staticTexts["Luma can access your Photos Library."], "Check Access reports access")
+        require(staticText("Luma can access your Photos Library."), "Check Access reports access")
         dismissAlert()
 
         let value = require(element("settingsDefaultIntensityValue"), "the default intensity")
-        XCTAssertEqual(value.label, "70%")
+        XCTAssertEqual(value.text, "70%")
         element("settingsDefaultIntensity").adjust(toNormalizedSliderPosition: 0.35)
-        waitUntil(value, "label != %@", ["70%"], message: "the default intensity moves")
+        waitForText(value, toChangeFrom: "70%", "the default intensity moves")
 
         tap("settingsGuide")
-        require(app.staticTexts["Build a shelf of styles"], "How Luma Works opens the guide")
+        require(staticText("Build a shelf of styles"), "How Luma Works opens the guide")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         require(element("settingsDone"), "back to Settings")
 
-        XCTAssertTrue(scrollTo(app.staticTexts["Version"]).exists, "the About section shows the version")
+        XCTAssertTrue(scrollTo(staticText("Version")).exists, "the About section shows the version")
         tap("settingsDone")
         waitForAbsence(element("settingsDone"), "Done closes Settings")
     }
@@ -138,8 +138,8 @@ final class LibraryFlowTests: LumaUITestCase {
         launch(styles: true)
         openSettings()
         element("settingsDefaultIntensity").adjust(toNormalizedSliderPosition: 0.45)
-        waitUntil(element("settingsDefaultIntensityValue"), "label != %@", ["70%"], message: "the default moves")
-        let chosen = element("settingsDefaultIntensityValue").label
+        waitForText(element("settingsDefaultIntensityValue"), toChangeFrom: "70%", "the default moves")
+        let chosen = element("settingsDefaultIntensityValue").text
         tap("settingsDone")
         tap("welcomeAddPhotos")
         pick(1)

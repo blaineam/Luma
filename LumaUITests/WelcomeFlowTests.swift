@@ -13,7 +13,7 @@ final class WelcomeFlowTests: LumaUITestCase {
     func testTheWallShowsSamplesAndOffersToReopenThem() {
         launch()
         require(element("welcomeAddPhotos"), "the welcome screen's primary action")
-        XCTAssertEqual(element("welcomeAddPhotos").label, "Add Photos")
+        XCTAssertEqual(element("welcomeAddPhotos").text, "Add Photos")
         let cards = elements("welcomeWallCard")
         require(cards.firstMatch, "the wall of previous work")
         XCTAssertGreaterThanOrEqual(cards.count, 6, "the wall is padded to at least six finished cards")
@@ -24,7 +24,7 @@ final class WelcomeFlowTests: LumaUITestCase {
     func testAFirstLaunchWithNothingDevelopedSaysSo() {
         launch(extra: ["-LumaUITestEmptyWall"])
         require(element("welcomeEmptyState"), "the empty state")
-        XCTAssertTrue(app.staticTexts["Nothing developed yet"].exists)
+        XCTAssertTrue(staticText("Nothing developed yet").exists)
         XCTAssertTrue(text(containing: "Pick photos whose look you love").exists, "with what to do about it")
         XCTAssertFalse(element("welcomeReopenPrevious").exists, "there is nothing to reopen")
         XCTAssertEqual(elements("welcomeWallCard").count, 0)
@@ -58,8 +58,8 @@ final class WelcomeFlowTests: LumaUITestCase {
         tap("menuStyles")
         require(element("stylesDone"), "My Styles")
         waitForLabel(element("stylesCount"), "2 styles")
-        XCTAssertTrue(app.staticTexts["Golden Hour"].exists, "picked styles carry their names")
-        XCTAssertTrue(app.staticTexts["Blue Dusk"].exists)
+        XCTAssertTrue(staticText("Golden Hour").exists, "picked styles carry their names")
+        XCTAssertTrue(staticText("Blue Dusk").exists)
         tap("stylesDone")
         waitForAbsence(element("stylesDone"), "Done closes My Styles")
     }

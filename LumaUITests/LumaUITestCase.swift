@@ -84,9 +84,15 @@ class LumaUITestCase: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    /// Static text containing this.
+    /// Static text containing this. On the Mac a text's words are its
+    /// value rather than its label, so both are searched.
     func text(containing fragment: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", fragment, fragment)).firstMatch
+    }
+
+    /// Static text reading exactly this (label on iOS, value on the Mac).
+    func staticText(_ words: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
     }
 
     // MARK: - Waiting
@@ -136,7 +142,21 @@ class LumaUITestCase: XCTestCase {
 
     func waitForLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 15, _ message: String = "",
                       file: StaticString = #filePath, line: UInt = #line) {
-        waitUntil(element, "label == %@", [label], timeout: timeout, message: message, file: file, line: line)
+        waitUntil(element, "label == %@ OR value == %@", [label, label], timeout: timeout, message: message, file: file, line: line)
+    }
+
+    /// Waits for an element's words (label, or value on the Mac) to contain this.
+    func waitForText(_ element: XCUIElement, containing fragment: String, timeout: TimeInterval = 15,
+                     _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        waitUntil(element, "label CONTAINS %@ OR value CONTAINS %@", [fragment, fragment],
+                  timeout: timeout, message: message, file: file, line: line)
+    }
+
+    /// Waits for an element's words to stop reading `old`.
+    func waitForText(_ element: XCUIElement, toChangeFrom old: String, timeout: TimeInterval = 15,
+                     _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        waitUntil(element, "(label != '' AND label != %@) OR (label == '' AND value != %@)", [old, old],
+                  timeout: timeout, message: message, file: file, line: line)
     }
 
     func waitForValue(_ element: XCUIElement, _ value: String, timeout: TimeInterval = 15, _ message: String = "",
@@ -246,5 +266,14 @@ class LumaUITestCase: XCTestCase {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         }
         field.typeText(text)
+    }
+}
+
+extension XCUIElement {
+    /// What the element says: its label, or on the Mac (where a static
+    /// text's words are its value) its value.
+    var text: String {
+        if !label.isEmpty { return label }
+        return (value as? String) ?? ""
     }
 }

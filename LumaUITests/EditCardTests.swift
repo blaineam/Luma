@@ -30,7 +30,7 @@ final class EditCardTests: LumaUITestCase {
     func testIntensityRedevelopsTheCard() {
         openBoard()
         let value = elements("editCardIntensityValue").firstMatch
-        XCTAssertEqual(value.label, "70%", "cards open at the default intensity")
+        XCTAssertEqual(value.text, "70%", "cards open at the default intensity")
         let slider = elements("editCardIntensitySlider").firstMatch
         require(slider, "the card's intensity slider")
         slider.adjust(toNormalizedSliderPosition: 0.25)
@@ -62,7 +62,7 @@ final class EditCardTests: LumaUITestCase {
 
         openMoreMenu(card: 0)
         tap("editCardExport")
-        require(app.staticTexts["Choose export format:"], "a plain recipe exports without caveats")
+        require(staticText("Choose export format:"), "a plain recipe exports without caveats")
         dismissActionSheet()
         waitForAbsence(app.buttons["JSON Parameters"], "the sheet closes")
     }
@@ -75,12 +75,12 @@ final class EditCardTests: LumaUITestCase {
         tap("editCardCopy", "Copy Photo in the menu")
         waitForAbsence(element("editCardCopy"), "the menu closes")
         XCTAssertEqual(adjustButtons.count, 3)
-        XCTAssertEqual(element("stageSubtitle").label, "3 photos ready")
+        XCTAssertEqual(element("stageSubtitle").text, "3 photos ready")
 
         openMoreMenu()
         tap("editCardSave", "Save to Photos in the menu")
         waitForAbsence(element("editCardSave"), "the menu closes")
-        XCTAssertFalse(app.staticTexts["Couldn't Save"].waitForExistence(timeout: 2), "no failure alert")
+        XCTAssertFalse(staticText("Couldn't Save").waitForExistence(timeout: 2), "no failure alert")
         XCTAssertEqual(adjustButtons.count, 3)
 
         openMoreMenu()
@@ -93,7 +93,7 @@ final class EditCardTests: LumaUITestCase {
         openBoard(extra: ["-LumaUITestSaveFails"])
         openMoreMenu()
         tap("editCardSave", "Save to Photos in the menu")
-        require(app.staticTexts["Couldn't Save"], "the card says the save failed")
+        require(staticText("Couldn't Save"), "the card says the save failed")
         XCTAssertTrue(text(containing: "UI test").exists, "and why")
         dismissAlert()
         XCTAssertEqual(adjustButtons.count, 3, "the card stays on the board")
@@ -101,7 +101,7 @@ final class EditCardTests: LumaUITestCase {
 
     func testAdjustOpensTheEditorOnTheCardsStyle() {
         openBoard()
-        let style = elements("editCardStyleName").firstMatch.label
+        let style = elements("editCardStyleName").firstMatch.text
         XCTAssertEqual(style, "Golden Hour")
         adjustButtons.firstMatch.tap()
         require(element("editorDone"), "Adjust opens the editor")

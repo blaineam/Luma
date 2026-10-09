@@ -14,11 +14,11 @@ final class CullingFlowTests: LumaUITestCase {
 
     private func waitForAnalysis() {
         require(elements("cullKeeper").firstMatch, timeout: 90, "a suggested keeper in the analysed burst")
-        require(app.staticTexts["2 sets to review"], "two sets, one per subject")
+        require(staticText("2 sets to review"), "two sets, one per subject")
     }
 
     private func openOptions() {
-        require(app.staticTexts["Where results go"], "the where-results-go group").tap()
+        require(staticText("Where results go"), "the where-results-go group").tap()
         require(element("cullOption-tagKeepers"), "the options are shown")
     }
 
@@ -31,13 +31,13 @@ final class CullingFlowTests: LumaUITestCase {
         launch(scene: "culling")
         waitForAnalysis()
         let summary = require(element("cullOptionsSummary"), "the where-results-go summary")
-        XCTAssertFalse(summary.label.contains("favourited"), "favouriting is off by default (\(summary.label))")
+        XCTAssertFalse(summary.text.contains("favourited"), "favouriting is off by default (\(summary.text))")
         openOptions()
         flip("cullOption-favouriteKeepers")
-        waitUntil(summary, "label CONTAINS %@", ["picks are favourited"], message: "the summary follows the switch")
+        waitForText(summary, containing: "picks are favourited", "the summary follows the switch")
         // Saved on Apply.
         tap("cullApply")
-        require(app.staticTexts["Culled"], "the Culled alert")
+        require(staticText("Culled"), "the Culled alert")
         XCTAssertTrue(text(containing: "picks are in").exists, "says where the picks went")
         XCTAssertTrue(text(containing: "were also favourited").exists, "and that they were favourited")
         XCTAssertTrue(text(containing: "Nothing was deleted.").exists, "and that nothing was deleted")
@@ -45,8 +45,7 @@ final class CullingFlowTests: LumaUITestCase {
 
         relaunch(scene: "culling")
         waitForAnalysis()
-        waitUntil(element("cullOptionsSummary"), "label CONTAINS %@", ["picks are favourited"],
-                  message: "the choice survives a relaunch")
+        waitForText(element("cullOptionsSummary"), containing: "picks are favourited", "the choice survives a relaunch")
     }
 
     func testTurningEverythingOffDisablesApply() {
@@ -55,8 +54,7 @@ final class CullingFlowTests: LumaUITestCase {
         openOptions()
         flip("cullOption-tagKeepers")
         flip("cullOption-tagRejects")
-        waitUntil(element("cullOptionsSummary"), "label CONTAINS %@", ["Nothing will be changed"],
-                  message: "with every option off, nothing changes")
+        waitForText(element("cullOptionsSummary"), containing: "Nothing will be changed", "with every option off, nothing changes")
         waitForEnabled(element("cullApply"), false, "and Apply has nothing to do")
         flip("cullOption-separateAlbumPerSession")
         flip("cullOption-tagRejects")
@@ -68,9 +66,9 @@ final class CullingFlowTests: LumaUITestCase {
         waitForAnalysis()
         elements("cullReview").firstMatch.tap()
         let keep = require(element("cullReviewKeep"), "the reviewer's Keep button")
-        XCTAssertEqual(keep.label, "Kept", "it opens on the current keeper")
+        XCTAssertEqual(keep.text, "Kept", "it opens on the current keeper")
         XCTAssertFalse(keep.isEnabled)
-        require(app.staticTexts["Luma's pick"], "labelled as Luma's pick")
+        require(staticText("Luma's pick"), "labelled as Luma's pick")
         XCTAssertTrue(text(containing: "Compared with the other").exists, "with what was measured")
 
         // Another frame, then keep it.
@@ -78,7 +76,7 @@ final class CullingFlowTests: LumaUITestCase {
         waitForLabel(keep, "Keep This One", "a different frame is not the keeper")
         keep.tap()
         waitForLabel(keep, "Kept", "now it is")
-        require(app.staticTexts["Your pick"], "and marked as your own pick")
+        require(staticText("Your pick"), "and marked as your own pick")
 
         tap("cullReviewDetail")
         waitForAbsence(text(containing: "Compared with the other"), "the measurements can be hidden")
