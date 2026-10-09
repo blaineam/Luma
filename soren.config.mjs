@@ -102,9 +102,13 @@ export default {
       description: 'LumaTests unit + integration',
     },
 
-    // ── The UI suite: XCUITest flows. Most launch with the app's deterministic
-    //    `-LumaScreenshotMode -LumaScreenshotScene <scene>` mode, which drives the
-    //    shipping views over bundled samples with no Photos prompt
+    // ── The UI suite: XCUITest flows. Every test launches with `-LumaUITestMode`
+    //    (DEBUG only; see LumaCore/Storage/UITestMode.swift): scratch store and
+    //    defaults, seeded styles or a ready board on request, and stand-ins for the
+    //    Photos picker, saving and cull filing — so the develop flow runs end to
+    //    end (pick → match → develop → save) with no library. `-LumaScreenshotScene
+    //    <scene>` still lands on the rig's editor/culling/settings scenes, which
+    //    drive the shipping views over bundled samples with no Photos prompt
     //    (ScreenshotSceneUITests, EditWorkflowTests, SaveFunctionalityTests):
     //    welcome wall, slider reset + undo/redo, aspect presets, adding a mask,
     //    culling's keeper, reset-all, section switching, settings persistence across
@@ -162,6 +166,74 @@ export default {
       tags: ['ui'],
       description: 'LumaUITests on a dedicated iPad Pro 13-inch (M5) simulator',
     },
+
+    // ── The UI suite on the shipped Mac app (Mac Catalyst).
+    //
+    //    SAFETY FIRST: the owner's real Luma is installed on this Mac, and its
+    //    styles, presets and settings sit in ~/Library/Group Containers/
+    //    group.com.blainemiller.Luma and its sandbox container. Every UI test
+    //    launches with -LumaUITestMode (DEBUG only), which keeps the store under
+    //    $TMPDIR/LumaUITestStorage and the settings in the com.blainemiller.Luma.uitest
+    //    suite, never resolves an App Group container, and stands in for Photos
+    //    (UITestModeTests pins this). The build is also signed ad hoc WITHOUT
+    //    entitlements and WITHOUT the sandbox: the XCUITest runner has to be
+    //    signed to launch at all, but an ad-hoc signature carrying the app's
+    //    entitlements would either be refused (iCloud KVS needs a profile) or,
+    //    sandboxed under the shipping bundle id, adopt the real app's container.
+    //
+    //    Mac differences the tests branch on: menus are menu-bar style, styles
+    //    are deleted from the context menu (no swipe), and Vision runs. Taps go
+    //    through hit(), which clicks (tap() never reached the SwiftUI controls),
+    //    alert buttons are taken from the window (the Touch Bar carries an
+    //    unclickable copy), texts are read from label, value or title, and
+    //    ENABLE_HARDENED_RUNTIME=NO lets the ad-hoc runner load the ad-hoc test
+    //    bundle (library validation otherwise refuses it).
+    //
+    //    NOT YET GREEN (2026-10-09): written and probed, not iterated to green.
+    //    A Mac UI run drives the real pointer on the logged-in desktop, and the
+    //    owner was using this Mac at the time, so it was stopped after the
+    //    probes (welcome screen: 2 of 4 passing; the remaining gaps are Mac
+    //    menu and alert lookups). Run it when the Mac is idle, and add it to
+    //    release.requireGreen once green. Isolation was verified: the real
+    //    group.com.blainemiller.Luma container and the sandboxed app's prefs kept
+    //    their mtimes across the probe runs.
+    uimac: {
+      type: 'xcodebuild-test',
+      project: 'Luma.xcodeproj',
+      scheme: 'Luma',
+      platform: 'macos',
+      destination: 'platform=macOS,variant=Mac Catalyst',
+      extraArgs: [
+        '-only-testing:LumaUITests', '-parallel-testing-enabled', 'NO',
+        'CODE_SIGNING_ALLOWED=YES', 'CODE_SIGN_IDENTITY=-', 'CODE_SIGN_STYLE=Manual',
+        'DEVELOPMENT_TEAM=', 'CODE_SIGN_ENTITLEMENTS=', 'ENABLE_APP_SANDBOX=NO', 'ENABLE_HARDENED_RUNTIME=NO',
+      ],
+      tags: ['ui'],
+      description: 'LumaUITests on Mac Catalyst (UI-test mode, ad hoc, unsandboxed, no entitlements)',
+    },
+
+    // ── The headline coverage figure: the unit and UI tests in ONE run, so
+    //    xccov merges what each reaches. Neither suite alone sees the whole
+    //    app — the UI tests drive the views, the unit tests the pipeline and
+    //    the logic the UI cannot reach (Photos-library paths, intents).
+    //
+    //    The figure covers two targets: Luma.app and the LumaPhotoEditing
+    //    extension. LumaCore is compiled into BOTH, so its lines count twice
+    //    (covered by the app run, attributed to the extension by file), and the
+    //    extension's own PhotoEditingViewController can only run hosted by
+    //    Photos.app, never under XCTest. The per-target numbers are in the
+    //    run record; the extension is deliberately NOT excluded.
+    coverage: {
+      type: 'xcodebuild-test',
+      project: 'Luma.xcodeproj',
+      scheme: 'Luma',
+      destination: dedicatedSimulator('Luma UI iPhone 17 Pro Max', 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max')
+        ?? 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest',
+      shutdownSimulator: true,
+      extraArgs: ['-only-testing:LumaTests', '-only-testing:LumaUITests', '-parallel-testing-enabled', 'NO'],
+      tags: ['ui'],
+      description: 'LumaTests + LumaUITests together on the dedicated iPhone simulator (merged line coverage)',
+    },
   },
 
   // No `l10n` suite: `levi audit Luma` (non-deep) is clean (exit 0, no gaps) as of
@@ -173,5 +245,6 @@ export default {
   // path — StyleTitleGenerator's idempotent one-time naming of pre-1.5.0 styles — is
   // covered inside the `unit` suite rather than by a separate harness.
 
+  // `uimac` is not in the gate yet: see its NOT YET GREEN note above.
   release: { requireGreen: ['unit', 'ui', 'mac', 'ipad'] },
 };
