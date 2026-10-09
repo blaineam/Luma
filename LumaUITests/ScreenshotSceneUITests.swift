@@ -4,7 +4,7 @@
 //
 //  Real UI flows, driven through the app's deterministic launch mode.
 //
-//  `-LumaScreenshotMode -LumaScreenshotScene <scene>` lands the app on a
+//  `-LumaUITestMode -LumaScreenshotScene <scene>` lands the app on a
 //  given screen with bundled sample photos and never touches the Photos
 //  library, so there is no permission prompt and nothing depends on what is
 //  in the simulator's library. The scenes run the shipping views — the real
@@ -14,44 +14,10 @@
 
 import XCTest
 
-final class ScreenshotSceneUITests: XCTestCase {
-
-    private var app: XCUIApplication!
-
-    override func setUp() {
-        super.setUp()
-        continueAfterFailure = false
-        #if !targetEnvironment(macCatalyst)
-        // The Simulator's orientation outlives a test run. Another suite's
-        // launch tests (runsForEachTargetApplicationUIConfiguration) left the
-        // shared device in landscape, where these portrait layouts put the
-        // toolbar and the crop presets off-screen (11 failures, 2026-10-05).
-        XCUIDevice.shared.orientation = .portrait
-        #endif
-        app = XCUIApplication()
-    }
-
-    override func tearDown() {
-        app = nil
-        super.tearDown()
-    }
+final class ScreenshotSceneUITests: LumaUITestCase {
 
     private func launch(_ scene: String) {
-        app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", scene]
-        app.launch()
-    }
-
-    /// Fails with the accessibility tree attached, so a missing element can
-    /// be diagnosed from the result bundle rather than re-run.
-    private func require(_ element: XCUIElement, timeout: TimeInterval = 15,
-                         _ message: String, file: StaticString = #filePath, line: UInt = #line) {
-        if !element.waitForExistence(timeout: timeout) {
-            let tree = XCTAttachment(string: app.debugDescription)
-            tree.name = "Accessibility tree"
-            tree.lifetime = .keepAlways
-            add(tree)
-            XCTFail(message, file: file, line: line)
-        }
+        launch(scene: scene)
     }
 
     private func waitFor(_ element: XCUIElement, toBeEnabled enabled: Bool, timeout: TimeInterval = 10) -> Bool {
@@ -174,23 +140,13 @@ final class ScreenshotSceneUITests: XCTestCase {
         require(slider, "the Default Intensity slider")
         require(intensityValue, "the intensity readout")
         let original = slider.normalizedSliderPosition
-        addTeardownBlock { [app] in
-            // Put the simulator's setting back the way it was.
-            guard let app else { return }
-            app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", "settings"]
-            app.launch()
-            let slider = app.sliders.firstMatch
-            if slider.waitForExistence(timeout: 10) { slider.adjust(toNormalizedSliderPosition: original) }
-            app.terminate()
-        }
 
         let target: CGFloat = original > 0.5 ? 0.1 : 0.9
         slider.adjust(toNormalizedSliderPosition: target)
         let chosen = intensityValue.label
         XCTAssertNotEqual(chosen, "", "a value is shown")
 
-        app.terminate()
-        launch("settings")
+        relaunch(scene: "settings")
         require(app.sliders.firstMatch, "the slider after relaunch")
         XCTAssertEqual(intensityValue.label, chosen, "the chosen default intensity survives a relaunch")
         XCTAssertEqual(app.sliders.firstMatch.normalizedSliderPosition, target, accuracy: 0.11)

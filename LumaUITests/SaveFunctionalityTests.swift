@@ -13,31 +13,10 @@
 
 import XCTest
 
-final class SaveFunctionalityTests: XCTestCase {
-
-    var app: XCUIApplication!
-
-    override func setUp() {
-        super.setUp()
-        continueAfterFailure = false
-        #if !targetEnvironment(macCatalyst)
-        // The Simulator's orientation outlives a test run. Another suite's
-        // launch tests (runsForEachTargetApplicationUIConfiguration) left the
-        // shared device in landscape, where these portrait layouts put the
-        // toolbar and the crop presets off-screen (11 failures, 2026-10-05).
-        XCUIDevice.shared.orientation = .portrait
-        #endif
-        app = XCUIApplication()
-    }
-
-    override func tearDown() {
-        app = nil
-        super.tearDown()
-    }
+final class SaveFunctionalityTests: LumaUITestCase {
 
     private func launch(_ scene: String) {
-        app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", scene]
-        app.launch()
+        launch(scene: scene)
     }
 
     // MARK: - Save button
@@ -66,16 +45,6 @@ final class SaveFunctionalityTests: XCTestCase {
         let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 15))
         let before = toggle.value as? String
-        addTeardownBlock { [app] in
-            guard let app else { return }
-            app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", "settings"]
-            app.launch()
-            let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
-            if toggle.waitForExistence(timeout: 10), (toggle.value as? String) != before {
-                toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
-            }
-            app.terminate()
-        }
 
         toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
         let flipped = NSPredicate(format: "value != %@", before ?? "")
@@ -83,8 +52,7 @@ final class SaveFunctionalityTests: XCTestCase {
                                         timeout: 5), .completed, "the switch flips")
         let after = toggle.value as? String
 
-        app.terminate()
-        launch("settings")
+        relaunch(scene: "settings")
         let relaunched = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
         XCTAssertTrue(relaunched.waitForExistence(timeout: 15))
         XCTAssertEqual(relaunched.value as? String, after, "the choice survives a relaunch")

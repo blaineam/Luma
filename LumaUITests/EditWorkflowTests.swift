@@ -11,41 +11,13 @@
 
 import XCTest
 
-final class EditWorkflowTests: XCTestCase {
-
-    var app: XCUIApplication!
-
-    override func setUp() {
-        super.setUp()
-        continueAfterFailure = false
-        #if !targetEnvironment(macCatalyst)
-        // The Simulator's orientation outlives a test run. Another suite's
-        // launch tests (runsForEachTargetApplicationUIConfiguration) left the
-        // shared device in landscape, where these portrait layouts put the
-        // toolbar and the crop presets off-screen (11 failures, 2026-10-05).
-        XCUIDevice.shared.orientation = .portrait
-        #endif
-        app = XCUIApplication()
-    }
-
-    override func tearDown() {
-        app = nil
-        super.tearDown()
-    }
+final class EditWorkflowTests: LumaUITestCase {
 
     private func launch(_ scene: String) {
-        app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", scene]
-        app.launch()
+        launch(scene: scene)
     }
 
-    private func attachTree() {
-        let tree = XCTAttachment(string: app.debugDescription)
-        tree.name = "Accessibility tree"
-        tree.lifetime = .keepAlways
-        add(tree)
-    }
-
-    private func waitForEnabled(_ element: XCUIElement, _ enabled: Bool, timeout: TimeInterval = 10) -> Bool {
+    private func becomes(_ element: XCUIElement, enabled: Bool, timeout: TimeInterval = 10) -> Bool {
         let predicate = NSPredicate(format: "isEnabled == %@", NSNumber(value: enabled))
         return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)],
                                 timeout: timeout) == .completed
@@ -104,9 +76,9 @@ final class EditWorkflowTests: XCTestCase {
         }
         XCTAssertTrue(reset.isEnabled, "the scene opens on a worked edit")
         reset.tap()
-        XCTAssertTrue(waitForEnabled(reset, false), "after a reset there is nothing left to reset")
+        XCTAssertTrue(becomes(reset, enabled: false), "after a reset there is nothing left to reset")
         XCTAssertTrue(undo.isEnabled, "and the reset can be undone")
         undo.tap()
-        XCTAssertTrue(waitForEnabled(reset, true), "undo brings the edit back")
+        XCTAssertTrue(becomes(reset, enabled: true), "undo brings the edit back")
     }
 }
