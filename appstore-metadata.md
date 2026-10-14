@@ -98,11 +98,11 @@ photo editor,curves,masks,crop,retouch,color grading,style match,raw,cull,LUT
 Match a look you love — then keep every slider. Curves, masks, crop, retouch and culling, all on device.
 
 ## whats_new
-The App Store screenshots now show Luma in your own language.
+Optimized for iPhone Duo. Luma now has App Store screenshots made for iPhone Duo, in all nine languages.
 
-Apple's Files and Shortcuts apps are now called by their local names in every language Luma speaks.
+The welcome screen now looks finished for everyone: it no longer shows cards that are still developing, and it waits to read your photo library until you have given Luma access.
 
-Edit cards line up: the original and style thumbnails are now exactly as tall as the photo beside them at any window size, and they grow with the card on iPad and Mac.
+German no longer has leftover English: "Split Toning" and "Presets" are now "Teiltonung" and "Vorgaben".
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/

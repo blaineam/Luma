@@ -1,6 +1,10 @@
 # Changelog
 
-## 2.0.3 — unreleased
+## 2.0.3 — 2026-10-14
+
+### Added
+- **Optimized for iPhone Duo.** The App Store listing now carries iPhone Duo
+  screenshots in all nine languages.
 
 ### Fixed
 - **The welcome screen looks finished for everyone, not just in screenshots.**
