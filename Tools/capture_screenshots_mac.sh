@@ -21,12 +21,22 @@ GRAD=(141622 23263a 2b2440)
 # DerivedData in /tmp for the same reason.
 DD=/tmp/luma-mac-shots-dd
 
+# CAP_VM=1 runs the capture in the QA VM (isolated; no windows/defaults/display changes on this Mac), see
+# _shared/screenshots/capture-vm.sh. Proven in the guest (welcome, editor); the default. CAP_VM=0 forces this Mac.
+CAP_VM="${CAP_VM:-1}"
+if [ "$CAP_VM" = 1 ]; then
+  [ -f "$SHARED/capture-vm.sh" ] || { echo "✗ CAP_VM=1 but the shared lib has no VM mode (merge _shared capture-vm.sh, or run with CAP_VM=0 to use this Mac)" >&2; exit 1; }
+  source "$SHARED/capture-vm.sh"
+fi
+check_locked(){
 LOCKED=$(swift - <<'SWIFT' 2>/dev/null
 import CoreGraphics;import Foundation
 if let d=CGSessionCopyCurrentDictionary() as? [String:Any]{print(d["CGSSessionScreenIsLocked"] as? Int ?? 0)}else{print(0)}
 SWIFT
 )
 [ "$LOCKED" = "1" ] && { echo "✗ screen LOCKED"; exit 1; }
+return 0; }
+[ "$CAP_VM" = 1 ] || check_locked
 
 echo "• Building (Mac Catalyst)…"
 # Errors are fatal here. They used to be swallowed — `|| true` with stderr
@@ -48,6 +58,8 @@ codesign --force --deep --sign - "$CLEAN" >/dev/null 2>&1
 WIN=/tmp/luma_winongrad; swiftc -O "$SHARED/window-on-gradient.swift" -o "$WIN" 2>/dev/null
 
 OUT=docs/appstore-screenshots/mac; mkdir -p "$OUT/raw"
+# From here on (built on this Mac, compile only) everything runs in the QA VM, holding its lock.
+if [ "$CAP_VM" = 1 ]; then cap_vm_enable; check_locked; fi
 caffeinate -d -i -t 2400 & CAFF=$!
 findwid(){ swift - <<'SWIFT' 2>/dev/null
 import CoreGraphics;import Foundation
