@@ -188,6 +188,18 @@ enum PhotoStudioHandoff {
         return image
     }
 
+    /// A recipe another app left beside the pictures, for
+    /// `luma://apply-recipe?handoff=<id>` — the route for a recipe too big
+    /// to travel in a URL. Read once and removed.
+    static func claimRecipe(_ id: String) -> Data? {
+        guard isSafe(id), let container else { return nil }
+        let url = container.appendingPathComponent(folder, isDirectory: true)
+            .appendingPathComponent("\(id).recipe.json")
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        try? FileManager.default.removeItem(at: url)
+        return data
+    }
+
     /// The handoff id in a return URL, if it is one.
     static func returningHandoff(from url: URL) -> String? {
         guard url.scheme == returnScheme,

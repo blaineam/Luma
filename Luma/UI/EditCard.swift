@@ -43,6 +43,7 @@ struct EditCard: View {
     @State private var editorRequest: EditorRequest?
     @State private var saveFailure: String?
     @ObservedObject private var studioReturn = PhotoStudioReturn.shared
+    @ObservedObject private var recipeInbox = RecipeInbox.shared
     
     var body: some View {
         // The row modifiers sit on the outside, applying to both branches.
@@ -149,9 +150,13 @@ struct EditCard: View {
             .onAppear {
                 isVisible = true
                 adoptReturnedPicture()
+                adoptIncomingRecipe()
             }
             .onChange(of: studioReturn.returned?.card) { _, _ in
                 adoptReturnedPicture()
+            }
+            .onChange(of: recipeInbox.delivery?.card) { _, _ in
+                adoptIncomingRecipe()
             }
             // Bound to the value, not to a separate Bool: a
             // `.sheet(isPresented:)` whose content reads a *different* piece
@@ -318,6 +323,38 @@ struct EditCard: View {
         // photo; it swaps it in under the sliders you already set.
         if let open = editorRequest {
             editorRequest = EditorRequest(id: open.id, image: image, payload: open.payload)
+        }
+    }
+
+    /// Takes a recipe that arrived from outside — Ari, a Shortcut — onto
+    /// this card and opens the editor with it live on the sliders.
+    ///
+    /// The card takes the recipe at once, so the board shows the look even
+    /// if the editor is then dismissed; the editor opens on top because a
+    /// recipe written from a sentence is a starting point, and the sliders
+    /// are where it gets finished. The card's own framing stays: a crop
+    /// belongs to the photo it was drawn on.
+    private func adoptIncomingRecipe() {
+        guard let incoming = recipeInbox.take(for: editCardId),
+              let style = resultsModel.get(id: editCardId) else { return }
+        var recipe = incoming.recipe
+        recipe.geometry = style.recipe.geometry
+        let payload = LumaEditPayload(recipe: recipe,
+                                      styleTitle: incoming.title,
+                                      intensity: incoming.intensity)
+        LumaDiagnostics.log("card took recipe \(incoming.title): \(recipe.base.changedSliderCount) sliders; editor open: \(editorRequest != nil)",
+                            category: "recipe")
+        applyEditorResult(payload)
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let source = StudioSource.source(for: style,
+                                                   targetSize: CGSize(width: 2048, height: 2048))
+            else { return }
+            DispatchQueue.main.async {
+                // A new request, not a mutation of the open one: the editor
+                // builds its session once, so a changed recipe has to arrive
+                // as a fresh sheet.
+                editorRequest = EditorRequest(image: source, payload: payload)
+            }
         }
     }
 

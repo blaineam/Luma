@@ -48,6 +48,17 @@ final class MockEditPipeline: StyleEditPipelineProtocol {
         }
     }
 
+    private(set) var renderCallCount = 0
+    private(set) var lastRenderedRecipe: LumaRecipe?
+
+    func render(recipe: LumaRecipe, on edit: UIImage) throws -> UIImage {
+        renderCallCount += 1
+        lastRenderedRecipe = recipe
+        lastEditImage = edit
+        guard let result = developResult else { throw EditPipelineError.developFailed }
+        return result
+    }
+
     func develop(edit: UIImage, style: UIImage, intensity: Float) throws -> UIImage {
         developCallCount += 1
         lastIntensity = intensity
@@ -81,7 +92,7 @@ final class MockIntentConfirmer: IntentConfirming {
 
     struct Declined: Error {}
 
-    func confirmLatestPhoto(for intent: ApplyStyleIntent, message: String, thumbnailData: Data?) async throws {
+    func confirmLatestPhoto<Intent: AppIntent>(for intent: Intent, message: String, thumbnailData: Data?) async throws {
         confirmCallCount += 1
         lastMessage = message
         lastThumbnailData = thumbnailData
@@ -972,5 +983,167 @@ final class AppIntentsTests: XCTestCase {
         } catch {
             XCTFail("Wrong error type: \(error)")
         }
+    }
+}
+
+// MARK: - Recipe intents
+
+/// Apply Recipe, Save Recipe as Preset and Edit Recipe in Luma, over the
+/// same mocks: no Metal, no Photos, a scratch preset store.
+final class RecipeIntentsTests: XCTestCase {
+
+    private var mock: MockEditPipeline!
+    private var mockPhotoProvider: MockLatestPhotoProvider!
+    private var mockConfirmer: MockIntentConfirmer!
+    private var mockSaver: MockEditedPhotoSaver!
+
+    override func setUp() {
+        super.setUp()
+        mock = MockEditPipeline()
+        EditPipelineProvider.make = { [unowned self] in self.mock }
+        mockPhotoProvider = MockLatestPhotoProvider()
+        LatestPhotoProviderFactory.make = { [unowned self] in self.mockPhotoProvider }
+        mockConfirmer = MockIntentConfirmer()
+        IntentConfirmerFactory.make = { [unowned self] in self.mockConfirmer }
+        mockSaver = MockEditedPhotoSaver()
+        EditedPhotoSaverFactory.make = { [unowned self] in self.mockSaver }
+        for preset in PresetStore.all() { PresetStore.delete(preset.id) }
+    }
+
+    override func tearDown() {
+        EditPipelineProvider.make = { LumaEditPipeline() }
+        LatestPhotoProviderFactory.make = { PhotoKitLatestPhotoProvider() }
+        IntentConfirmerFactory.make = { SiriIntentConfirmer() }
+        EditedPhotoSaverFactory.make = { PhotoKitEditedPhotoSaver() }
+        for preset in PresetStore.all() { PresetStore.delete(preset.id) }
+        super.tearDown()
+    }
+
+    private func photoFile(name: String = "IMG_0100.heic") -> IntentFile {
+        let image = TestImageFactory.createSolidColorImage(color: .red, size: CGSize(width: 32, height: 32))
+        return IntentFile(data: image.jpegData(compressionQuality: 0.9)!, filename: name, type: .jpeg)
+    }
+
+    private let moodyFilm = #"{"name": "Moody Film", "exposure": -0.1, "contrast": 0.3, "saturation": -0.2, "grain": 0.4, "splitToning": {"shadowHue": 210, "shadowStrength": 0.25}}"#
+
+    func testApplyRecipe_rendersScaledRecipe_savesAndReturnsFile() async throws {
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+
+        let intent = ApplyRecipeIntent()
+        intent.photo = photoFile()
+        intent.recipe = moodyFilm
+        intent.intensity = 50
+
+        let result = try await intent.perform()
+
+        XCTAssertEqual(mock.renderCallCount, 1)
+        XCTAssertEqual(mock.developCallCount, 0, "a recipe is rendered, never solved")
+        XCTAssertEqual(mock.rankedMatchesCallCount, 0)
+        let rendered = try XCTUnwrap(mock.lastRenderedRecipe)
+        XCTAssertEqual(rendered.base.contrast, 0.15, accuracy: 1e-6, "Intensity scales the recipe, as the slider does")
+        XCTAssertEqual(rendered.base.grain, 0.2, accuracy: 1e-6)
+        XCTAssertEqual(rendered.base.splitToning.shadowHue, 210, "a hue is a direction, not an amount — it does not scale")
+        XCTAssertTrue(rendered.geometry.isIdentity)
+
+        let file = try XCTUnwrap(result.value)
+        XCTAssertEqual(file.filename, "IMG_0100 (Luma).jpg")
+        XCTAssertGreaterThan(file.data.count, 0)
+        XCTAssertEqual(mockSaver.saveCallCount, 1)
+        XCTAssertEqual(mockSaver.lastFilename, "IMG_0100 (Luma).jpg")
+        XCTAssertTrue(PresetStore.all().isEmpty, "no preset unless asked")
+        XCTAssertEqual(ApplyRecipeIntent.savedDialogMessage(title: "Moody Film", presetName: nil),
+                       "Developed with Moody Film and saved to your Photos.")
+        XCTAssertEqual(ApplyRecipeIntent.savedDialogMessage(title: "Moody Film", presetName: "Ari Moody"),
+                       "Developed with Moody Film, saved to your Photos, and kept as the preset Ari Moody.")
+    }
+
+    func testApplyRecipe_keepsPresetWhenNamed() async throws {
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        let intent = ApplyRecipeIntent()
+        intent.photo = photoFile()
+        intent.recipe = moodyFilm
+        intent.presetName = "Ari Moody"
+
+        _ = try await intent.perform()
+
+        let presets = PresetStore.all()
+        XCTAssertEqual(presets.map(\.name), ["Ari Moody"])
+        XCTAssertEqual(presets.first?.recipe.base.contrast ?? 0, 0.3, accuracy: 1e-6, "the preset is the whole recipe, not the scaled render")
+    }
+
+    func testApplyRecipe_badRecipe_failsBeforeTouchingPhotos() async {
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        let intent = ApplyRecipeIntent()
+        intent.recipe = #"{"contrast": 1.4}"#
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected a refusal")
+        } catch let error as RecipeIntentError {
+            guard case .badRecipe(let reason) = error else { return XCTFail("Wrong error: \(error)") }
+            XCTAssertEqual(reason, "contrast is 1.4, outside its range of -1…1.")
+        } catch {
+            XCTFail("Wrong error: \(error)")
+        }
+        XCTAssertEqual(mockPhotoProvider.fetchCallCount, 0)
+        XCTAssertEqual(mock.renderCallCount, 0)
+        XCTAssertEqual(mockSaver.saveCallCount, 0)
+    }
+
+    func testApplyRecipe_noPhoto_usesLatestBehindConfirmation() async throws {
+        mock.developResult = TestImageFactory.createSolidColorImage(color: .purple)
+        let image = TestImageFactory.createSolidColorImage(color: .orange, size: CGSize(width: 32, height: 32))
+        let data = image.jpegData(compressionQuality: 0.9)!
+        mockPhotoProvider.result = .success(LatestPhoto(data: data, filename: "IMG_0042.jpg", thumbnailData: data))
+
+        let intent = ApplyRecipeIntent()
+        intent.recipe = moodyFilm
+        let result = try await intent.perform()
+
+        XCTAssertEqual(mockConfirmer.confirmCallCount, 1)
+        XCTAssertEqual(mockConfirmer.lastMessage, "Develop your latest photo with Moody Film?")
+        XCTAssertEqual(result.value?.filename, "IMG_0042 (Luma).jpg")
+    }
+
+    func testSaveRecipePreset_listsUnderPresets() async throws {
+        let intent = SaveRecipePresetIntent()
+        intent.name = "  Golden Hour "
+        intent.recipe = #"{"warmth": 0.3, "vibrance": 0.2}"#
+
+        let result = try await intent.perform()
+
+        XCTAssertEqual(result.value, "Golden Hour")
+        let presets = PresetStore.all()
+        XCTAssertEqual(presets.map(\.name), ["Golden Hour"])
+        XCTAssertEqual(presets.first?.recipe.base.warmth ?? 0, 0.3, accuracy: 1e-6)
+    }
+
+    func testSaveRecipePreset_refusesEmptyNameAndBadRecipe() async {
+        let intent = SaveRecipePresetIntent()
+        intent.name = "   "
+        intent.recipe = #"{"warmth": 0.3}"#
+        do { _ = try await intent.perform(); XCTFail("Expected a refusal") } catch {}
+        XCTAssertTrue(PresetStore.all().isEmpty)
+
+        intent.name = "Bad"
+        intent.recipe = #"{"warmth": 3}"#
+        do { _ = try await intent.perform(); XCTFail("Expected a refusal") } catch {}
+        XCTAssertTrue(PresetStore.all().isEmpty)
+    }
+
+    @MainActor
+    func testEditRecipe_stagesTheRecipeForTheBoard() async throws {
+        defer { RecipeInbox.shared.clear() }
+        let intent = EditRecipeIntent()
+        intent.recipe = #"{"exposure": 0.2}"#
+        intent.name = "From Shortcuts"
+        intent.intensity = 70
+
+        _ = try await intent.perform()
+
+        let pending = try XCTUnwrap(RecipeInbox.shared.pending)
+        XCTAssertEqual(pending.name, "From Shortcuts")
+        XCTAssertEqual(pending.intensity, 70)
+        XCTAssertEqual(pending.recipe.base.exposure, 0.2, accuracy: 1e-6)
     }
 }

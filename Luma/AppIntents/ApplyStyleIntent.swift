@@ -210,14 +210,14 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
 /// `requestConfirmation`, tests substitute a recorder (the real call needs a
 /// live Siri/Shortcuts presentation context).
 protocol IntentConfirming {
-    func confirmLatestPhoto(for intent: ApplyStyleIntent, message: String, thumbnailData: Data?) async throws
+    func confirmLatestPhoto<Intent: AppIntent>(for intent: Intent, message: String, thumbnailData: Data?) async throws
 }
 
 /// Production confirmer: system confirmation with the latest-photo thumbnail
 /// as the snippet when one is available. Throws when the user declines,
 /// which cancels the intent — exactly what we want.
 struct SiriIntentConfirmer: IntentConfirming {
-    func confirmLatestPhoto(for intent: ApplyStyleIntent, message: String, thumbnailData: Data?) async throws {
+    func confirmLatestPhoto<Intent: AppIntent>(for intent: Intent, message: String, thumbnailData: Data?) async throws {
         try await intent.requestConfirmation(actionName: .continue, dialog: IntentDialog("\(message)")) {
             LatestPhotoSnippetView(thumbnailData: thumbnailData)
         }

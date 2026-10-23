@@ -28,6 +28,12 @@ struct ContentView: View {
     // an empty library) opens the app and asks for the edits picker, with
     // the chosen style (if any) carried along.
     @ObservedObject private var editPickerRouter = EditPickerRouter.shared
+    /// A recipe from outside — `luma://apply-recipe`, the Edit Recipe
+    /// shortcut — waiting for the board to say which card it lands on.
+    @ObservedObject private var recipeInbox = RecipeInbox.shared
+    /// The card the board should scroll to, so the card the recipe went to
+    /// is on screen to take it.
+    @State private var recipeCardToShow: UUID?
     @State private var isRefsLoading = false
     @State private var isEditsLoading = false
     @State private var isRefPickerPresented = false
@@ -291,11 +297,20 @@ struct ContentView: View {
                                 onAddPhotos: { refImages.isEmpty ? openStyles() : openEdits() },
                                 onOpenPrevious: { isDevelopedPickerPresented = true })
                 } else {
-                    List(resultsModel.results, id: \.id) { result in
-                        EditCard(editCardId: result.id, resultsModel: resultsModel, isRefPickerPresented: $isRefPickerPresented,updateOriginals: $updateOriginals,  intensityAdjustmentIsPresented: $intensityAdjustmentIsPresented, isDone: $isEditingDone)
+                    ScrollViewReader { proxy in
+                        List(resultsModel.results, id: \.id) { result in
+                            EditCard(editCardId: result.id, resultsModel: resultsModel, isRefPickerPresented: $isRefPickerPresented,updateOriginals: $updateOriginals,  intensityAdjustmentIsPresented: $intensityAdjustmentIsPresented, isDone: $isEditingDone)
+                        }
+                        .accessibilityIdentifier("board")
+                        .listStyle(PlainListStyle())
+                        // A row the list has not built cannot take a recipe;
+                        // bringing it on screen is what makes it exist.
+                        .onChange(of: recipeCardToShow) { _, card in
+                            guard let card else { return }
+                            withAnimation { proxy.scrollTo(card, anchor: .center) }
+                            recipeCardToShow = nil
+                        }
                     }
-                    .accessibilityIdentifier("board")
-                    .listStyle(PlainListStyle())
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -316,9 +331,26 @@ struct ContentView: View {
             // Cold launch from the intent fallback: the request may be set
             // before onChange is observing.
             handleEditPickerRequestIfNeeded()
+            routeIncomingRecipe()
         }
         .onChange(of: editPickerRouter.editPickerRequested) { _, _ in
             handleEditPickerRequestIfNeeded()
+        }
+        .onChange(of: recipeInbox.pending) { _, _ in
+            routeIncomingRecipe()
+        }
+        // A recipe that arrived before any photo was developed waits for
+        // the first one: the card's own match lands, then the recipe
+        // replaces it.
+        .onChange(of: developedCardIDs) { _, _ in
+            routeIncomingRecipe()
+        }
+        .alert("Couldn't Read the Recipe",
+               isPresented: Binding(get: { recipeInbox.failure != nil },
+                                    set: { if !$0 { recipeInbox.failure = nil } })) {
+            Button("OK", role: .cancel) { recipeInbox.failure = nil }
+        } message: {
+            Text(recipeInbox.failure ?? "")
         }
         .alert(isPresented: $showAlert) {
             Alert(title: Text(
@@ -621,6 +653,33 @@ struct ContentView: View {
             }
             develop(images)
         }
+    }
+
+    /// The cards a recipe could land on, in board order.
+    private var developedCardIDs: [UUID] {
+        resultsModel.results.filter(\.isDeveloped).map(\.id)
+    }
+
+    /// Chooses the card a waiting recipe belongs on: the selected card when
+    /// it is developed, else the newest developed one. With nothing to put
+    /// it on, asks for a photo and keeps the recipe for when it is ready.
+    func routeIncomingRecipe() {
+        guard recipeInbox.pending != nil else { return }
+        let developed = resultsModel.results.filter(\.isDeveloped)
+        let target = developed.first { $0.id == resultsModel.selectedId } ?? developed.last
+        if let target {
+            LumaDiagnostics.log("recipe routed to card \(target.id.uuidString.prefix(8))", category: "recipe")
+            recipeInbox.assign(to: target.id)
+            recipeCardToShow = target.id
+            return
+        }
+        // Nothing developed yet. A board with cards still matching will
+        // have one shortly; an empty board needs a photo first.
+        guard resultsModel.results.isEmpty, !isEditsPickerPresented else { return }
+        LumaDiagnostics.log("recipe waiting for a photo", category: "recipe")
+        alertMessage = String(localized: "Pick a photo and Luma will open it with the recipe applied.")
+        showAlert = true
+        openEdits()
     }
 
     /// Presents the edits picker when an App Intent asked for it (Siri

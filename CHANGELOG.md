@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.4 — unreleased
+
+### Added
+- **Recipes can come in, not just go out.** Luma has exported a look as
+  Lightroom XMP, a .cube LUT or JSON for a while; now it takes one. Three
+  new Shortcuts actions — **Apply Recipe** (develop a photo through a
+  recipe and get the file back, optionally keeping it as a preset), **Save
+  Recipe as Preset**, and **Edit Recipe in Luma** (open the editor on the
+  photo you are working on with the recipe live on every slider) — and a
+  URL, `luma://apply-recipe`, that does the same from another app. A
+  recipe is the sliders as JSON, in either Luma's own exported shape or a
+  readable one (`"colorMixer": {"blue": {"saturation": -0.3}}`), and a bad
+  one is refused with the field named rather than quietly clamped. The
+  photo's own framing is kept. `docs-recipe-intent.md` is the contract,
+  `docs-recipe-prompt.md` the version a language model is given.
+- **Ari can drive a look.** Ari's "Describe a Look for Luma" writes a
+  recipe from a sentence and opens it here; Luma renders it, and every
+  slider Ari set is yours to finish. Ari writes sliders, Luma renders
+  them — nobody is pretending the model saw the photo.
+
 ## 2.0.3 — 2026-10-14
 
 ### Added

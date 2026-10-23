@@ -37,7 +37,11 @@ struct LumaApp: App {
                 // back. The receiving side existed and was tested; nothing
                 // was listening for the URL, so Ari's Save opened Luma and
                 // the picture stayed in the shared container.
+                // luma://apply-recipe?recipe=… — a look written outside,
+                // by Ari or a Shortcut, landing on the current card's
+                // sliders. See docs-recipe-intent.md.
                 .onOpenURL { url in
+                    if RecipeInbox.shared.receive(url) { return }
                     let taken = PhotoStudioReturn.shared.receive(url)
                     LumaDiagnostics.log("opened \(url.host() ?? url.absoluteString) — picture \(taken ? "received" : "not received")",
                                         category: "studio")

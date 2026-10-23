@@ -59,6 +59,9 @@ protocol StyleEditPipelineProtocol {
     func rankedMatches(for edit: UIImage) throws -> [StyleMatch]
     /// Color-match + blend at the given intensity (0–100), returning the developed image.
     func develop(edit: UIImage, style: UIImage, intensity: Float) throws -> UIImage
+    /// Renders a recipe already decided — Apply Recipe's path, with no
+    /// solve. The recipe arrives scaled to its intensity.
+    func render(recipe: LumaRecipe, on edit: UIImage) throws -> UIImage
 }
 
 extension StyleEditPipelineProtocol {
@@ -87,6 +90,13 @@ final class LumaEditPipeline: StyleEditPipelineProtocol {
         return ImageMatcher()
             .findMatches(editImage: edit.scaleImage(toWidth: 256) ?? edit, styleImages: styles)
             .map { StyleMatch(id: $0.0, image: $0.1, score: $0.2) }
+    }
+
+    func render(recipe: LumaRecipe, on edit: UIImage) throws -> UIImage {
+        guard let developed = LumaRenderer.shared.render(recipe.sanitized(), on: edit, masks: MaskCache()) else {
+            throw EditPipelineError.developFailed
+        }
+        return developed
     }
 
     func develop(edit: UIImage, style: UIImage, intensity: Float) throws -> UIImage {
