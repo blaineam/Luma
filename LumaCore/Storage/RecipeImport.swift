@@ -65,12 +65,16 @@ public enum RecipeImport {
         public var name: String?
         /// Who sent it, for the editor's title when there is no name.
         public var source: String?
+        /// Also keep it under this name in the editor's Presets.
+        public var presetName: String?
 
-        public init(recipe: LumaRecipe, intensity: Float = 100, name: String? = nil, source: String? = nil) {
+        public init(recipe: LumaRecipe, intensity: Float = 100, name: String? = nil, source: String? = nil,
+                    presetName: String? = nil) {
             self.recipe = recipe
             self.intensity = intensity
             self.name = name
             self.source = source
+            self.presetName = presetName
         }
 
         /// What the editor shows above the sliders.
@@ -366,7 +370,9 @@ extension RecipeImport {
     ///   shared App Group container the Photo Studio handoff already uses,
     ///   for a full recipe with masks that would not fit a URL.
     ///
-    /// Plus `intensity` (0…100), `name`, and `source` (who sent it).
+    /// Plus `intensity` (0…100), `name`, `source` (who sent it), and
+    /// `preset` — `1` to keep the recipe under its name in Presets, or a
+    /// name to keep it under.
     public static let host = "apply-recipe"
 
     /// Nil when the URL is not an apply-recipe URL at all; throws when it
@@ -401,12 +407,17 @@ extension RecipeImport {
         if let name = value("name") {
             incoming.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        if let preset = value("preset")?.trimmingCharacters(in: .whitespacesAndNewlines), !preset.isEmpty {
+            let flags: Set<String> = ["1", "true", "yes"]
+            incoming.presetName = flags.contains(preset.lowercased()) ? incoming.title : preset
+        }
         return incoming
     }
 
     /// Builds the URL a caller opens. Here so the two ends cannot drift,
     /// and so a test can round-trip it.
-    public static func url(recipeJSON: String, intensity: Float? = nil, name: String? = nil, source: String? = nil) -> URL? {
+    public static func url(recipeJSON: String, intensity: Float? = nil, name: String? = nil, source: String? = nil,
+                           preset: String? = nil) -> URL? {
         var components = URLComponents()
         components.scheme = "luma"
         components.host = host
@@ -414,6 +425,7 @@ extension RecipeImport {
         if let intensity { items.append(URLQueryItem(name: "intensity", value: format(intensity))) }
         if let name, !name.isEmpty { items.append(URLQueryItem(name: "name", value: name)) }
         if let source, !source.isEmpty { items.append(URLQueryItem(name: "source", value: source)) }
+        if let preset, !preset.isEmpty { items.append(URLQueryItem(name: "preset", value: preset)) }
         components.queryItems = items
         return components.url
     }

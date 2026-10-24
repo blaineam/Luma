@@ -50,7 +50,17 @@ final class RecipeInbox: ObservableObject {
     /// Parks a recipe for the board. A newer arrival replaces an older one
     /// still waiting: the caller changed their mind, and two looks cannot
     /// both land on one photo.
+    ///
+    /// A recipe asked to be kept is kept now, not when a card takes it: the
+    /// preset is the caller's, whichever photo it ends up on.
     func stage(_ incoming: RecipeImport.Incoming) {
+        if let presetName = incoming.presetName {
+            var travelling = incoming.recipe
+            travelling.geometry = LumaGeometry()
+            if PresetStore.save(name: presetName, recipe: travelling) != nil {
+                LumaDiagnostics.log("kept as preset \(presetName)", category: "recipe")
+            }
+        }
         delivery = nil
         pending = incoming
     }

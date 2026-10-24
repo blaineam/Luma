@@ -147,6 +147,27 @@ final class RecipeImportTests: XCTestCase {
         XCTAssertEqual(incoming.source, "Ari")
     }
 
+    func testURL_presetFlagAndName() throws {
+        let json = #"{"exposure": 0.2}"#
+        let flagged = try XCTUnwrap(try RecipeImport.incoming(from: XCTUnwrap(RecipeImport.url(recipeJSON: json, name: "Golden Hour", preset: "1"))))
+        XCTAssertEqual(flagged.presetName, "Golden Hour", "preset=1 keeps it under the recipe's own title")
+        let named = try XCTUnwrap(try RecipeImport.incoming(from: XCTUnwrap(RecipeImport.url(recipeJSON: json, preset: "Mine"))))
+        XCTAssertEqual(named.presetName, "Mine")
+        let plain = try XCTUnwrap(try RecipeImport.incoming(from: XCTUnwrap(RecipeImport.url(recipeJSON: json))))
+        XCTAssertNil(plain.presetName)
+    }
+
+    @MainActor
+    func testInbox_keepsAPresetWhenAsked() throws {
+        for preset in PresetStore.all() { PresetStore.delete(preset.id) }
+        defer { for preset in PresetStore.all() { PresetStore.delete(preset.id) } }
+        let inbox = RecipeInbox()
+        inbox.receive(try XCTUnwrap(RecipeImport.url(recipeJSON: #"{"exposure": 0.2, "name": "Kept"}"#, source: "Ari", preset: "1")))
+        XCTAssertEqual(PresetStore.all().map(\.name), ["Kept"])
+        XCTAssertEqual(PresetStore.all().first?.recipe.base.exposure ?? 0, 0.2, accuracy: 1e-6)
+        XCTAssertNotNil(inbox.pending, "kept and still delivered to a card")
+    }
+
     func testURL_otherRoutesAreNotOurs() throws {
         XCTAssertNil(try RecipeImport.incoming(from: URL(string: "luma://photo-studio-return?handoff=abc")!))
         XCTAssertNil(try RecipeImport.incoming(from: URL(string: "ari://apply-recipe?recipe=%7B%7D")!))

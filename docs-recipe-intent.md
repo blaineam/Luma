@@ -36,6 +36,7 @@ messages (below).
 ```
 luma://apply-recipe?recipe=<percent-encoded JSON>&intensity=80&name=Moody%20Film&source=Ari
 luma://apply-recipe?handoff=<id>&source=Ari
+luma://apply-recipe?recipe=…&name=Moody%20Film&preset=1
 ```
 
 - `recipe` — the JSON, percent-encoded. A flat adjustments object is a few
@@ -51,6 +52,8 @@ luma://apply-recipe?handoff=<id>&source=Ari
 - `name` — what the editor calls the look (and the preset, if saved).
 - `source` — who sent it, for the title when there is no name ("Recipe
   from Ari").
+- `preset` — `1` keeps the recipe under its name in the editor's Presets
+  as soon as it arrives; any other value is the name to keep it under.
 
 What happens in Luma:
 
