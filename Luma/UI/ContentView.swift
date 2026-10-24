@@ -279,10 +279,17 @@ struct ContentView: View {
         } else if ScreenshotMode.isActive,
            let section = ScreenshotMode.editorSection,
            let image = ScreenshotMode.editorImage {
+            // The Ari door shows when Ari is installed, as it does on a real card; a
+            // capture never hands anything over.
             AdjustmentsEditorView(image: image,
                                   payload: LumaEditPayload(recipe: ScreenshotMode.editorRecipe),
                                   initialSection: section,
                                   selectsFirstSpot: section == .retouch,
+                                  photoStudio: PhotoStudioBridge(
+                                    isAvailable: PhotoStudioHandoff.isAvailable {
+                                        UIApplication.shared.canOpenURL($0)
+                                    },
+                                    handOff: { _ in }),
                                   onSave: { _ in })
         } else {
             mainContent
@@ -655,17 +662,20 @@ struct ContentView: View {
         }
     }
 
-    /// The cards a recipe could land on, in board order.
+    /// The cards a recipe could land on, in board order: developed ones,
+    /// and ones no style could be found for — a recipe is exactly what
+    /// such a card is missing, so it takes one straight away rather than
+    /// sitting at "No matching style" while the recipe waits.
     private var developedCardIDs: [UUID] {
-        resultsModel.results.filter(\.isDeveloped).map(\.id)
+        resultsModel.results.filter { $0.isDeveloped || $0.cantRef }.map(\.id)
     }
 
     /// Chooses the card a waiting recipe belongs on: the selected card when
-    /// it is developed, else the newest developed one. With nothing to put
-    /// it on, asks for a photo and keeps the recipe for when it is ready.
+    /// it is ready, else the newest ready one. With nothing to put it on,
+    /// asks for a photo and keeps the recipe for when it is ready.
     func routeIncomingRecipe() {
         guard recipeInbox.pending != nil else { return }
-        let developed = resultsModel.results.filter(\.isDeveloped)
+        let developed = resultsModel.results.filter { $0.isDeveloped || $0.cantRef }
         let target = developed.first { $0.id == resultsModel.selectedId } ?? developed.last
         if let target {
             LumaDiagnostics.log("recipe routed to card \(target.id.uuidString.prefix(8))", category: "recipe")
@@ -674,11 +684,13 @@ struct ContentView: View {
             return
         }
         // Nothing developed yet. A board with cards still matching will
-        // have one shortly; an empty board needs a photo first.
+        // have one shortly; an empty board needs a photo first, so the
+        // picker opens and the recipe lands on whatever is picked once it
+        // has developed. No alert in front of it: an alert and a sheet
+        // asked for in the same pass fight over presentation, and the
+        // sheet lost.
         guard resultsModel.results.isEmpty, !isEditsPickerPresented else { return }
         LumaDiagnostics.log("recipe waiting for a photo", category: "recipe")
-        alertMessage = String(localized: "Pick a photo and Luma will open it with the recipe applied.")
-        showAlert = true
         openEdits()
     }
 
