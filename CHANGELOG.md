@@ -3,6 +3,7 @@
 ## 2.0.4 — unreleased
 
 ### Added
+- **Screenshot mode shows the Ari door.** The Retouch panel staged for App Store captures now offers “Remove Something in Ari” when Ari is installed, as a real card does; the capture never hands a photo over.
 - **Recipes can come in, not just go out.** Luma has exported a look as
   Lightroom XMP, a .cube LUT or JSON for a while; now it takes one. Three
   new Shortcuts actions — **Apply Recipe** (develop a photo through a
