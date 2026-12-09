@@ -32,6 +32,7 @@ public enum RecipeImportError: Error, Equatable, LocalizedError {
     case outOfRange(field: String, value: Float, range: String)
     case wrongCount(field: String, expected: Int, actual: Int)
     case nothingToApply
+    case tooLarge(String)
 
     public var errorDescription: String? {
         switch self {
@@ -50,11 +51,21 @@ public enum RecipeImportError: Error, Equatable, LocalizedError {
             return "\(field) needs \(expected) values, not \(actual)."
         case .nothingToApply:
             return "The recipe doesn't change anything — every value is at its default."
+        case .tooLarge(let what):
+            return "The recipe is too large: \(what)."
         }
     }
 }
 
 public enum RecipeImport {
+
+    /// Ceilings on what any app on the device can push in through the
+    /// `luma://apply-recipe` URL or the shared-container handoff file. A real
+    /// recipe is a few KB; a mask-heavy one well under these.
+    public static let maximumRecipeBytes = 1_000_000
+    public static let maximumLayers = 32
+    public static let maximumRetouchSpots = 200
+    public static let maximumNameLength = 80
 
     /// What came with the recipe besides the sliders.
     public struct Incoming: Equatable, Sendable {
@@ -120,6 +131,7 @@ public enum RecipeImport {
     /// Either may add `intensity` (0…100) and `name`. Missing keys mean
     /// "untouched"; unknown keys and out-of-range values are errors.
     public static func decode(_ data: Data, source: String? = nil) throws -> Incoming {
+        guard data.count <= maximumRecipeBytes else { throw RecipeImportError.tooLarge("over \(maximumRecipeBytes / 1000) KB") }
         let parsed: Any
         do {
             parsed = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
@@ -138,7 +150,7 @@ public enum RecipeImport {
         if let raw = object.removeValue(forKey: "name") {
             guard let text = raw as? String else { throw RecipeImportError.wrongType(field: "name", expected: "text") }
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            name = trimmed.isEmpty ? nil : trimmed
+            name = trimmed.isEmpty ? nil : String(trimmed.prefix(maximumNameLength))
         }
         for key in envelopeKeys { object.removeValue(forKey: key) }
 
@@ -164,6 +176,15 @@ public enum RecipeImport {
         }
 
         try validate(recipe.base)
+        guard recipe.layers.count <= maximumLayers else {
+            throw RecipeImportError.tooLarge("\(recipe.layers.count) layers, at most \(maximumLayers)")
+        }
+        guard recipe.retouch.count <= maximumRetouchSpots else {
+            throw RecipeImportError.tooLarge("\(recipe.retouch.count) retouch spots, at most \(maximumRetouchSpots)")
+        }
+        // Layers, retouch and geometry arrive through plain Codable, which
+        // range-checks nothing: clamp them as the preset path already does.
+        let recipe = recipe.sanitized()
         guard !recipe.isIdentity else { throw RecipeImportError.nothingToApply }
         return Incoming(recipe: recipe, intensity: intensity, name: name, source: source)
     }
@@ -387,6 +408,7 @@ extension RecipeImport {
         let source = value("source")
         var incoming: Incoming
         if let json = value("recipe") {
+            guard json.utf8.count <= maximumRecipeBytes else { throw RecipeImportError.tooLarge("over \(maximumRecipeBytes / 1000) KB") }
             incoming = try decode(json, source: source)
         } else if let id = value("handoff") {
             guard let data = PhotoStudioHandoff.claimRecipe(id) else { throw RecipeImportError.notJSON }
@@ -405,11 +427,11 @@ extension RecipeImport {
             incoming.intensity = intensity
         }
         if let name = value("name") {
-            incoming.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            incoming.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maximumNameLength))
         }
         if let preset = value("preset")?.trimmingCharacters(in: .whitespacesAndNewlines), !preset.isEmpty {
             let flags: Set<String> = ["1", "true", "yes"]
-            incoming.presetName = flags.contains(preset.lowercased()) ? incoming.title : preset
+            incoming.presetName = flags.contains(preset.lowercased()) ? incoming.title : String(preset.prefix(maximumNameLength))
         }
         return incoming
     }

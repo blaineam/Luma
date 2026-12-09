@@ -1,4 +1,34 @@
-# Luma iOS App - Security Audit Report
+# Luma Security Audit (2026-12 re-audit)
+
+- **Last audit:** 2026-12-09 (AI-assisted, Claude, iterative loop; static review only, no builds run)
+- **Audited commit:** 4ceb7ad131be9de0359a5ccb06fa50c6cb8a2605
+- **Result:** clean after 2 passes (fixes unverified by build, see Needs QA build)
+- **Method:** AUDIT-PROMPT.md checklist + fix-until-clean loop
+
+Surface: offline photo editor. No network code, no URLSession, no WebView, no ATS exceptions, no secrets in tree or history (154 commits scanned for key/token patterns and key/cert file types). Entitlements minimal (App Sandbox on the extension, app groups, KVS). Earlier April findings (file protection, clipboard expiry, log privacy, iCloud metadata encryption with Keychain key) verified fixed in code.
+
+## Findings fixed
+| # | Severity | Area | Summary |
+|---|----------|------|---------|
+| 1 | Medium | URL scheme / DoS | `luma://apply-recipe` and the handoff file accepted unbounded JSON, layers and retouch spots; now capped (1 MB, 32, 200, 80-char names) and full recipes are clamped via `sanitized()` |
+| 2 | Low | URL scheme | Any app could grow Presets without bound via `preset=`; capped at 500 |
+| 3 | Low | Data exposure | Photo Studio handoff photo/manifest and diagnostics log had no file protection; now complete-until-first-auth |
+| 4 | Low | Logging | Diagnostics logged full text of unknown incoming URLs publicly; now host only |
+
+## Accepted risks (do not re-raise)
+- `luma://apply-recipe` is deliberately open to any app (documented contract); mitigated by validation and caps.
+- Handoff via shared app group with Ari is by design; ids are validated hex before any delete.
+
+## Owner action required
+- None.
+
+## Needs QA build
+- Compile and run LumaTests (new RecipeImportTests hostile-input cases); confirm Ari round trip still works with the protected handoff files.
+
+---
+
+# Previous report (2026-04-06)
+
 
 **Date:** 2026-04-06
 **Scope:** Full codebase review of the Luma iOS photo editing application

@@ -43,7 +43,8 @@ struct LumaApp: App {
                 .onOpenURL { url in
                     if RecipeInbox.shared.receive(url) { return }
                     let taken = PhotoStudioReturn.shared.receive(url)
-                    LumaDiagnostics.log("opened \(url.host() ?? url.absoluteString) — picture \(taken ? "received" : "not received")",
+                    // Host only: the rest of a URL from another app can carry a recipe or an id.
+                    LumaDiagnostics.log("opened \(url.host() ?? "unknown host") — picture \(taken ? "received" : "not received")",
                                         category: "studio")
                 }
         }

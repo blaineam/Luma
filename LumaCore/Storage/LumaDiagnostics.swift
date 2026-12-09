@@ -57,13 +57,13 @@ enum LumaDiagnostics {
                 try? handle.write(contentsOf: data)
             } else {
                 try? manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? data.write(to: url)
+                try? data.write(to: url, options: [.completeFileProtectionUntilFirstUserAuthentication])
             }
             // Trim from the front once it grows past the cap.
             if let size = try? manager.attributesOfItem(atPath: url.path)[.size] as? Int, size > maximumBytes,
                let contents = try? String(contentsOf: url, encoding: .utf8) {
                 let kept = contents.suffix(maximumBytes / 2)
-                try? kept.write(to: url, atomically: true, encoding: .utf8)
+                try? Data(kept.utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }
         }
     }

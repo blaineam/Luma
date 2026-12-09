@@ -154,9 +154,11 @@ enum PhotoStudioHandoff {
             let manifest = Manifest(assetIdentifier: assetIdentifier,
                                     intent: intent,
                                     returnURL: "\(returnScheme)://photo-studio-return?handoff=\(id)")
-            try data.write(to: directory.appendingPathComponent("\(id).heic"))
+            try data.write(to: directory.appendingPathComponent("\(id).heic"),
+                           options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             try Self.manifestEncoder.encode(manifest)
-                .write(to: directory.appendingPathComponent("\(id).json"))
+                .write(to: directory.appendingPathComponent("\(id).json"),
+                       options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
 
             guard var components = URLComponents(string: "\(scheme)://photo-studio") else {
                 throw HandoffError.unavailable
@@ -195,8 +197,12 @@ enum PhotoStudioHandoff {
         guard isSafe(id), let container else { return nil }
         let url = container.appendingPathComponent(folder, isDirectory: true)
             .appendingPathComponent("\(id).recipe.json")
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        try? FileManager.default.removeItem(at: url)
+        // Size first: any app in the group can leave this file, and it is
+        // read whole into memory.
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard size <= RecipeImport.maximumRecipeBytes,
+              let data = try? Data(contentsOf: url) else { return nil }
         return data
     }
 

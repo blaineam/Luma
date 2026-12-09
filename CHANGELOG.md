@@ -2,6 +2,10 @@
 
 ## 2.0.4 — unreleased
 
+### Security
+- Incoming recipes (`luma://apply-recipe`, the shared-container handoff) are size-capped (1 MB, 32 layers, 200 retouch spots, 80-character names), their masks, retouch spots and framing are clamped before use, and the preset list is bounded, so another app on the device cannot exhaust memory or flood Presets.
+- Photo Studio handoff files and the diagnostics log are written with file protection; the diagnostics log no longer records the full text of an unknown URL, only its host.
+
 ### Added
 - **Screenshot mode shows the Ari door.** The Retouch panel staged for App Store captures now offers “Remove Something in Ari” when Ari is installed, as a real card does; the capture never hands a photo over.
 - **Recipes can come in, not just go out.** Luma has exported a look as

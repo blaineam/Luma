@@ -33,6 +33,7 @@ enum PresetStore {
 
     private static let fileName = "presets.json"
     private static let lock = NSLock()
+    static let maximumPresets = 500
 
     private static var fileURL: URL {
         LumaStorage.root
@@ -60,6 +61,11 @@ enum PresetStore {
         guard !trimmed.isEmpty else { return nil }
 
         var presets = all()
+        // `luma://apply-recipe?preset=` can reach here from any app, so the
+        // list is bounded: replacing a name is fine, growing past the cap
+        // is not.
+        let replacing = presets.contains { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }
+        guard replacing || presets.count < maximumPresets else { return nil }
         // Saving over a name replaces it rather than making a second entry
         // with the same label, which nobody can tell apart afterwards.
         let preset = LumaPreset(name: trimmed, recipe: recipe.sanitized())

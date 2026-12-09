@@ -245,4 +245,28 @@ final class RecipeImportTests: XCTestCase {
         XCTAssertNil(inbox.delivery, "the earlier delivery is withdrawn")
         XCTAssertEqual(inbox.pending?.name, "Second")
     }
+
+    // MARK: - Hostile input
+
+    func testOversizedRecipeIsRefused() {
+        let padding = String(repeating: "a", count: RecipeImport.maximumRecipeBytes)
+        XCTAssertThrowsError(try RecipeImport.decode(#"{"exposure": 0.2, "name": ""# + padding + #""}"#)) {
+            guard case RecipeImportError.tooLarge = $0 else { return XCTFail("\($0)") }
+        }
+    }
+
+    func testTooManyLayersAreRefused() {
+        let layers = Array(repeating: MaskedLayer(mask: LumaMask(kind: .linearGradient)), count: RecipeImport.maximumLayers + 1)
+        var recipe = LumaRecipe(); recipe.base.exposure = 0.2; recipe.layers = layers
+        let data = try! JSONEncoder().encode(recipe)
+        XCTAssertThrowsError(try RecipeImport.decode(data)) {
+            guard case RecipeImportError.tooLarge = $0 else { return XCTFail("\($0)") }
+        }
+    }
+
+    func testNameIsCapped() throws {
+        let long = String(repeating: "x", count: 500)
+        let incoming = try RecipeImport.decode(#"{"exposure": 0.2, "name": ""# + long + #""}"#)
+        XCTAssertEqual(incoming.name?.count, RecipeImport.maximumNameLength)
+    }
 }
