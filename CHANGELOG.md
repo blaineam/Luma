@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.4 — unreleased
+## 2.0.4 — 2026-12-09
 
 ### Security
 - Incoming recipes (`luma://apply-recipe`, the shared-container handoff) are size-capped (1 MB, 32 layers, 200 retouch spots, 80-character names), their masks, retouch spots and framing are clamped before use, and the preset list is bounded, so another app on the device cannot exhaust memory or flood Presets.

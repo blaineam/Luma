@@ -98,7 +98,7 @@ photo editor,curves,masks,crop,retouch,color grading,style match,raw,cull,LUT
 Match a look you love — then keep every slider. Curves, masks, crop, retouch and culling, all on device.
 
 ## whats_new
-Optimized for iPhone Duo. Luma now has App Store screenshots made for iPhone Duo, in all nine languages.
+New: Shortcuts actions Apply Recipe, Save Recipe as Preset and Edit Recipe in Luma, plus a luma://apply-recipe link, let you bring a look into Luma from another app, and Ari can now draft a look for you to finish. Security and stability: recipes, shared photos and the diagnostics log are now size-limited and validated, and a photo handed to Ari is cleared if never collected.
 
 The welcome screen now looks finished for everyone: it no longer shows cards that are still developing, and it waits to read your photo library until you have given Luma access.
 
