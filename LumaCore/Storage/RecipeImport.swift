@@ -41,7 +41,8 @@ public enum RecipeImportError: Error, Equatable, LocalizedError {
         case .notAnObject:
             return "The recipe must be a JSON object of Luma adjustments."
         case .unknownKeys(let keys):
-            let list = keys.joined(separator: ", ")
+            // The keys are the caller's text: bound what is echoed back.
+            let list = keys.prefix(8).map { String($0.prefix(40)) }.joined(separator: ", ")
             return "Unknown recipe field\(keys.count == 1 ? "" : "s"): \(list). Luma's sliders are \(RecipeImport.sliderKeys.joined(separator: ", ")); plus blackAndWhite, curves, colorMixer, splitToning."
         case .wrongType(let field, let expected):
             return "\(field) must be \(expected)."
@@ -405,7 +406,7 @@ extension RecipeImport {
             items.first(where: { $0.name == name })?.value.flatMap { $0.isEmpty ? nil : $0 }
         }
 
-        let source = value("source")
+        let source = value("source").map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maximumNameLength)) }
         var incoming: Incoming
         if let json = value("recipe") {
             guard json.utf8.count <= maximumRecipeBytes else { throw RecipeImportError.tooLarge("over \(maximumRecipeBytes / 1000) KB") }

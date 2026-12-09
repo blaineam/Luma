@@ -269,4 +269,19 @@ final class RecipeImportTests: XCTestCase {
         let incoming = try RecipeImport.decode(#"{"exposure": 0.2, "name": ""# + long + #""}"#)
         XCTAssertEqual(incoming.name?.count, RecipeImport.maximumNameLength)
     }
+
+    func testSourceIsCapped() throws {
+        let json = #"{"exposure": 0.2}"#
+        let long = String(repeating: "s", count: 5000)
+        var components = URLComponents(string: "luma://apply-recipe")!
+        components.queryItems = [URLQueryItem(name: "recipe", value: json), URLQueryItem(name: "source", value: long)]
+        let incoming = try XCTUnwrap(try RecipeImport.incoming(from: try XCTUnwrap(components.url)))
+        XCTAssertEqual(incoming.source?.count, RecipeImport.maximumNameLength)
+    }
+
+    func testUnknownKeyErrorDoesNotEchoUnboundedText() {
+        let keys = (0..<50).map { String(repeating: "k", count: 500) + "\($0)" }
+        let text = RecipeImportError.unknownKeys(keys).errorDescription ?? ""
+        XCTAssertLessThan(text.count, 1500)
+    }
 }

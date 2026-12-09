@@ -108,4 +108,49 @@ final class LumaEditPayloadTests: XCTestCase {
         XCTAssertEqual(recipe.base, sampleAdjustments())
         XCTAssertTrue(recipe.layers.isEmpty)
     }
+
+    // MARK: - Hostile payloads (adjustment data rides along with shared photos)
+
+    private func adjustmentData(_ recipe: LumaRecipe) throws -> PHAdjustmentData {
+        let payload = LumaEditPayload(recipe: recipe)
+        return try XCTUnwrap(payload.adjustmentData())
+    }
+
+    func testPayloadWithAbsurdLayerCountIsIgnored() throws {
+        var recipe = LumaRecipe(); recipe.base.exposure = 0.2
+        recipe.layers = Array(repeating: MaskedLayer(mask: LumaMask(kind: .linearGradient)),
+                              count: LumaRecipe.storedLayerLimit + 1)
+        XCTAssertNil(LumaEditPayload.decode(try adjustmentData(recipe)))
+    }
+
+    func testPayloadWithAbsurdRetouchCountIsIgnored() throws {
+        var recipe = LumaRecipe(); recipe.base.exposure = 0.2
+        recipe.retouch = Array(repeating: HealSpot(center: NormalizedPoint(x: 0.5, y: 0.5)),
+                               count: LumaRecipe.storedRetouchLimit + 1)
+        XCTAssertNil(LumaEditPayload.decode(try adjustmentData(recipe)))
+    }
+
+    func testOrdinaryMaskedEditStillDecodes() throws {
+        var recipe = LumaRecipe(); recipe.base.exposure = 0.2
+        var layer = MaskedLayer(mask: LumaMask(kind: .linearGradient))
+        layer.adjustments.exposure = 0.3
+        recipe.layers = Array(repeating: layer, count: 40)
+        XCTAssertEqual(LumaEditPayload.decode(try adjustmentData(recipe))?.recipe.layers.count, 40)
+    }
+
+    func testOversizedPayloadIsIgnored() {
+        let data = PHAdjustmentData(formatIdentifier: LumaEditPayload.formatIdentifier,
+                                    formatVersion: LumaEditPayload.formatVersion,
+                                    data: Data(count: LumaEditPayload.maximumPayloadBytes + 1))
+        XCTAssertNil(LumaEditPayload.decode(data))
+    }
+
+    func testStyleLabelsAreBounded() throws {
+        let payload = LumaEditPayload(recipe: LumaRecipe(base: sampleAdjustments()),
+                                      styleIdentifier: String(repeating: "a", count: 5000),
+                                      styleTitle: String(repeating: "t", count: 5000))
+        let decoded = try XCTUnwrap(LumaEditPayload.decode(try XCTUnwrap(payload.adjustmentData())))
+        XCTAssertEqual(decoded.styleTitle?.count, LumaEditPayload.maximumLabelLength)
+        XCTAssertEqual(decoded.styleIdentifier?.count, LumaEditPayload.maximumLabelLength)
+    }
 }

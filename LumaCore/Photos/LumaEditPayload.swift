@@ -148,14 +148,29 @@ struct LumaEditPayload: Codable, Equatable {
         return data.formatIdentifier == formatIdentifier && readableVersions.contains(data.formatVersion)
     }
 
+    /// Adjustment data travels with a photo, so a photo shared by someone
+    /// else can carry a payload this build did not write.
+    static let maximumPayloadBytes = 4_000_000
+    static let maximumLabelLength = 200
+
     static func decode(_ adjustmentData: PHAdjustmentData?) -> LumaEditPayload? {
         guard canDecode(adjustmentData), let adjustmentData else { return nil }
+        guard adjustmentData.data.count <= maximumPayloadBytes else {
+            logger.error("Luma adjustment payload too large; ignored")
+            return nil
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard var payload = try? decoder.decode(LumaEditPayload.self, from: adjustmentData.data) else {
             logger.error("Luma adjustment payload present but undecodable")
             return nil
         }
+        guard payload.recipe.isWithinStoredLimits else {
+            logger.error("Luma adjustment payload has too many layers or spots; ignored")
+            return nil
+        }
+        payload.styleIdentifier = payload.styleIdentifier.map { String($0.prefix(maximumLabelLength)) }
+        payload.styleTitle = payload.styleTitle.map { String($0.prefix(maximumLabelLength)) }
         payload.recipe = payload.recipe.sanitized()
         payload.intensity = LumaAdjustments.clamp(payload.intensity, 0, 100)
         return payload

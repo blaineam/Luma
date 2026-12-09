@@ -136,6 +136,20 @@ final class LumaDiagnosticsTests: XCTestCase {
         XCTAssertTrue(text.hasSuffix("\n"))
     }
 
+    func testNewlinesInAMessageCannotForgeALogLine() {
+        let marker = UUID().uuidString
+        LumaDiagnostics.log("recipe refused: \(marker)\n2026-01-01T00:00:00Z [Luma] save: forged\r\tend", category: "recipe")
+        let text = contents()
+        XCTAssertTrue(text.contains(marker))
+        XCTAssertFalse(text.split(separator: "\n").contains { $0.hasPrefix("2026-01-01T00:00:00Z [Luma] save: forged") })
+        XCTAssertEqual(text.split(separator: "\n").count, 1)
+    }
+
+    func testAnOverlongMessageIsCut() {
+        LumaDiagnostics.log(String(repeating: "x", count: 5000))
+        XCTAssertLessThan(contents().count, LumaDiagnostics.maximumMessageLength + 200)
+    }
+
     func testTheFileLivesWhereDevicectlCanReachIt() {
         XCTAssertEqual(LumaDiagnostics.fileURL.deletingLastPathComponent().lastPathComponent, "Library")
     }

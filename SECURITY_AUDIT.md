@@ -14,10 +14,17 @@ Surface: offline photo editor. No network code, no URLSession, no WebView, no AT
 | 2 | Low | URL scheme | Any app could grow Presets without bound via `preset=`; capped at 500 |
 | 3 | Low | Data exposure | Photo Studio handoff photo/manifest and diagnostics log had no file protection; now complete-until-first-auth |
 | 4 | Low | Logging | Diagnostics logged full text of unknown incoming URLs publicly; now host only |
+| 5 | Low | DoS (second audit) | Adjustment data carried by a shared/AirDropped photo, the recipe clipboard and the metadata mirror decoded with no layer/retouch/size bound; now 4 MB / 128 layers / 1000 spots, labels capped |
+| 6 | Low | Logging (second audit) | Attacker-chosen text (recipe name, `source`, unknown keys) reached the diagnostics file unbounded and could forge log lines; entries are now one bounded line, `source` capped, error echo bounded |
+| 7 | Low | Data retention (second audit) | A photo handed to Ari and never collected stayed in the shared container until the next handoff; swept at launch |
+| 8 | Low | Reliability (second audit) | Keychain failure produced an ephemeral key that encrypted iCloud metadata nobody could read back; now no write |
 
 ## Accepted risks (do not re-raise)
 - `luma://apply-recipe` is deliberately open to any app (documented contract); mitigated by validation and caps.
 - Handoff via shared app group with Ari is by design; ids are validated hex before any delete.
+
+## Second independent audit (2026-12-09)
+Earlier fixes 1-4 reviewed and hold: caps (32 layers, 200 spots, 1 MB) are well above anything the editor produces, `sanitized()` ranges match the editor's slider ranges, so legitimate recipes are not altered. Not changed, owner may want to know: (a) the Keychain key for the iCloud metadata mirror is `ThisDeviceOnly`, so mirror entries written on one device cannot be read on another (functional, not a leak; making it synchronizable would be a migration); (b) the style library (titles, keywords, thumbnails of reference photos) is donated to Spotlight by design.
 
 ## Owner action required
 - None.

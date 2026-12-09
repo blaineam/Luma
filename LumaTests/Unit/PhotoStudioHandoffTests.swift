@@ -88,6 +88,25 @@ final class PhotoStudioHandoffTests: XCTestCase {
     }
 
     /// Availability is container AND the other app, never one of them.
+    /// A photo sent to Ari and never collected must not wait for the next
+    /// handoff to be cleared: the launch sweep removes it once it is old.
+    func testLaunchSweepClearsAnAbandonedHandoffButKeepsAFreshOne() throws {
+        let folder = try XCTUnwrap(container).appendingPathComponent("PhotoStudioHandoff", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let old = folder.appendingPathComponent("aaaa.heic")
+        let fresh = folder.appendingPathComponent("bbbb.heic")
+        try Data([1]).write(to: old)
+        try Data([1]).write(to: fresh)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-PhotoStudioHandoff.lifetime - 60)],
+            ofItemAtPath: old.path)
+
+        PhotoStudioHandoff.sweepExpired()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.path))
+    }
+
     func testAvailabilityNeedsBothHalves() throws {
         XCTAssertTrue(PhotoStudioHandoff.isAvailable { _ in true })
         XCTAssertFalse(PhotoStudioHandoff.isAvailable { _ in false },

@@ -126,6 +126,7 @@ enum RecipeClipboard {
     static func paste() -> LumaRecipe? {
         guard let data = try? Data(contentsOf: fileURL),
               let recipe = try? JSONDecoder().decode(LumaRecipe.self, from: data) else { return nil }
+        guard recipe.isWithinStoredLimits else { return nil }
         return recipe.sanitized()
     }
 

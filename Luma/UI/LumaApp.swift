@@ -22,6 +22,9 @@ struct LumaApp: App {
         // done, and only the app can do it (the extension has its own,
         // unrelated Documents directory).
         LumaStorage.migrateLegacyDocumentsIfNeeded()
+        // A photo handed to Ari and never collected does not stay in the
+        // shared container past its hour.
+        PhotoStudioHandoff.sweepExpired()
 
         // Track app launch for rating prompt
         if !UITestMode.isActive {

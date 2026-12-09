@@ -237,6 +237,17 @@ enum PhotoStudioHandoff {
         return encoder
     }()
 
+    /// Clears handed-over photos that have outlived `lifetime`, without
+    /// sending anything. `prepare` only sweeps when another handoff starts, so
+    /// a photo sent to Ari and abandoned would otherwise sit in the shared
+    /// container — a full-resolution original, location data included — until
+    /// the next handoff, which may be never. The app calls this at launch.
+    static func sweepExpired() {
+        guard !UITestMode.isActive, !LumaStorage.isHostingTests || containerOverride != nil,
+              let container else { return }
+        sweep(container.appendingPathComponent(folder, isDirectory: true))
+    }
+
     /// Removes handovers old enough that nobody is coming back for them.
     private static func sweep(_ directory: URL) {
         guard let entries = try? FileManager.default.contentsOfDirectory(

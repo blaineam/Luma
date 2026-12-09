@@ -5,6 +5,10 @@
 ### Security
 - Incoming recipes (`luma://apply-recipe`, the shared-container handoff) are size-capped (1 MB, 32 layers, 200 retouch spots, 80-character names), their masks, retouch spots and framing are clamped before use, and the preset list is bounded, so another app on the device cannot exhaust memory or flood Presets.
 - Photo Studio handoff files and the diagnostics log are written with file protection; the diagnostics log no longer records the full text of an unknown URL, only its host.
+- Adjustment data read from a photo (which can arrive shared or AirDropped from someone else), and the recipe clipboard, are bounded (4 MB, 128 layers, 1000 retouch spots) so a crafted edit cannot stall the editor or the Photos extension; style labels read from it are length-capped.
+- The diagnostics log writes one bounded line per entry (control characters flattened, 400 characters), so text from an incoming URL cannot forge log lines; `source` from a URL is capped like `name`, and an unknown-field error no longer echoes unbounded text.
+- A photo handed to Ari and never collected is now cleared at the next launch once it is an hour old, rather than waiting for another handoff.
+- The iCloud edit-metadata mirror no longer encrypts under a throwaway key when the Keychain is briefly unavailable (which made what it wrote unreadable); it skips the write instead.
 
 ### Added
 - **Screenshot mode shows the Ari door.** The Retouch panel staged for App Store captures now offers “Remove Something in Ari” when Ari is installed, as a real card does; the capture never hands a photo over.

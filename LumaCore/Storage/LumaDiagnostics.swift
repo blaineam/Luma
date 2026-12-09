@@ -41,7 +41,19 @@ enum LumaDiagnostics {
         queue.sync {}
     }
 
+    /// Longest single entry. Messages can carry text a caller chose (a recipe
+    /// name, a rejected field), and the file is a 64 KB breadcrumb trail.
+    static let maximumMessageLength = 400
+
+    /// One line, bounded: a newline in a caller's text would otherwise start
+    /// a forged log entry, and control characters have no place in the file.
+    static func cleaned(_ message: String) -> String {
+        let flat = String(message.unicodeScalars.map { $0.properties.generalCategory == .control ? " " : Character($0) })
+        return flat.count > maximumMessageLength ? String(flat.prefix(maximumMessageLength)) + "…" : flat
+    }
+
     static func log(_ message: String, category: String = "save") {
+        let message = cleaned(message)
         logger.log("\(category, privacy: .public): \(message, privacy: .public)")
         let process = ProcessInfo.processInfo.processName
         let stamp = ISO8601DateFormatter().string(from: Date())

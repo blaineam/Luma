@@ -101,9 +101,14 @@ class PhotoLibraryManager {
     static let kvsQueue = DispatchQueue(label: "com.blainemiller.Luma.kvsQueue")
 
     /// Returns a persistent symmetric key stored in the Keychain, creating one if needed.
-    private func getOrCreateEncryptionKey() -> SymmetricKey {
+    ///
+    /// Nil when the Keychain cannot be used right now (device locked, a
+    /// transient error). The old fallback — an ephemeral key — encrypted the
+    /// metadata under a key that was then thrown away, which turned a
+    /// momentary failure into permanent loss of what was written.
+    private func getOrCreateEncryptionKey() -> SymmetricKey? {
         if let encryptionKeyProvider { return encryptionKeyProvider() }
-        return Self.keychainQueue.sync {
+        return Self.keychainQueue.sync { () -> SymmetricKey? in
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: Self.encryptionKeyTag,
@@ -114,8 +119,9 @@ class PhotoLibraryManager {
             if status == errSecSuccess, let data = result as? Data {
                 return SymmetricKey(data: data)
             }
-            if status != errSecItemNotFound {
-                logger.error("Keychain lookup failed with status \(status, privacy: .public), generating ephemeral key")
+            guard status == errSecItemNotFound else {
+                logger.error("Keychain lookup failed with status \(status, privacy: .public); metadata not touched")
+                return nil
             }
             // Generate a new key
             let newKey = SymmetricKey(size: .bits256)
@@ -127,8 +133,9 @@ class PhotoLibraryManager {
                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             ]
             let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
-            if addStatus != errSecSuccess {
+            guard addStatus == errSecSuccess else {
                 logger.error("Failed to store encryption key in Keychain, status: \(addStatus, privacy: .public)")
+                return nil
             }
             return newKey
         }
@@ -136,8 +143,8 @@ class PhotoLibraryManager {
 
     /// Encrypts a dictionary to a Base64 string using AES-GCM.
     func encryptMetadata(_ metadata: [String: Any]) -> String? {
-        guard let jsonData = try? JSONSerialization.data(withJSONObject: metadata) else { return nil }
-        let key = getOrCreateEncryptionKey()
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: metadata),
+              let key = getOrCreateEncryptionKey() else { return nil }
         guard let sealedBox = try? AES.GCM.seal(jsonData, using: key),
               let combined = sealedBox.combined else { return nil }
         return combined.base64EncodedString()
@@ -145,8 +152,8 @@ class PhotoLibraryManager {
 
     /// Decrypts a Base64 AES-GCM string back to a dictionary.
     func decryptMetadata(_ encrypted: String) -> [String: Any]? {
-        guard let data = Data(base64Encoded: encrypted) else { return nil }
-        let key = getOrCreateEncryptionKey()
+        guard let data = Data(base64Encoded: encrypted),
+              let key = getOrCreateEncryptionKey() else { return nil }
         guard let sealedBox = try? AES.GCM.SealedBox(combined: data),
               let decrypted = try? AES.GCM.open(sealedBox, using: key),
               let dict = try? JSONSerialization.jsonObject(with: decrypted) as? [String: Any] else { return nil }

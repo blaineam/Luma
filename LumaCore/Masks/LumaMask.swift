@@ -245,6 +245,18 @@ public struct LumaRecipe: Codable, Equatable, Sendable {
 
     public static let identity = LumaRecipe()
 
+    /// Ceilings for a recipe read back from storage a third party can reach
+    /// (the adjustment data riding on a photo that was shared or AirDropped,
+    /// the clipboard file). Far above anything the editor produces, so a real
+    /// edit never meets them; they only stop a crafted payload asking the
+    /// renderer for thousands of mask passes.
+    public static let storedLayerLimit = 128
+    public static let storedRetouchLimit = 1000
+
+    public var isWithinStoredLimits: Bool {
+        layers.count <= Self.storedLayerLimit && retouch.count <= Self.storedRetouchLimit
+    }
+
     public var isIdentity: Bool {
         geometry.isIdentity && base.isIdentity && layers.allSatisfy(\.isNoOp) && activeRetouch.isEmpty
     }

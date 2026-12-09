@@ -123,7 +123,8 @@ enum LumaEditSaver {
     static func recipe(from metadata: [String: Any]) -> LumaRecipe? {
         if let json = metadata[recipeMetadataKey] as? String,
            let data = json.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode(LumaRecipe.self, from: data) {
+           let decoded = try? JSONDecoder().decode(LumaRecipe.self, from: data),
+           decoded.isWithinStoredLimits {
             return decoded.sanitized()
         }
         if let json = metadata[adjustmentsMetadataKey] as? String,
