@@ -185,9 +185,9 @@ public enum RecipeImport {
         }
         // Layers, retouch and geometry arrive through plain Codable, which
         // range-checks nothing: clamp them as the preset path already does.
-        let recipe = recipe.sanitized()
-        guard !recipe.isIdentity else { throw RecipeImportError.nothingToApply }
-        return Incoming(recipe: recipe, intensity: intensity, name: name, source: source)
+        let clean = recipe.sanitized()
+        guard !clean.isIdentity else { throw RecipeImportError.nothingToApply }
+        return Incoming(recipe: clean, intensity: intensity, name: name, source: source)
     }
 
     // MARK: - Shape
