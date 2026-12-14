@@ -102,7 +102,8 @@ struct LumaPaywallHero: View {
 @MainActor
 struct LumaPaywallSheet: View {
     @State private var model = SuitePaywallModel(bundleID: LumaSuiteConfig.bundleID, family: .utility,
-                                                 lifetimeProductID: LumaSuiteConfig.lifetimeProductID)
+                                                 lifetimeProductID: LumaSuiteConfig.lifetimeProductID,
+                                                 ownSubscriptionIDs: LumaSuiteConfig.ownSubscriptionIDs, ownName: "Luma")
     @Environment(\.dismiss) private var dismiss
 
     init() {

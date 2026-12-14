@@ -41,6 +41,8 @@ enum LumaSuiteConfig {
     static let bundleID = "com.blainemiller.Luma"
     /// The app's own one-time unlock (to be created in App Store Connect).
     static let lifetimeProductID = "com.blainemiller.Luma.lifetime"
+    /// Luma's own standalone plans, in the same subscription group as the Suite plans.
+    static let ownSubscriptionIDs = ["com.blainemiller.Luma.pro.monthly", "com.blainemiller.Luma.pro.yearly"]
     /// Shared keychain group (without the team prefix, which is read at runtime).
     static let keychainGroup = "com.blainemiller.suite.entitlement"
     static let keychainService = "suite"
@@ -54,7 +56,7 @@ enum LumaSuiteConfig {
 /// What Luma contributes to the Suite check: grandfathering or its own lifetime unlock.
 struct LumaOwnEntitlement: SuiteAppEntitlement {
     var appID: String { LumaSuiteConfig.bundleID }
-    var ownProductIDs: [String] { [LumaSuiteConfig.lifetimeProductID] }
+    var ownProductIDs: [String] { [LumaSuiteConfig.lifetimeProductID] + LumaSuiteConfig.ownSubscriptionIDs }
 
     func hasOwnEntitlement() async -> Bool {
         let grandfathered = await SuiteGrandfather.check(
@@ -62,7 +64,7 @@ struct LumaOwnEntitlement: SuiteAppEntitlement {
         if grandfathered { return true }
         for await result in Transaction.currentEntitlements {
             guard case .verified(let tx) = result,
-                  tx.productID == LumaSuiteConfig.lifetimeProductID,
+                  tx.productID == LumaSuiteConfig.lifetimeProductID || LumaSuiteConfig.ownSubscriptionIDs.contains(tx.productID),
                   tx.revocationDate == nil else { continue }
             return true
         }
