@@ -31,9 +31,34 @@ enum LumaEditSaver {
     /// Saves one style edit. `updateOriginals` chooses between editing the
     /// photo in place (non-destructive, revertible, re-editable) and adding a
     /// new photo to the Luma Edits album.
+    ///
+    /// This is the single commit point for the free-tier edit allowance: the card, the batch Save and the
+    /// in-app paths all arrive here. A photo counts only when an edit is committed to the library, never for
+    /// opening the editor. A capped free person editing a NEW photo gets the paywall and a refusal; the
+    /// in-progress edit stays in the results model untouched, so nothing is lost.
     static func save(_ style: PhotoStyle,
                      updateOriginals: Bool,
                      completion: @escaping (Bool, Error?) -> Void) {
+        guard let assetId = style.assetId else {
+            performSave(style, updateOriginals: updateOriginals, completion: completion)
+            return
+        }
+        // The gate is main-actor state; saves usually start on a background queue. The photo is counted here
+        // (reserved) so a batch cannot overshoot the cap; saving the same photo again is free.
+        DispatchQueue.main.async {
+            guard LumaGate.shared.requireEdit(photoID: assetId) else {
+                completion(false, LumaEditLimitError())
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                performSave(style, updateOriginals: updateOriginals, completion: completion)
+            }
+        }
+    }
+
+    private static func performSave(_ style: PhotoStyle,
+                                    updateOriginals: Bool,
+                                    completion: @escaping (Bool, Error?) -> Void) {
         #if DEBUG
         // UI tests: the outcome a test asked for, without the library.
         if UITestMode.isActive {

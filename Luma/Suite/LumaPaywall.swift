@@ -39,6 +39,9 @@ enum LumaPaywall {
             headline: String(localized: "Luma, with every tool switched on"),
             covers: String(localized: "Included in Ultimate and Miller Suite"),
             features: [
+                .init(title: LumaFeature.unlimitedEdits.title,
+                      detail: String(localized: "Edit as many photos as you like. Free includes 10 photos a month."),
+                      symbol: LumaFeature.unlimitedEdits.symbol),
                 .init(title: LumaFeature.culling.title,
                       detail: String(localized: "Sort a whole shoot, find the sharpest frames and keep only the best."),
                       symbol: LumaFeature.culling.symbol),
@@ -149,6 +152,16 @@ struct LumaSuiteSettingsPage: View {
                     }
                 }
             } else {
+                if let left = gate.freeEditsRemaining {
+                    Section {
+                        Label(String(localized: "\(left) of \(LumaGate.freeEditsPerMonth) free edits left this month"), systemImage: "infinity")
+                            .font(.subheadline)
+                            .accessibilityIdentifier("lumaFreeEditsLeft")
+                        Text(String(localized: "Opening a photo is always free. A photo only counts when you save an edit, and editing it again this month costs nothing more."))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Section {
                     LumaPaywallHero().frame(height: 150)
                     Text(content.headline).font(.headline)

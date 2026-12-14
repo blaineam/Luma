@@ -132,6 +132,9 @@ final class LumaSuite: ObservableObject {
 
     /// Call at launch. Also starts the StoreKit update listener (once) and installs the paywall into the gate.
     func start() {
+        if LumaGate.shared.editQuota == nil {
+            LumaGate.shared.editQuota = SuiteMonthlyQuota(key: "luma.edits", limit: LumaGate.freeEditsPerMonth)
+        }
         LumaGate.shared.makePaywall = { AnyView(LumaPaywallSheet()) }
         if updatesTask == nil {
             updatesTask = Task { [weak self] in
@@ -179,6 +182,24 @@ final class LumaSuite: ObservableObject {
         guard LumaGate.shared.isPro else { throw LumaSuiteLockedError(feature: feature) }
     }
 
+    /// For App Intents that save an edited photo. Intents carry file data, not a library id, so the photo is
+    /// identified by a hash of its bytes. Throws when the person is capped and the photo is new this month;
+    /// nothing is counted here (call `recordEditFromIntent` after the save succeeds).
+    func requireEditForIntent(photoData: Data) async throws -> String {
+        if !hasRefreshed { await refresh() }
+        let id = Self.photoID(forData: photoData)
+        guard LumaGate.shared.canEdit(photoID: id) else { throw LumaSuiteLockedError(feature: .unlimitedEdits) }
+        return id
+    }
+
+    func recordEditFromIntent(photoID: String) {
+        LumaGate.shared.recordEdit(photoID: photoID)
+    }
+
+    nonisolated static func photoID(forData data: Data) -> String {
+        "data:" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     // MARK: Keychain group
 
     /// The shared keychain group needs the team prefix. It is read from the app's own default group by writing one
@@ -214,3 +235,5 @@ struct LumaSuiteLockedError: Error, CustomLocalizedStringResourceConvertible {
         "\(LumaGate.lockedMessage(for: feature))"
     }
 }
+
+extension SuiteMonthlyQuota: LumaEditQuota {}

@@ -95,6 +95,8 @@ struct ApplyRecipeIntent: AppIntent, ProgressReportingIntent, ForegroundContinua
                 EditPickerRouter.shared.requestEditPicker(styleID: nil)
             }
         }
+        // Free-tier edit allowance: a new photo past the monthly cap needs a plan. Same rule as the editor.
+        let editPhotoID = try await LumaSuite.shared.requireEditForIntent(photoData: inputFile.data)
         guard let edit = IntentImageNormalizer.normalizedImage(from: inputFile.data) else {
             throw EditPipelineError.invalidImage
         }
@@ -120,6 +122,7 @@ struct ApplyRecipeIntent: AppIntent, ProgressReportingIntent, ForegroundContinua
             Self.savePreset(named: presetName, recipe: incoming.recipe)
         }
         try await EditedPhotoSaverFactory.make().save(jpegData: jpeg, filename: filename)
+        await LumaSuite.shared.recordEditFromIntent(photoID: editPhotoID)
         progress.completedUnitCount = 4
 
         return .result(

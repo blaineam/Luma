@@ -93,6 +93,9 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
         }
         progress.completedUnitCount = 1
 
+        // Free-tier edit allowance: a new photo past the monthly cap needs a plan. Same rule as the editor.
+        let editPhotoID = try await LumaSuite.shared.requireEditForIntent(photoData: inputFile.data)
+
         // 2) Decode the input photo — via IntentImageNormalizer, NOT
         //    UIImage(data:). The latest-photo path delivers the full-res
         //    original (24–48 MP HEICs), and full-size decodes through the
@@ -142,6 +145,7 @@ struct ApplyStyleIntent: AppIntent, ProgressReportingIntent, ForegroundContinuab
         //    snippet makes the outcome observable in every invocation
         //    context; save failures throw — never a silent success.
         try await EditedPhotoSaverFactory.make().save(jpegData: jpeg, filename: filename)
+        await LumaSuite.shared.recordEditFromIntent(photoID: editPhotoID)
         progress.completedUnitCount = 5
 
         return .result(

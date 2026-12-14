@@ -23,7 +23,7 @@ import SwiftUI
 
 /// The approved gate list. Adding a case here is a product decision.
 enum LumaFeature: String, CaseIterable, Identifiable {
-    case culling, masks, retouch, lensTools, presets, recipeImport, photoStudio
+    case culling, masks, retouch, lensTools, presets, recipeImport, photoStudio, unlimitedEdits
 
     var id: String { rawValue }
 
@@ -36,6 +36,7 @@ enum LumaFeature: String, CaseIterable, Identifiable {
         case .presets:      return String(localized: "Saved presets")
         case .recipeImport: return String(localized: "Recipe import")
         case .photoStudio:  return String(localized: "Hand-off to Ari")
+        case .unlimitedEdits: return String(localized: "Unlimited edits")
         }
     }
 
@@ -48,8 +49,52 @@ enum LumaFeature: String, CaseIterable, Identifiable {
         case .presets:      return "square.stack"
         case .recipeImport: return "square.and.arrow.down.on.square"
         case .photoStudio:  return "wand.and.stars"
+        case .unlimitedEdits: return "infinity"
         }
     }
+}
+
+// MARK: - Free edit allowance
+
+/// The free tier's monthly allowance of distinct edited photos. The app's `SuiteMonthlyQuota` (Miller Suite package)
+/// conforms; this file cannot import the package because it also compiles into the Photos extension.
+protocol LumaEditQuota: AnyObject {
+    var limit: Int { get }
+    var used: Int { get }
+    var remaining: Int { get }
+    func allows(_ itemID: String) -> Bool
+    @discardableResult func consume(_ itemID: String) -> Bool
+}
+
+/// Pure decision logic for the free edit allowance, so it can be tested without the singleton or StoreKit.
+/// Entitled people (or a missing quota, as in the Photos extension) are never capped.
+struct LumaEditMeter {
+    let quota: LumaEditQuota?
+    let isEntitled: Bool
+
+    /// Whether this photo may be committed: entitled, already counted this month, or room left. Counts nothing.
+    func allows(_ photoID: String) -> Bool {
+        guard !isEntitled, let quota else { return true }
+        return quota.allows(photoID)
+    }
+
+    /// Counts the photo. False only when the person is capped and the photo is new this month.
+    @discardableResult
+    func commit(_ photoID: String) -> Bool {
+        guard !isEntitled, let quota else { return true }
+        return quota.consume(photoID)
+    }
+
+    /// Free edits left this month, or nil when the person is entitled (nothing to show).
+    var remaining: Int? {
+        guard !isEntitled, let quota else { return nil }
+        return quota.remaining
+    }
+}
+
+/// Thrown when a save is refused because the free allowance is spent. The paywall is presented separately.
+struct LumaEditLimitError: LocalizedError {
+    var errorDescription: String? { LumaGate.editLimitMessage }
 }
 
 // MARK: - The gate
@@ -70,6 +115,13 @@ final class LumaGate: ObservableObject {
     /// the lock but cannot sell anything.
     var makePaywall: (() -> AnyView)?
 
+    /// Free photos a person may edit per calendar month before needing a plan.
+    nonisolated static let freeEditsPerMonth = 10
+    /// The app installs the quota (key "luma.edits"). Nil in the extension, whose basics are never capped.
+    var editQuota: LumaEditQuota? { didSet { refreshEditsRemaining() } }
+    /// Free edits left this month; nil when entitled or no quota. Drives the quiet counter in Settings.
+    @Published private(set) var freeEditsRemaining: Int?
+
     var canPurchase: Bool { makePaywall != nil }
 
     private static var defaults: UserDefaults {
@@ -86,6 +138,41 @@ final class LumaGate: ObservableObject {
         let effective = value || Self.debugForcesPro
         if isPro != effective { isPro = effective }
         Self.defaults.set(value, forKey: Self.lastKnownProKey)
+        refreshEditsRemaining()
+    }
+
+    // MARK: Free edits
+
+    private var meter: LumaEditMeter { LumaEditMeter(quota: editQuota, isEntitled: isPro) }
+
+    private func refreshEditsRemaining() {
+        let value = meter.remaining
+        if freeEditsRemaining != value { freeEditsRemaining = value }
+    }
+
+    /// Non-UI check: may this photo be committed? Nothing is counted and no paywall is shown.
+    func canEdit(photoID: String) -> Bool { meter.allows(photoID) }
+
+    /// The one gate before a photo is committed to the library. Counts the photo (a photo already counted this
+    /// month is free again). When capped and the photo is new, presents the paywall and returns false; the
+    /// caller leaves the person's in-progress edit untouched.
+    @discardableResult
+    func requireEdit(photoID: String) -> Bool {
+        let ok = meter.commit(photoID)
+        refreshEditsRemaining()
+        if !ok { paywallRequestedFor = .unlimitedEdits }
+        return ok
+    }
+
+    /// Counts a photo after a successful non-UI save. Never presents the paywall.
+    func recordEdit(photoID: String) {
+        meter.commit(photoID)
+        refreshEditsRemaining()
+    }
+
+    /// What a save or an intent reports when the free allowance is spent.
+    nonisolated static var editLimitMessage: String {
+        String(localized: "You've edited your \(freeEditsPerMonth) free photos this month. Subscribe to Miller Suite or unlock Luma to keep editing, or wait until next month. Open Luma and choose Settings, then Miller Suite, to see the options.")
     }
 
     /// True when the feature is available. Otherwise asks the host to show the paywall and returns false.
@@ -102,7 +189,8 @@ final class LumaGate: ObservableObject {
 
     /// What an intent or a URL reports when it is locked.
     nonisolated static func lockedMessage(for feature: LumaFeature) -> String {
-        String(localized: "\(feature.title) needs Miller Suite or the Luma unlock. Open Luma and choose Settings, then Miller Suite, to see the options.")
+        if feature == .unlimitedEdits { return editLimitMessage }
+        return String(localized: "\(feature.title) needs Miller Suite or the Luma unlock. Open Luma and choose Settings, then Miller Suite, to see the options.")
     }
 
     #if DEBUG

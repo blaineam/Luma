@@ -23113,6 +23113,301 @@
           }
         }
       }
+    },
+    "%lld of %lld free edits left this month": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld free edits left this month"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$lld kostenlosen Bearbeitungen diesen Monat übrig"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quedan %1$lld de %2$lld ediciones gratuitas este mes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld modifications gratuites sur %2$lld restantes ce mois-ci"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld di %2$lld modifiche gratuite rimaste questo mese"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今月の無料編集は残り %1$lld 件（全 %2$lld 件）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 달 무료 편집 %2$lld장 중 %1$lld장 남음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restam %1$lld de %2$lld edições gratuitas neste mês"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月免费编辑还剩 %1$lld / %2$lld 张"
+          }
+        }
+      }
+    },
+    "Edit as many photos as you like. Free includes 10 photos a month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit as many photos as you like. Free includes 10 photos a month."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeite so viele Fotos, wie du willst. Kostenlos sind 10 Fotos pro Monat enthalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edita todas las fotos que quieras. El plan gratuito incluye 10 fotos al mes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retouchez autant de photos que vous voulez. La version gratuite en inclut 10 par mois."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica quante foto vuoi. Il piano gratuito include 10 foto al mese."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好きなだけ写真を編集できます。無料では月10枚まで編集できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원하는 만큼 사진을 편집하세요. 무료로는 한 달에 10장까지 편집할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edite quantas fotos quiser. O plano gratuito inclui 10 fotos por mês."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随心编辑任意数量的照片。免费版每月可编辑 10 张照片。"
+          }
+        }
+      }
+    },
+    "Opening a photo is always free. A photo only counts when you save an edit, and editing it again this month costs nothing more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening a photo is always free. A photo only counts when you save an edit, and editing it again this month costs nothing more."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Foto zu öffnen ist immer kostenlos. Ein Foto zählt erst, wenn du eine Bearbeitung sicherst; es diesen Monat erneut zu bearbeiten kostet nichts extra."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir una foto siempre es gratis. Una foto solo cuenta cuando guardas una edición, y volver a editarla este mes no cuesta nada más."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir une photo est toujours gratuit. Une photo ne compte que lorsque vous enregistrez une modification, et la retoucher à nouveau ce mois-ci ne coûte rien de plus."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprire una foto è sempre gratis. Una foto conta solo quando salvi una modifica, e modificarla di nuovo questo mese non costa altro."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を開くのはいつでも無料です。編集を保存したときだけ1枚として数えられ、同じ写真を今月もう一度編集しても追加では数えられません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진을 여는 것은 항상 무료입니다. 편집을 저장할 때만 한 장으로 계산되며, 같은 사진을 이번 달에 다시 편집해도 추가로 계산되지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir uma foto é sempre grátis. Uma foto só conta quando você salva uma edição, e editá-la de novo neste mês não custa mais nada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开照片始终免费。只有保存编辑时才会计为一张，本月再次编辑同一张照片不会再次计数。"
+          }
+        }
+      }
+    },
+    "Unlimited edits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited edits"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbegrenzt bearbeiten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ediciones ilimitadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retouches illimitées"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifiche illimitate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無制限の編集"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무제한 편집"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edições ilimitadas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无限编辑"
+          }
+        }
+      }
+    },
+    "You've edited your %lld free photos this month. Subscribe to Miller Suite or unlock Luma to keep editing, or wait until next month. Open Luma and choose Settings, then Miller Suite, to see the options.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've edited your %lld free photos this month. Subscribe to Miller Suite or unlock Luma to keep editing, or wait until next month. Open Luma and choose Settings, then Miller Suite, to see the options."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast diesen Monat deine %lld kostenlosen Fotos bearbeitet. Abonniere Miller Suite oder schalte Luma frei, um weiterzubearbeiten, oder warte bis nächsten Monat. Öffne Luma und wähle Einstellungen, dann Miller Suite, um die Optionen zu sehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este mes has editado tus %lld fotos gratuitas. Suscríbete a Miller Suite o desbloquea Luma para seguir editando, o espera al mes que viene. Abre Luma y elige Ajustes y luego Miller Suite para ver las opciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez retouché vos %lld photos gratuites ce mois-ci. Abonnez-vous à Miller Suite ou débloquez Luma pour continuer, ou attendez le mois prochain. Ouvrez Luma et choisissez Réglages, puis Miller Suite, pour voir les options."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo mese hai modificato le tue %lld foto gratuite. Abbonati a Miller Suite o sblocca Luma per continuare, oppure aspetta il mese prossimo. Apri Luma e scegli Impostazioni, poi Miller Suite, per vedere le opzioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今月は無料の %lld 枚をすべて編集しました。編集を続けるには Miller Suite を購読するか Luma をアンロックするか、来月までお待ちください。Luma を開き、「設定」から「Miller Suite」を選ぶと選択肢が表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 달 무료 사진 %lld장을 모두 편집했습니다. 계속 편집하려면 Miller Suite를 구독하거나 Luma를 잠금 해제하거나 다음 달까지 기다려 주세요. Luma를 열고 설정, Miller Suite를 선택하면 옵션을 볼 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você editou suas %lld fotos gratuitas deste mês. Assine o Miller Suite ou desbloqueie o Luma para continuar editando, ou espere até o próximo mês. Abra o Luma e escolha Ajustes e depois Miller Suite para ver as opções."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月你已编辑完 %lld 张免费照片。订阅 Miller Suite 或解锁 Luma 即可继续编辑，也可以等到下个月。打开 Luma，依次选择“设置”和 Miller Suite 查看选项。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -21566,6 +21566,124 @@
           }
         }
       }
+    },
+    "Unlimited edits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited edits"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbegrenzt bearbeiten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ediciones ilimitadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retouches illimitées"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifiche illimitate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無制限の編集"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무제한 편집"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edições ilimitadas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无限编辑"
+          }
+        }
+      }
+    },
+    "You've edited your %lld free photos this month. Subscribe to Miller Suite or unlock Luma to keep editing, or wait until next month. Open Luma and choose Settings, then Miller Suite, to see the options.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've edited your %lld free photos this month. Subscribe to Miller Suite or unlock Luma to keep editing, or wait until next month. Open Luma and choose Settings, then Miller Suite, to see the options."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast diesen Monat deine %lld kostenlosen Fotos bearbeitet. Abonniere Miller Suite oder schalte Luma frei, um weiterzubearbeiten, oder warte bis nächsten Monat. Öffne Luma und wähle Einstellungen, dann Miller Suite, um die Optionen zu sehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este mes has editado tus %lld fotos gratuitas. Suscríbete a Miller Suite o desbloquea Luma para seguir editando, o espera al mes que viene. Abre Luma y elige Ajustes y luego Miller Suite para ver las opciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez retouché vos %lld photos gratuites ce mois-ci. Abonnez-vous à Miller Suite ou débloquez Luma pour continuer, ou attendez le mois prochain. Ouvrez Luma et choisissez Réglages, puis Miller Suite, pour voir les options."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo mese hai modificato le tue %lld foto gratuite. Abbonati a Miller Suite o sblocca Luma per continuare, oppure aspetta il mese prossimo. Apri Luma e scegli Impostazioni, poi Miller Suite, per vedere le opzioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今月は無料の %lld 枚をすべて編集しました。編集を続けるには Miller Suite を購読するか Luma をアンロックするか、来月までお待ちください。Luma を開き、「設定」から「Miller Suite」を選ぶと選択肢が表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 달 무료 사진 %lld장을 모두 편집했습니다. 계속 편집하려면 Miller Suite를 구독하거나 Luma를 잠금 해제하거나 다음 달까지 기다려 주세요. Luma를 열고 설정, Miller Suite를 선택하면 옵션을 볼 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você editou suas %lld fotos gratuitas deste mês. Assine o Miller Suite ou desbloqueie o Luma para continuar editando, ou espere até o próximo mês. Abra o Luma e escolha Ajustes e depois Miller Suite para ver as opções."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月你已编辑完 %lld 张免费照片。订阅 Miller Suite 或解锁 Luma 即可继续编辑，也可以等到下个月。打开 Luma，依次选择“设置”和 Miller Suite 查看选项。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
