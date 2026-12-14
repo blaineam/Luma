@@ -634,6 +634,8 @@ struct EditCard: View {
     /// what went before: 1600 pixels with the grade already baked in, which
     /// came back as the new source and was then graded a second time.
     private func handOffToStudio() {
+        // Miller Suite gate: the one place a photo leaves for Ari Photo Studio.
+        guard LumaGate.shared.require(.photoStudio) else { return }
         guard let style = resultsModel.get(id: editCardId) else { return }
         let card = editCardId
         DispatchQueue.global(qos: .userInitiated).async {

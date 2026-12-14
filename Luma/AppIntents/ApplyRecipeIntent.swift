@@ -63,6 +63,8 @@ struct ApplyRecipeIntent: AppIntent, ProgressReportingIntent, ForegroundContinua
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetView {
+        // Miller Suite gate (recipe import): an intent is a programmatic way in, so it checks the same entitlement.
+        try await LumaSuite.shared.requireForIntent(.recipeImport)
         let pipeline = EditPipelineProvider.make()
         progress.totalUnitCount = 4
 
@@ -182,6 +184,7 @@ struct SaveRecipePresetIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        try await LumaSuite.shared.requireForIntent(.presets)
         let incoming = try ApplyRecipeIntent.decode(recipe, intensity: nil)
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw RecipeIntentError.emptyName }
@@ -230,6 +233,7 @@ struct EditRecipeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        try await LumaSuite.shared.requireForIntent(.recipeImport)
         var incoming = try ApplyRecipeIntent.decode(recipe, intensity: intensity)
         if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             incoming.name = name.trimmingCharacters(in: .whitespacesAndNewlines)

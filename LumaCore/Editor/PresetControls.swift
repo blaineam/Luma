@@ -10,6 +10,9 @@ import SwiftUI
 
 struct PresetsSection: View {
     @ObservedObject var session: EditSession
+    /// Miller Suite: saving and applying saved presets are gated; Auto Enhance, Copy and Paste stay free.
+    @ObservedObject private var gate = LumaGate.shared
+    @State private var showingPaywall = false
 
     @State private var presets: [LumaPreset] = []
     @State private var isNaming = false
@@ -61,13 +64,17 @@ struct PresetsSection: View {
                 Spacer()
 
                 Button {
-                    newName = session.styleTitle ?? ""
-                    isNaming = true
+                    if gate.isPro {
+                        newName = session.styleTitle ?? ""
+                        isNaming = true
+                    } else if gate.canPurchase {
+                        showingPaywall = true
+                    }
                 } label: {
-                    Label("Save Preset", systemImage: "square.and.arrow.down")
+                    Label("Save Preset", systemImage: gate.isPro ? "square.and.arrow.down" : "lock.fill")
                 }
                 .accessibilityIdentifier("presetSave")
-                .disabled(session.recipe.isIdentity)
+                .disabled(gate.isPro && session.recipe.isIdentity)
             }
             .buttonStyle(.bordered)
             .font(.footnote)
@@ -77,7 +84,10 @@ struct PresetsSection: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if !presets.isEmpty {
+            if !gate.isPro {
+                Divider()
+                LumaLockedPanel(feature: .presets)
+            } else if !presets.isEmpty {
                 Divider()
                 Text("Presets").font(.headline)
                 ForEach(presets) { preset in
@@ -121,6 +131,7 @@ struct PresetsSection: View {
             }
         }
         .task { presets = PresetStore.all() }
+        .sheet(isPresented: $showingPaywall) { gate.makePaywall?() }
         .alert("Name This Preset", isPresented: $isNaming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) {}
