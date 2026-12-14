@@ -272,7 +272,9 @@ struct ContentView: View {
         // Screenshot automation: the editor scenes open the real editor on a
         // bundled sample, so what is captured is the shipping screen rather
         // than a mock-up of it.
-        if ScreenshotMode.isActive, ScreenshotMode.isGuideScene {
+        if ScreenshotMode.isActive, ScreenshotMode.scene == "paywall" {
+            LumaPaywallSheet()
+        } else if ScreenshotMode.isActive, ScreenshotMode.isGuideScene {
             NavigationStack { GuideView() }
         } else if ScreenshotMode.isActive, ScreenshotMode.isCullingScene {
             CullingView(isPresented: .constant(true), assets: [])
