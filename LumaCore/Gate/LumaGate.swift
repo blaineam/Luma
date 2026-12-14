@@ -101,7 +101,7 @@ final class LumaGate: ObservableObject {
     var isEntitledNow: Bool { isPro }
 
     /// What an intent or a URL reports when it is locked.
-    static func lockedMessage(for feature: LumaFeature) -> String {
+    nonisolated static func lockedMessage(for feature: LumaFeature) -> String {
         String(localized: "\(feature.title) needs Miller Suite or the Luma unlock. Open Luma and choose Settings, then Miller Suite, to see the options.")
     }
 
