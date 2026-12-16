@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		25574E4B1E6AA21BD1AE3CA5 /* LumaPhotoEditing.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 22126BB644B4725608AC7DA5 /* LumaPhotoEditing.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5A17E0000000000000000024 /* MillerSuite in Frameworks */ = {isa = PBXBuildFile; productRef = 5A17E0000000000000000022 /* MillerSuite */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -121,6 +122,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A17E0000000000000000024 /* MillerSuite in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -195,6 +197,7 @@
 			name = Luma;
 			packageProductDependencies = (
 				MK0000000000000000000002 /* MillerKit */,
+				5A17E0000000000000000022 /* MillerSuite */,
 			);
 			productName = Luma;
 			productReference = 0D087A582D44A4FA007B605A /* Luma.app */;
@@ -305,6 +308,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */,
+				5A17E0000000000000000021 /* XCLocalSwiftPackageReference "/Users/blainemiller/Worktrees/ark-millersuite/MillerSuite" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0D087A592D44A4FA007B605A /* Products */;
@@ -867,6 +871,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		5A17E0000000000000000021 /* XCLocalSwiftPackageReference "/Users/blainemiller/Worktrees/ark-millersuite/MillerSuite" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = /Users/blainemiller/Worktrees/ark-millersuite/MillerSuite;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -883,6 +894,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = MK0000000000000000000001 /* XCRemoteSwiftPackageReference "MillerKit" */;
 			productName = MillerKit;
+		};
+		5A17E0000000000000000022 /* MillerSuite */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A17E0000000000000000021 /* XCLocalSwiftPackageReference "/Users/blainemiller/Worktrees/ark-millersuite/MillerSuite" */;
+			productName = MillerSuite;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

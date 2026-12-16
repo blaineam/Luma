@@ -20,6 +20,7 @@ struct ConfigurationView: View {
     @Binding var isRefsPickerPresented: Bool
     @State var showAlert: Bool = false
     @State var alertMessage: String?
+    @ObservedObject private var suiteGate = LumaGate.shared
     
     var body: some View {
         NavigationStack {
@@ -79,6 +80,20 @@ struct ConfigurationView: View {
                         Label("How Luma Works", systemImage: "book")
                     }
                     .accessibilityIdentifier("settingsGuide")
+                }
+
+                // Miller Suite: status when entitled, otherwise the themed paywall.
+                Section {
+                    NavigationLink {
+                        LumaSuiteSettingsPage()
+                    } label: {
+                        Label {
+                            Text(String(localized: "Miller Suite"))
+                        } icon: {
+                            Image(systemName: suiteGate.isPro ? "checkmark.seal.fill" : "sparkles")
+                        }
+                    }
+                    .accessibilityIdentifier("settingsMillerSuite")
                 }
 
                 SupportSection(app: .lumaEditor)

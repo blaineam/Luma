@@ -37,6 +37,12 @@ final class RecipeInbox: ObservableObject {
     func receive(_ url: URL) -> Bool {
         do {
             guard let incoming = try RecipeImport.incoming(from: url) else { return false }
+            // Miller Suite gate: a recipe from a URL (Ari, a Shortcut) is recipe import. Answered, not applied.
+            guard LumaGate.shared.isPro else {
+                LumaDiagnostics.log("recipe refused: recipe import is locked", category: "recipe")
+                failure = LumaGate.lockedMessage(for: .recipeImport)
+                return true
+            }
             LumaDiagnostics.log("recipe arrived: \(incoming.title), \(incoming.recipe.base.changedSliderCount) sliders, intensity \(Int(incoming.intensity))",
                                 category: "recipe")
             stage(incoming)

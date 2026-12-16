@@ -63,6 +63,8 @@ struct ApplyRecipeIntent: AppIntent, ProgressReportingIntent, ForegroundContinua
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetView {
+        // Miller Suite gate (recipe import): an intent is a programmatic way in, so it checks the same entitlement.
+        try await LumaSuite.shared.requireForIntent(.recipeImport)
         let pipeline = EditPipelineProvider.make()
         progress.totalUnitCount = 4
 
@@ -93,6 +95,8 @@ struct ApplyRecipeIntent: AppIntent, ProgressReportingIntent, ForegroundContinua
                 EditPickerRouter.shared.requestEditPicker(styleID: nil)
             }
         }
+        // Free-tier edit allowance: a new photo past the monthly cap needs a plan. Same rule as the editor.
+        let editPhotoID = try await LumaSuite.shared.requireEditForIntent(photoData: inputFile.data)
         guard let edit = IntentImageNormalizer.normalizedImage(from: inputFile.data) else {
             throw EditPipelineError.invalidImage
         }
@@ -118,6 +122,7 @@ struct ApplyRecipeIntent: AppIntent, ProgressReportingIntent, ForegroundContinua
             Self.savePreset(named: presetName, recipe: incoming.recipe)
         }
         try await EditedPhotoSaverFactory.make().save(jpegData: jpeg, filename: filename)
+        await LumaSuite.shared.recordEditFromIntent(photoID: editPhotoID)
         progress.completedUnitCount = 4
 
         return .result(
@@ -182,6 +187,7 @@ struct SaveRecipePresetIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        try await LumaSuite.shared.requireForIntent(.presets)
         let incoming = try ApplyRecipeIntent.decode(recipe, intensity: nil)
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw RecipeIntentError.emptyName }
@@ -230,6 +236,7 @@ struct EditRecipeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        try await LumaSuite.shared.requireForIntent(.recipeImport)
         var incoming = try ApplyRecipeIntent.decode(recipe, intensity: intensity)
         if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             incoming.name = name.trimmingCharacters(in: .whitespacesAndNewlines)

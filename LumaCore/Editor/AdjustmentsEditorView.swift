@@ -74,8 +74,13 @@ struct AdjustmentsEditorContent: View {
     /// App Group container, so the app and the Photos extension offer the
     /// same library.
     @ObservedObject var styleLibrary: StyleLibraryStore
+    /// Miller Suite: the power sections (retouch, masks), the lens sliders and saved presets are gated.
+    @ObservedObject private var gate = LumaGate.shared
 
     private var styles: [StylePickerItem] { styleLibrary.items }
+
+    /// The Detail sliders that are lens tools (the Lens Distortion slider lives in the Crop section).
+    private static let lensSliderIDs: Set<String> = ["chromaticAberration", "defringe"]
 
     /// Width at which the controls earn their own panel beside the photo.
     private static let sidePanelThreshold: CGFloat = 640
@@ -110,7 +115,7 @@ struct AdjustmentsEditorContent: View {
     /// True while a gradient mask is selected in the Masks section — the
     /// only time the photo is a drawing surface rather than a viewer.
     private var isPlacingMask: Bool {
-        section == .masks && (session.selectedLayer?.mask.kind.isGeometric ?? false)
+        gate.isPro && section == .masks && (session.selectedLayer?.mask.kind.isGeometric ?? false)
     }
 
     /// One undo step per gesture, not one per emitted value.
@@ -199,7 +204,7 @@ struct AdjustmentsEditorContent: View {
                                                          set: { session.recipe.geometry = $0 }),
                                        interaction: interaction)
                         .padding(6)
-                } else if section == .retouch {
+                } else if section == .retouch && gate.isPro {
                     // Same reasoning as the mask handles: tapping to place a
                     // spot and pinching to zoom cannot share one surface
                     // without guessing which was meant.
@@ -304,6 +309,7 @@ struct AdjustmentsEditorContent: View {
                     case .retouch:
                         RetouchSection(session: session, interaction: interaction,
                                        photoStudio: photoStudio)
+                            .requiresLumaPro(.retouch)
                     case .presets:
                         PresetsSection(session: session)
                     case .masks:
@@ -312,6 +318,7 @@ struct AdjustmentsEditorContent: View {
                                      onMatchStyleHere: styles.isEmpty ? nil : {
                                          styleRequest = StyleRequest(target: .selectedMask)
                                      })
+                            .requiresLumaPro(.masks)
                     default:
                         if section == .color {
                             Toggle(isOn: Binding(get: { session.adjustments.blackAndWhite },
@@ -332,11 +339,16 @@ struct AdjustmentsEditorContent: View {
                         }
                         if let group = section.group {
                             ForEach(LumaAdjustments.sliders(in: group)) { slider in
-                                AdjustmentSliderRow(slider: slider,
-                                                    value: binding(for: slider),
-                                                    interaction: interaction)
-                                    .disabled(session.adjustments.blackAndWhite
-                                              && (slider.id == "saturation" || slider.id == "vibrance"))
+                                if !gate.isPro && Self.lensSliderIDs.contains(slider.id) {
+                                    // Lens tools are a Miller Suite feature; the row stays visible, locked.
+                                    LumaLockedRow(feature: .lensTools, title: slider.localizedName)
+                                } else {
+                                    AdjustmentSliderRow(slider: slider,
+                                                        value: binding(for: slider),
+                                                        interaction: interaction)
+                                        .disabled(session.adjustments.blackAndWhite
+                                                  && (slider.id == "saturation" || slider.id == "vibrance"))
+                                }
                             }
                         }
                     }
@@ -490,6 +502,14 @@ struct AdjustmentsEditorContent: View {
                         .background(section == candidate ? Color.accentColor.opacity(0.18) : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 10))
                         .foregroundStyle(section == candidate ? Color.accentColor : Color.secondary)
+                        .overlay(alignment: .topTrailing) {
+                            if !gate.isPro && (candidate == .retouch || candidate == .masks) {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .padding(.top, 4).padding(.trailing, 2)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("editorSection-\(candidate.rawValue)")

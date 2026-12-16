@@ -15,6 +15,8 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blai
 struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isConfigurationPresented = false
+    /// Miller Suite: re-renders the Cull entry (lock icon) when the entitlement changes.
+    @ObservedObject private var suiteGate = LumaGate.shared
     @AppStorage("defaultIntesnity") private var defaultIntensity: Double = 70.0
     @AppStorage("updateOriginals") private var updateOriginals: Bool = true
     @State private var isRefsPickerPresented = false
@@ -91,7 +93,8 @@ struct ContentView: View {
                 Button {
                     openCull()
                 } label: {
-                    Label("Cull a Shoot", systemImage: "square.stack.3d.down.right")
+                    // A locked entry carries the lock; the tap opens the paywall (see `openCull`).
+                    Label("Cull a Shoot", systemImage: suiteGate.isPro ? "square.stack.3d.down.right" : "lock.fill")
                 }
                 .accessibilityIdentifier("menuCull")
                 if !refImages.isEmpty {
@@ -206,6 +209,8 @@ struct ContentView: View {
     }
 
     private func openCull() {
+        // Miller Suite gate: the one user-facing way into culling and review.
+        guard LumaGate.shared.require(.culling) else { return }
         withPhotoLibrary { isCullPickerPresented = true }
     }
 
@@ -267,7 +272,9 @@ struct ContentView: View {
         // Screenshot automation: the editor scenes open the real editor on a
         // bundled sample, so what is captured is the shipping screen rather
         // than a mock-up of it.
-        if ScreenshotMode.isActive, ScreenshotMode.isGuideScene {
+        if ScreenshotMode.isActive, ScreenshotMode.scene == "paywall" {
+            LumaPaywallSheet()
+        } else if ScreenshotMode.isActive, ScreenshotMode.isGuideScene {
             NavigationStack { GuideView() }
         } else if ScreenshotMode.isActive, ScreenshotMode.isCullingScene {
             CullingView(isPresented: .constant(true), assets: [])

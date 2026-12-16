@@ -11,6 +11,8 @@ import SwiftUI
 struct CropSection: View {
     @ObservedObject var session: EditSession
     var interaction: EditInteraction = .none
+    /// Miller Suite: the Lens Distortion slider is a lens tool.
+    @ObservedObject private var gate = LumaGate.shared
 
     private var geometry: Binding<LumaGeometry> {
         Binding(get: { session.recipe.geometry },
@@ -63,7 +65,9 @@ struct CropSection: View {
                            value: Binding(get: { geometry.wrappedValue.horizontalPerspective },
                                           set: { geometry.wrappedValue.horizontalPerspective = $0 }),
                            range: -1...1, interaction: interaction)
-            if LensDistortion.isAvailable {
+            if LensDistortion.isAvailable && !gate.isPro {
+                LumaLockedRow(feature: .lensTools, title: String(localized: "Lens Distortion"))
+            } else if LensDistortion.isAvailable {
                 labelledSlider(String(localized: "Lens Distortion"),
                                value: Binding(get: { geometry.wrappedValue.distortion },
                                               set: { geometry.wrappedValue.distortion = $0 }),

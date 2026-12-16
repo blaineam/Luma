@@ -10,6 +10,8 @@ import StoreKit
 
 @main
 struct LumaApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         #if DEBUG
         // UI tests: scratch store and defaults, seeded fixtures. Must run
@@ -36,6 +38,14 @@ struct LumaApp: App {
         WindowGroup {
             ContentView()
                 .uiTestDefaults()
+                // Miller Suite entitlement: first read, plus the StoreKit update listener and the paywall host.
+                .task { LumaSuite.shared.start() }
+                .lumaSuitePaywallHost()
+                // Re-read the entitlement whenever the app comes forward (a purchase or subscription
+                // change made elsewhere shows up here).
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active { Task { await LumaSuite.shared.refresh() } }
+                }
                 // luma://photo-studio-return — Ari handing an edited picture
                 // back. The receiving side existed and was tested; nothing
                 // was listening for the URL, so Ari's Save opened Luma and
