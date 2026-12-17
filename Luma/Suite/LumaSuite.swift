@@ -25,16 +25,16 @@ import MillerSuite
 
 // MARK: - Configuration
 
-/// PLACEHOLDER. The real value is the first build number that is NOT paid up-front, i.e. the first freemium
+/// The value is the first build number that is NOT paid up-front, i.e. the first freemium
 /// build. Everyone whose original purchase is a lower build keeps every feature forever. MUST be set to the
 /// first freemium build at release (the paid build shipping today is 64); a wrong value either gives the paid
 /// features away or locks out people who paid.
-let LumaFreemiumFirstBuild = 9999
+let LumaFreemiumFirstBuild = 65
 
 /// macOS reports the marketing version of the original purchase, not a build. nil means Mac buyers are NOT
 /// grandfathered (the package fails closed). MUST be set to the first freemium marketing version (the paid
 /// version today is 2.0.4, so for example "2.1.0") before the freemium build ships, or Mac buyers lose features.
-let LumaFreemiumFirstMacVersion: String? = nil
+let LumaFreemiumFirstMacVersion: String? = "2.1.0"
 
 enum LumaSuiteConfig {
     /// The app's real bundle id (matches the private registry entry).
