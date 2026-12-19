@@ -18,7 +18,8 @@ final class CullingFlowTests: LumaUITestCase {
     }
 
     private func openOptions() {
-        require(staticText("Where results go"), "the where-results-go group").hit()
+        // On macOS 27.2 the group heading is a disclosure triangle, not a static text: the summary button toggles it either way.
+        require(element("cullOptionsSummary"), "the where-results-go group").hit()
         require(element("cullOption-tagKeepers"), "the options are shown")
     }
 
@@ -72,7 +73,7 @@ final class CullingFlowTests: LumaUITestCase {
         XCTAssertTrue(text(containing: "Compared with the other").exists, "with what was measured")
 
         // Another frame, then keep it.
-        app.swipeLeft()
+        app.windows.firstMatch.swipeLeft()
         waitForLabel(keep, "Keep This One", "a different frame is not the keeper")
         keep.hit()
         waitForLabel(keep, "Kept", "now it is")

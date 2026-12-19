@@ -272,7 +272,7 @@ class LumaUITestCase: XCTestCase {
     func scrollTo(_ element: XCUIElement, up: Bool = true, maxSwipes: Int = 8) -> XCUIElement {
         var swipes = 0
         while !(element.exists && element.isHittable) && swipes < maxSwipes {
-            up ? app.swipeUp() : app.swipeDown()
+            up ? app.windows.firstMatch.swipeUp() : app.windows.firstMatch.swipeDown()
             swipes += 1
         }
         return element
