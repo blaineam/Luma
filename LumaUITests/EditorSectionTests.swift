@@ -21,8 +21,7 @@ final class EditorSectionTests: LumaUITestCase {
         func onScreen() -> Bool { tab.frame.minX >= 0 && tab.frame.maxX <= width }
         while !onScreen() && swipes < 8 {
             let frame = tab.frame
-            let start = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: width / 2, dy: frame.midY))
+            let start = screenPoint(x: width / 2, y: frame.midY)
             let end = start.withOffset(CGVector(dx: frame.midX > width / 2 ? -width / 3 : width / 3, dy: 0))
             start.press(forDuration: 0.05, thenDragTo: end)
             swipes += 1

@@ -72,11 +72,23 @@ class LumaUITestCase: XCTestCase {
     /// Any element with this accessibility identifier — a button on iOS can
     /// be a menu item on the Mac, so the type is left open.
     func element(_ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        elements(identifier).firstMatch
     }
 
+    /// Some macOS releases (seen on 27.2) publish a pop-up menu's items under an identifier made from the title
+    /// (`cull_a_shoot`, or the title itself: `Copy Photo`) instead of the one the app set (`menuCull`), so the menu items
+    /// answer to the identifier, their title, and the title in snake case.
+    private static let menuItemTitles: [String: [String]] = [
+        "menuStyles": ["My Styles", "Add Styles"], "menuCull": ["Cull a Shoot"], "menuAddPhotos": ["Add Photos"],
+        "menuSettings": ["Settings"], "editCardCopy": ["Copy Photo"], "editCardSave": ["Save to Photos"],
+        "editCardExport": ["Export Adjustments"], "editCardRemove": ["Remove"], "cullEditPicks": ["Edit the Picks"],
+        "stylesReplace": ["Add or Replace Styles"], "styleDelete": ["Delete Style"], "styleRegenerate": ["Regenerate Name"],
+    ]
+
     func elements(_ identifier: String) -> XCUIElementQuery {
-        app.descendants(matching: .any).matching(identifier: identifier)
+        let titles = Self.menuItemTitles[identifier] ?? []
+        let ids = [identifier] + titles + titles.map { $0.lowercased().replacingOccurrences(of: " ", with: "_") }
+        return app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids))
     }
 
     /// Any element whose label is exactly this.
@@ -266,6 +278,14 @@ class LumaUITestCase: XCTestCase {
         return element
     }
 
+    /// A point in screen coordinates, as a coordinate of the first window. The Application element of a Catalyst app on some
+    /// macOS releases (27.2) has an infinite frame, so a coordinate built from it ("point.x != INFINITY") cannot be pressed.
+    func screenPoint(x: CGFloat, y: CGFloat) -> XCUICoordinate {
+        let window = app.windows.firstMatch
+        let origin = window.frame.origin
+        return window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x - origin.x, dy: y - origin.y))
+    }
+
     /// Scrolls the editor's control panel (or any vertical scroller under
     /// the right-hand edge) until the element sits clear of the bottom
     /// section bar. On an iPad the panel is tall and its last controls start
@@ -287,7 +307,7 @@ class LumaUITestCase: XCTestCase {
             // In the panel's trailing padding, clear of any slider.
             let x = min(frame.maxX + 6, window.maxX - 4)
             let startY = tooLow ? bottom - 40 : frame.maxY + 40
-            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: startY))
+            let start = screenPoint(x: x, y: startY)
             let end = start.withOffset(CGVector(dx: 0, dy: tooLow ? -180 : 180))
             start.press(forDuration: 0.05, thenDragTo: end)
         }

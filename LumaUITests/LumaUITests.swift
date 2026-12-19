@@ -23,7 +23,7 @@ final class LumaUITests: LumaUITestCase {
     }
 
     private var stylesItem: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "Styles")).firstMatch
+        element("menuStyles")
     }
 
     /// Launch, the main interface, the welcome screen, the accessible menu
@@ -62,10 +62,10 @@ final class LumaUITests: LumaUITestCase {
         XCTAssertTrue(openWorkflowMenu(), "Workflow menu should exist")
         XCTAssertTrue(stylesItem.waitForExistence(timeout: 5), "Styles item should exist")
         XCTAssertTrue(stylesItem.isHittable, "Styles item should be tappable")
-        XCTAssertTrue(app.buttons["Cull a Shoot"].exists, "culling")
+        XCTAssertTrue(element("menuCull").exists, "culling")
         let hasLibrary = stylesItem.text.hasPrefix("My")
         XCTAssertFalse(hasLibrary, "a fresh launch has no library")
-        XCTAssertEqual(app.buttons["Settings"].exists, hasLibrary,
+        XCTAssertEqual(element("menuSettings").exists, hasLibrary,
                        "Settings is offered exactly when there are styles (\(stylesItem.text))")
 
         stylesItem.hit()
