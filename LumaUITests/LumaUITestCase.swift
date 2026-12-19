@@ -173,7 +173,12 @@ class LumaUITestCase: XCTestCase {
 
     func waitForValue(_ element: XCUIElement, _ value: String, timeout: TimeInterval = 15, _ message: String = "",
                       file: StaticString = #filePath, line: UInt = #line) {
-        waitUntil(element, "value == %@", [value], timeout: timeout, message: message, file: file, line: line)
+        if let number = Double(value) {
+            // A switch or slider reports its value as a number on macOS 27.2, as a string elsewhere.
+            waitUntil(element, "value == %@ OR value == %@", [value, NSNumber(value: number)], timeout: timeout, message: message, file: file, line: line)
+        } else {
+            waitUntil(element, "value == %@", [value], timeout: timeout, message: message, file: file, line: line)
+        }
     }
 
     func waitForCount(_ query: XCUIElementQuery, _ count: Int, timeout: TimeInterval = 20, _ message: String = "",
@@ -341,7 +346,7 @@ extension XCUIElement {
     /// text's words are its value) its value.
     var text: String {
         if !label.isEmpty { return label }
-        if let value = value as? String, !value.isEmpty { return value }
+        if let value = valueText, !value.isEmpty { return value }
         return title
     }
 }
@@ -383,5 +388,23 @@ extension XCUICoordinate {
         #else
         doubleTap()
         #endif
+    }
+}
+
+extension XCUIElement {
+    /// The value as text. A slider or switch reports a number rather than a string on the QA guest's macOS 27.2.
+    var valueText: String? {
+        if let text = value as? String { return text }
+        if let number = value as? NSNumber { return number.stringValue }
+        return nil
+    }
+}
+
+extension XCUIElement {
+    /// A slider's value the way iOS words it ("20", or "70%" for a percentage). macOS 27.2 reports the position as a 0…1 number.
+    func sliderText(percent: Bool = false) -> String? {
+        if let text = value as? String { return text }
+        if let number = value as? NSNumber { return "\(Int((number.doubleValue * 100).rounded()))" + (percent ? "%" : "") }
+        return nil
     }
 }

@@ -39,14 +39,14 @@ final class EditCardTests: LumaUITestCase {
         // The slider steps by ten; where the thumb lands is the slider's
         // business, that the card follows it is the card's.
         waitUntil(slider, "value != %@", ["70%"], message: "the slider moves")
-        let chosen = (slider.value as? String) ?? ""
+        let chosen = (slider.sliderText(percent: true)) ?? ""
         waitForLabel(elements("editCardIntensityValue").firstMatch, chosen, "the card shows the new intensity")
         waitForLabel(element("stageSubtitle"), "3 photos ready", "and is finished again")
         // Reopening the editor shows the same intensity, and the recipe
         // underneath was not re-solved.
         elements("editCardAdjust").firstMatch.hit()
         waitForLabel(require(element("editorIntensityValue"), "the editor's intensity"), chosen)
-        XCTAssertEqual(element("slider-exposure").value as? String, "20", "the card's own recipe, not a new match")
+        XCTAssertEqual(element("slider-exposure").sliderText(), "20", "the card's own recipe, not a new match")
         tap("editorCancel")
     }
 
@@ -107,7 +107,7 @@ final class EditCardTests: LumaUITestCase {
         require(element("editorDone"), "Adjust opens the editor")
         XCTAssertTrue(app.navigationBars[style].exists, "titled with the card's style")
         let exposure = require(element("slider-exposure"), "the Light section")
-        XCTAssertEqual(exposure.value as? String, "20", "on the card's own recipe")
+        XCTAssertEqual(exposure.sliderText(), "20", "on the card's own recipe")
 
         // Cancel leaves the card alone.
         tap("editorCancel")

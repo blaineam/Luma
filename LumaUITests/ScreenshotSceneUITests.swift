@@ -55,7 +55,7 @@ final class ScreenshotSceneUITests: LumaUITestCase {
         require(undo, "the Undo button")
         XCTAssertFalse(undo.isEnabled, "nothing to undo on open")
 
-        let before = exposure.value as? String
+        let before = exposure.valueText
         XCTAssertNotEqual(before, "0", "the scene's develop has moved Exposure")
         // On the label row: the slider track itself takes the touches.
         exposure.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).doubleHit()

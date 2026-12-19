@@ -44,17 +44,17 @@ final class SaveFunctionalityTests: LumaUITestCase {
         launch("settings")
         let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 15))
-        let before = toggle.value as? String
+        let before = toggle.valueText
 
         toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.hit() : toggle.hit()
         let flipped = NSPredicate(format: "value != %@", before ?? "")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: flipped, object: toggle)],
                                         timeout: 5), .completed, "the switch flips")
-        let after = toggle.value as? String
+        let after = toggle.valueText
 
         relaunch(scene: "settings")
         let relaunched = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Update Original Photos")).firstMatch
         XCTAssertTrue(relaunched.waitForExistence(timeout: 15))
-        XCTAssertEqual(relaunched.value as? String, after, "the choice survives a relaunch")
+        XCTAssertEqual(relaunched.valueText, after, "the choice survives a relaunch")
     }
 }
