@@ -7,6 +7,7 @@
 
 import SwiftUI
 import StoreKit
+import MillerSuite
 
 @main
 struct LumaApp: App {
@@ -41,6 +42,7 @@ struct LumaApp: App {
                 // Miller Suite entitlement: first read, plus the StoreKit update listener and the paywall host.
                 .task { LumaSuite.shared.start() }
                 .lumaSuitePaywallHost()
+                .suiteOffer(PlansOffer.center) { LumaPaywallSheet() }
                 // Re-read the entitlement whenever the app comes forward (a purchase or subscription
                 // change made elsewhere shows up here).
                 .onChange(of: scenePhase) { _, newPhase in

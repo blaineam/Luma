@@ -255,10 +255,7 @@ struct ContentView: View {
                         let reason = firstFailureReason.map { "\n\n\($0)" } ?? ""
                         alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library.\(reason)"
                     } else {
-                        if !UITestMode.isActive {
-                            AppStoreRatingManager.shared.incrementSignificantActionCount()
-                            AppStoreRatingManager.shared.requestReviewIfAppropriate()
-                        }
+                        PlansOffer.editSaved()
                         alertMessage = String(localized: "Your style edits have been saved to your Photos Library in the Luma Edits Album.")
                     }
                     showAlert = true
@@ -485,6 +482,10 @@ struct ContentView: View {
                     regenerateStyleName(id: id, completion: completion)
                 }
             )
+        }
+        .onChange(of: showAlert) { _, showing in if !showing { PlansOffer.center.calmMoment() } }
+        .onChange(of: resultsModel.results.isEmpty) { _, empty in
+            if empty { PlansOffer.center.calmMoment() } else { PlansOffer.center.startedSomething() }
         }
         .sheet(isPresented: $isEditsPickerPresented) {
             #if DEBUG

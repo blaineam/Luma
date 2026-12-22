@@ -118,6 +118,7 @@ struct LumaPaywallSheet: View {
 
     var body: some View {
         SuitePaywallView(model: model, content: LumaPaywall.content, theme: LumaPaywall.theme)
+            .onAppear { PlansOffer.center.plansOpened() }
             .task {
                 model.onPurchased = {
                     await LumaSuite.shared.refresh()
@@ -189,5 +190,6 @@ struct LumaSuiteSettingsPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showingPaywall) { LumaPaywallSheet() }
         .task { await LumaSuite.shared.refresh() }
+        .onAppear { PlansOffer.center.plansOpened() }
     }
 }

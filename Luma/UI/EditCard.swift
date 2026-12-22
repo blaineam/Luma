@@ -227,10 +227,7 @@ struct EditCard: View {
                 guard allowed, let result = resultsModel.get(id: style.id) else { return }
                 LumaEditSaver.save(result, updateOriginals: updateOriginals) { success, error in
                     if success {
-                        if !UITestMode.isActive {
-                            AppStoreRatingManager.shared.incrementSignificantActionCount()
-                            AppStoreRatingManager.shared.requestReviewIfAppropriate()
-                        }
+                        Task { @MainActor in PlansOffer.editSaved() }
                     } else {
                         // Previously this only wrote to the log, so a failed
                         // save looked exactly like a successful one.
