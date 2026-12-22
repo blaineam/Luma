@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- People who bought Luma before it became free could still meet the paywall. A purchase made on iPhone now counts on the Mac and the reverse, and TestFlight no longer forgets that you had Luma before.
+
 ### Added
 - **Free tier: 10 edited photos a month.** Without a plan, Luma lets you save edits to 10 different photos each calendar month (editing the same photo again is free, opening the editor is always free); the 11th new photo, in the app or from Shortcuts, offers Miller Suite, Luma Pro or the lifetime unlock. Entitled and grandfathered people are never capped and never see the counter; free people see what is left in Settings > Miller Suite.
 

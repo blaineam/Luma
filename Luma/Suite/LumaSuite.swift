@@ -36,6 +36,11 @@ let LumaFreemiumFirstBuild = 65
 /// version today is 2.0.4, so for example "2.1.0") before the freemium build ships, or Mac buyers lose features.
 let LumaFreemiumFirstMacVersion: String? = "2.1.0"
 
+/// When Luma stopped costing money to download: the start of the free price in App Store Connect. Anyone whose
+/// original purchase is earlier paid and keeps everything. TestFlight cannot see that purchase, so there the age
+/// of the app's own data stands in for it (see `SuiteGrandfather.testerHadAppBefore`).
+let LumaFreeSince = Date(timeIntervalSince1970: 1_797_552_000) // 2026-12-18 00:00 UTC
+
 enum LumaSuiteConfig {
     /// The app's real bundle id (matches the private registry entry).
     static let bundleID = "com.blainemiller.Luma"
@@ -58,10 +63,15 @@ struct LumaOwnEntitlement: SuiteAppEntitlement {
     var appID: String { LumaSuiteConfig.bundleID }
     var ownProductIDs: [String] { [LumaSuiteConfig.lifetimeProductID] + LumaSuiteConfig.ownSubscriptionIDs }
 
+    /// Whether this person bought Luma before it went freemium. `.unknown` when the record cannot be read.
+    static func earlierPurchase() async -> SuiteGrandfather.Answer {
+        await SuiteGrandfather.answer(cutoff: .init(firstFreeBuild: LumaFreemiumFirstBuild,
+                                                    firstFreeMacVersion: LumaFreemiumFirstMacVersion,
+                                                    freeSince: LumaFreeSince))
+    }
+
     func hasOwnEntitlement() async -> Bool {
-        let grandfathered = await SuiteGrandfather.check(
-            cutoff: .init(firstFreeBuild: LumaFreemiumFirstBuild, firstFreeMacVersion: LumaFreemiumFirstMacVersion))
-        if grandfathered { return true }
+        if await Self.earlierPurchase() == .yes { return true }
         for await result in Transaction.currentEntitlements {
             guard case .verified(let tx) = result,
                   tx.productID == LumaSuiteConfig.lifetimeProductID || LumaSuiteConfig.ownSubscriptionIDs.contains(tx.productID),
@@ -158,9 +168,9 @@ final class LumaSuite: ObservableObject {
         if LumaGate.debugForcesPro { setPro(true); return }
         _ = await access.refresh()
         var pro = await access.isUnlocked(for: LumaOwnEntitlement())
-        if !pro && isPro, (try? await AppTransaction.shared) == nil {
-            // Could not read the purchase record (offline, App Store unreachable): keep what we knew rather
-            // than locking out someone who paid.
+        if !pro && isPro, await LumaOwnEntitlement.earlierPurchase() == .unknown {
+            // Could not read or verify the purchase record (offline, App Store unreachable): keep what we knew
+            // rather than locking out someone who paid.
             pro = true
         }
         setPro(pro)
