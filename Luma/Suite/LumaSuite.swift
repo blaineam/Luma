@@ -39,7 +39,11 @@ let LumaFreemiumFirstMacVersion: String? = "2.1.0"
 /// When Luma stopped costing money to download: the start of the free price in App Store Connect. Anyone whose
 /// original purchase is earlier paid and keeps everything. TestFlight cannot see that purchase, so there the age
 /// of the app's own data stands in for it (see `SuiteGrandfather.testerHadAppBefore`).
-let LumaFreeSince = Date(timeIntervalSince1970: 1_797_552_000) // 2026-12-18 00:00 UTC
+let LumaFreeSince = Date(timeIntervalSince1970: 1_797_552_000) // 2026-12-18 00:00 UTC, provisional
+
+/// Luma still costs money to download, so every App Store buyer paid and keeps everything. Set to false only in
+/// the release that ships with the free price, together with the real `LumaFreeSince`.
+let LumaStillPaid = true
 
 enum LumaSuiteConfig {
     /// The app's real bundle id (matches the private registry entry).
@@ -67,7 +71,7 @@ struct LumaOwnEntitlement: SuiteAppEntitlement {
     static func earlierPurchase() async -> SuiteGrandfather.Answer {
         await SuiteGrandfather.answer(cutoff: .init(firstFreeBuild: LumaFreemiumFirstBuild,
                                                     firstFreeMacVersion: LumaFreemiumFirstMacVersion,
-                                                    freeSince: LumaFreeSince))
+                                                    freeSince: LumaFreeSince, stillPaid: LumaStillPaid))
     }
 
     func hasOwnEntitlement() async -> Bool {
