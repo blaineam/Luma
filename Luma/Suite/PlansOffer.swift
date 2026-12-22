@@ -13,7 +13,9 @@ import MillerSuite
 
 @MainActor
 enum PlansOffer {
-    static let center: SuiteOfferCenter = {
+    static let center = makeCenter()
+
+    private static func makeCenter() -> SuiteOfferCenter {
         let center = SuiteOfferCenter(
             policy: SuiteOfferPolicy(appID: LumaSuiteConfig.bundleID, rules: .utility),
             productIDs: [LumaSuiteConfig.lifetimeProductID] + LumaSuiteConfig.ownSubscriptionIDs,
@@ -25,7 +27,7 @@ enum PlansOffer {
             })
         center.isEnabled = !UITestMode.isActive && !ScreenshotMode.isActive
         return center
-    }()
+    }
 
     /// An edit reached the Photos library: it counts for the plans offer and for the review request, which keep
     /// out of each other's way.
