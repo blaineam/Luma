@@ -255,7 +255,7 @@ struct ContentView: View {
                         let reason = firstFailureReason.map { "\n\n\($0)" } ?? ""
                         alertMessage = "\(failures) / \(resultsModel.results.count) of your style edits were unable to be saved to your Photos Library.\(reason)"
                     } else {
-                        PlansOffer.editSaved()
+                        Task { @MainActor in PlansOffer.editSaved() }
                         alertMessage = String(localized: "Your style edits have been saved to your Photos Library in the Luma Edits Album.")
                     }
                     showAlert = true
