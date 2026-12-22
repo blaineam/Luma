@@ -20,19 +20,19 @@ final class LumaEarlierBuyerTests: XCTestCase {
 
     func testEveryPaidReleaseKeepsEverything() {
         // Phone purchases report the build, Mac purchases the version; either can be read on either device.
-        for v in ["1", "5", "15", "58", "64", "1.4.1", "1.7.0", "2.0.4"] {
+        for v in ["1", "5", "15", "58", "64", "1.4.1", "1.7.0", "2.0.4", "65", "2.1.0"] {
             XCTAssertTrue(paid(v), v)
         }
     }
 
     func testFreeDownloadsAreNotEarlierBuyers() {
-        for v in ["65", "66", "2.1.0", "2.2.0", "3.0.0"] {
+        for v in ["66", "70", "2.1.1", "2.2.0", "3.0.0"] {
             XCTAssertFalse(paid(v, bought: LumaFreeSince.addingTimeInterval(86_400)), v)
         }
     }
 
     func testAPurchaseBeforeTheFreePriceCountsWhateverTheVersion() {
-        XCTAssertTrue(paid("65", bought: LumaFreeSince.addingTimeInterval(-1)))
+        XCTAssertTrue(paid("66", bought: LumaFreeSince.addingTimeInterval(-1)))
     }
 
     func testNobodyWhoPaysMeetsThePaywallWhileTheDownloadHasAPrice() {
