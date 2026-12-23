@@ -166,8 +166,9 @@ final class LumaDiagnosticsTests: XCTestCase {
     }
 
     func testTheLogIsTrimmedAndKeepsTheNewestLines() throws {
-        let filler = String(repeating: "x", count: 1000)
-        for i in 0..<80 { LumaDiagnostics.log("line \(i) \(filler)") }
+        // Each entry is capped at `maximumMessageLength`, so it takes many to pass the 64 KB cap.
+        let filler = String(repeating: "x", count: LumaDiagnostics.maximumMessageLength - 20)
+        for i in 0..<400 { LumaDiagnostics.log("line \(i) \(filler)") }
         LumaDiagnostics.log("the newest line")
         LumaDiagnostics.flush()
         let size = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: LumaDiagnostics.fileURL.path)[.size] as? Int)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+- Photos picked on iPhone could stay at "Developing 0 of N" forever: the board's model was re-created whenever the app's root view re-evaluated (scene change, entitlement refresh) while the develop loop kept polling the first one. The model is now owned by the view (`@StateObject`). Found by the iPhone UI suite (15 of 62 failing).
+- QA: the diagnostics-trim test accounts for the 400-character entry cap; the feature-print distance test skips on the simulator's placeholder prints.
+
 ### Added
 - **Free tier: 10 edited photos a month.** Without a plan, Luma lets you save edits to 10 different photos each calendar month (editing the same photo again is free, opening the editor is always free); the 11th new photo, in the app or from Shortcuts, offers Miller Suite, Luma Pro or the lifetime unlock. Entitled and grandfathered people are never capped and never see the counter; free people see what is left in Settings > Miller Suite.
 
