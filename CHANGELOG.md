@@ -4,6 +4,8 @@
 
 ### Fixed
 - People who bought Luma before it became free could still meet the paywall. A purchase made on iPhone now counts on the Mac and the reverse, and TestFlight no longer forgets that you had Luma before.
+- Photos picked on iPhone could stay at "Developing 0 of N" forever: the board's model was re-created whenever the app's root view re-evaluated (scene change, entitlement refresh) while the develop loop kept polling the first one. The model is now owned by the view (`@StateObject`). Found by the iPhone UI suite (15 of 62 failing).
+- QA: the diagnostics-trim test accounts for the 400-character entry cap; the feature-print distance test skips on the simulator's placeholder prints.
 
 ### Added
 - **The plans show themselves, rarely.** Someone who has saved five edits on three different days and has bought nothing sees Luma's plans once, when a save is done and nothing is open. Three times in all, weeks apart, never next to a review request, never to anyone who paid. Settings, then Miller Suite, still opens them any time.

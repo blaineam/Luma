@@ -24,7 +24,11 @@ struct ContentView: View {
     @State private var intensityAdjustmentIsPresented = false
     @State private var refImages: [String:UIImage] = ImageManager.loadImagesFromDisk(folderName: "refs", maxWidth: 512)
     @State private var selectedAssets: [PHAsset] = []
-    @ObservedObject var resultsModel = PhotoStyleModel()
+    /// Owned by the view, not re-created with it: `LumaApp.body` re-runs on scene-phase and
+    /// entitlement changes, and a default-valued `@ObservedObject` would then be a fresh, empty
+    /// model while the develop loop in `.task` kept polling the first one (photos stuck at
+    /// "Developing 0 of N").
+    @StateObject var resultsModel = PhotoStyleModel()
     @ObservedObject var previousEditsModel = PhotoStyleModel.previousEdits()
     // Siri fallback: Apply Style invoked by voice with no Photos access (or
     // an empty library) opens the app and asks for the edits picker, with
