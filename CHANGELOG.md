@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The optional-support note now says these apps are a hobby project, not a full-time job (all languages).
+
 ### Fixed
 - People who bought Luma before it became free could still meet the paywall. A purchase made on iPhone now counts on the Mac and the reverse, and TestFlight no longer forgets that you had Luma before.
 - Mac: an alert over the welcome screen ignored clicks on OK while the photo wall was moving. The wall's position is now read off the clock instead of being one long animation.
