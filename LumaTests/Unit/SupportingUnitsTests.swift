@@ -310,3 +310,15 @@ final class TestStorageIsolationTests: XCTestCase {
         #endif
     }
 }
+
+/// The welcome wall's position is read off the clock, not animated (an
+/// animation in flight made the Mac ignore clicks on alerts).
+final class WelcomeWallTests: XCTestCase {
+    func testTheWallTravelsOneLapPerPeriodAndStartsOver() {
+        let period = WelcomeView.wallPeriod
+        XCTAssertEqual(WelcomeView.wallOffset(at: 0, travel: -800), 0)
+        XCTAssertEqual(WelcomeView.wallOffset(at: period / 4, travel: -800), -200, accuracy: 0.001)
+        XCTAssertEqual(WelcomeView.wallOffset(at: period, travel: -800), 0, accuracy: 0.001)
+        XCTAssertEqual(WelcomeView.wallOffset(at: period * 2.5, travel: -800), -400, accuracy: 0.001)
+    }
+}

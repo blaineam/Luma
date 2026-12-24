@@ -1,6 +1,214 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Previous Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Foto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo précédente"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto precedente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前の写真"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 사진"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto anterior"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一张照片"
+          }
+        }
+      }
+    },
+    "Next Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Foto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto siguiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo suivante"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto successiva"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の写真"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 사진"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próxima foto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一张照片"
+          }
+        }
+      }
+    },
+    "Right-click a style to rename it, delete it or give it a fresh generated name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke mit der rechten Maustaste auf einen Stil, um ihn umzubenennen, zu löschen oder neu benennen zu lassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic derecho en un estilo para cambiarle el nombre, eliminarlo o generar un nombre nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites un clic droit sur un style pour le renommer, le supprimer ou générer un nouveau nom."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai clic destro su uno stile per rinominarlo, eliminarlo o generare un nuovo nome."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタイルを右クリックすると、名前の変更、削除、名前の再生成ができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스타일을 오른쪽 클릭하면 이름 변경, 삭제, 새 이름 생성을 할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique com o botão direito em um estilo para renomear, excluir ou gerar um novo nome."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右键点按样式可重新命名、删除或生成新名称。"
+          }
+        }
+      }
+    },
+    "Masks apply from the top down — each one works on what the ones above it produced. Right-click a mask to reorder, duplicate or rename it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masken wirken von oben nach unten – jede arbeitet mit dem Ergebnis der darüberliegenden. Klicke mit der rechten Maustaste auf eine Maske, um sie neu anzuordnen, zu duplizieren oder umzubenennen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las máscaras se aplican de arriba abajo: cada una actúa sobre el resultado de las anteriores. Haz clic derecho en una máscara para reordenarla, duplicarla o renombrarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les masques s'appliquent de haut en bas : chacun agit sur le résultat des précédents. Faites un clic droit sur un masque pour le réorganiser, le dupliquer ou le renommer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le maschere si applicano dall'alto verso il basso: ognuna agisce sul risultato di quelle sopra. Fai clic destro su una maschera per riordinarla, duplicarla o rinominarla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マスクは上から順に適用され、それぞれが上のマスクの結果に作用します。マスクを右クリックすると、並べ替え、複製、名前の変更ができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마스크는 위에서 아래로 적용되며, 각 마스크는 위쪽 마스크의 결과에 작용합니다. 마스크를 오른쪽 클릭해 순서 변경, 복제, 이름 변경을 할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As máscaras se aplicam de cima para baixo — cada uma atua sobre o resultado das anteriores. Clique com o botão direito em uma máscara para reordenar, duplicar ou renomear."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蒙版自上而下应用——每个蒙版作用于其上方蒙版的结果。右键点按蒙版可重新排序、复制或重命名。"
+          }
+        }
+      }
+    },
     "\"%@\" isn't a valid intensity. Use a number from 0 to 100.": {
       "localizations": {
         "de": {

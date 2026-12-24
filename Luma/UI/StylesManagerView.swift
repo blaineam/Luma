@@ -63,7 +63,11 @@ struct StylesManagerView: View {
                                 row(for: item)
                             }
                         } footer: {
+                            #if targetEnvironment(macCatalyst)
+                            Text("Right-click a style to rename it, delete it or give it a fresh generated name.")
+                            #else
                             Text("Swipe a style for rename, delete or a fresh generated name.")
+                            #endif
                         }
                     }
                 }
