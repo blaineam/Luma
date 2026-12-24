@@ -128,7 +128,7 @@ final class LibraryFlowTests: LumaUITestCase {
         (back.exists ? back : app.navigationBars.buttons.element(boundBy: 0)).hit()
         require(element("settingsDone"), "back to Settings")
 
-        XCTAssertTrue(scrollTo(staticText("Version")).exists, "the About section shows the version")
+        require(scrollTo(staticText("Version")), "the About section shows the version")
         tap("settingsDone")
         waitForAbsence(element("settingsDone"), "Done closes Settings")
     }

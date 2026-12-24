@@ -43,7 +43,12 @@ final class ScreenshotSceneUITests: LumaUITestCase {
     private var undo: XCUIElement { app.buttons["Undo"] }
 
     private var exposure: XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Exposure")).firstMatch
+        #if targetEnvironment(macCatalyst)
+        // By label, the Mac finds the row's words first, which have no value.
+        return app.sliders["slider-exposure"]
+        #else
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Exposure")).firstMatch
+        #endif
     }
 
     /// The adjust scene opens on a worked develop (Exposure well above
@@ -60,13 +65,15 @@ final class ScreenshotSceneUITests: LumaUITestCase {
         // On the label row: the slider track itself takes the touches.
         exposure.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).doubleHit()
 
-        let reset = NSPredicate(format: "value == %@", "0")
+        // The Mac reports the value as a number, iOS as a string.
+        let reset = NSPredicate(format: "value == %@ OR value == %@", "0", NSNumber(value: 0))
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: reset, object: exposure)],
                                         timeout: 10), .completed, "a double tap resets the slider to zero")
         XCTAssertTrue(waitFor(undo, toBeEnabled: true), "the reset records an undo step")
 
         undo.hit()
-        let restored = NSPredicate(format: "value == %@", before ?? "")
+        let restored = NSPredicate(format: "value == %@ OR value == %@", before ?? "",
+                                   NSNumber(value: Double(before ?? "") ?? .nan))
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: restored, object: exposure)],
                                         timeout: 10), .completed, "Undo restores the original value")
         XCTAssertTrue(waitFor(undo, toBeEnabled: false), "and there is nothing left to undo")
@@ -100,10 +107,10 @@ final class ScreenshotSceneUITests: LumaUITestCase {
         require(staticText("Rock Face"), "the scene's Rock Face mask")
         let gradientsBefore = app.staticTexts.matching(NSPredicate(format: "label == %@", "Linear Gradient")).count
 
-        let add = app.buttons["Add Mask"]
+        let add = element("maskAdd")
         require(add, "the Add Mask menu")
         add.hit()
-        let linear = app.buttons["Linear Gradient"]
+        let linear = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == 'Linear Gradient' OR title == 'Linear Gradient')", XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.menuItem.rawValue)).firstMatch
         require(linear, "Linear Gradient in the Add Mask menu")
         linear.hit()
 

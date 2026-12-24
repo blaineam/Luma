@@ -222,7 +222,11 @@ class LumaUITestCase: XCTestCase {
     func openContextMenu(on element: XCUIElement, item: String,
                          file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         reveal(element)
-        let target = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR identifier == %@)", XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.menuItem.rawValue, item, item)).firstMatch
+        // An identifier from `menuItemTitles` also answers to its title. Only
+        // those are matched by title: the menu bar has its own "Delete".
+        let titles = Self.menuItemTitles[item] ?? []
+        let names = [item] + titles
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label IN %@ OR identifier IN %@ OR title IN %@)", XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.menuItem.rawValue, names, names, titles)).firstMatch
         for hold in [1.2, 2.5] {
             #if targetEnvironment(macCatalyst)
             element.rightClick()
@@ -238,9 +242,16 @@ class LumaUITestCase: XCTestCase {
     /// that label (a Mac alert is a sheet).
     func alertButton(_ label: String) -> XCUIElement {
         #if targetEnvironment(macCatalyst)
-        // In the window (the alert is a sheet there), not the Touch Bar's
-        // copy of the same button, which cannot be clicked.
-        return app.windows.buttons.matching(NSPredicate(format: "label == %@ OR title == %@", label, label)).firstMatch
+        // In the alert itself (a sheet there): a window-wide search also
+        // finds the screen behind, whose Save button is not the alert's, and
+        // the Touch Bar's copy, which cannot be clicked. The editor is a
+        // sheet too, so the alert is the innermost one: the last match.
+        let named = NSPredicate(format: "label == %@ OR title == %@", label, label)
+        let inSheets = app.sheets.sheets.buttons.matching(named)
+        if inSheets.firstMatch.exists { return inSheets.firstMatch }
+        let inSheet = app.sheets.buttons.matching(named)
+        if inSheet.firstMatch.exists { return inSheet.firstMatch }
+        return app.windows.buttons.matching(named).firstMatch
         #else
         let inAlert = app.alerts.buttons[label].firstMatch
         return inAlert.exists ? inAlert : app.buttons.matching(NSPredicate(format: "label == %@", label)).element(boundBy: 0)
@@ -277,7 +288,15 @@ class LumaUITestCase: XCTestCase {
     func scrollTo(_ element: XCUIElement, up: Bool = true, maxSwipes: Int = 8) -> XCUIElement {
         var swipes = 0
         while !(element.exists && element.isHittable) && swipes < maxSwipes {
+            #if targetEnvironment(macCatalyst)
+            // A swipe is a drag on the Mac, which scrolls nothing.
+            // On the list itself where a sheet has one: a scroll on the window
+            // does not reach it.
+            let list = app.sheets.collectionViews.firstMatch
+            (list.exists ? list : app.windows.firstMatch).scroll(byDeltaX: 0, deltaY: up ? -300 : 300)
+            #else
             up ? app.windows.firstMatch.swipeUp() : app.windows.firstMatch.swipeDown()
+            #endif
             swipes += 1
         }
         return element
@@ -325,7 +344,12 @@ class LumaUITestCase: XCTestCase {
     func drag(_ slider: XCUIElement, from start: CGFloat = 0.5, to end: CGFloat) {
         let from = slider.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
         let to = slider.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5))
+        #if targetEnvironment(macCatalyst)
+        // A touch-style press does not move a slider on the Mac.
+        from.click(forDuration: 0.1, thenDragTo: to)
+        #else
         from.press(forDuration: 0.1, thenDragTo: to)
+        #endif
     }
 
     /// Replaces the text in the first text field of an alert.

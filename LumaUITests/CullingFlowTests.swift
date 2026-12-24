@@ -73,7 +73,12 @@ final class CullingFlowTests: LumaUITestCase {
         XCTAssertTrue(text(containing: "Compared with the other").exists, "with what was measured")
 
         // Another frame, then keep it.
+        #if targetEnvironment(macCatalyst)
+        // Buttons on the Mac, where a mouse cannot swipe.
+        tap("cullReviewNext", "the next-frame button")
+        #else
         app.windows.firstMatch.swipeLeft()
+        #endif
         waitForLabel(keep, "Keep This One", "a different frame is not the keeper")
         keep.hit()
         waitForLabel(keep, "Kept", "now it is")

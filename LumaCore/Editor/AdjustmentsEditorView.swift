@@ -278,7 +278,15 @@ struct AdjustmentsEditorContent: View {
             }
             .disabled(!session.canRender || !session.hasVisibleEdit)
             .accessibilityIdentifier("editorCompare")
+            #if targetEnvironment(macCatalyst)
+            // The Mac toolbar drops a button's accessibility value and
+            // traits, so the label has to say which one is showing.
+            .accessibilityLabel(session.isComparing
+                                ? Text("Showing the original")
+                                : Text("Compare with the original"))
+            #else
             .accessibilityLabel(Text("Compare with the original"))
+            #endif
             .accessibilityValue(session.isComparing
                                 ? Text("Showing the original")
                                 : Text("Showing the edit"))

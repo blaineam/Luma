@@ -283,11 +283,20 @@ final class EditorSectionTests: LumaUITestCase {
         launch(scene: "adjust")
         let compare = require(element("editorCompare"), "the compare button")
         XCTAssertTrue(compare.isEnabled, "a worked edit can be compared")
+        #if targetEnvironment(macCatalyst)
+        // The Mac drops a button's value; its label says what is showing.
+        XCTAssertEqual(compare.label, "Compare with the original", "showing the edit")
+        compare.hit()
+        waitForLabel(compare, "Showing the original", "compare shows the original")
+        compare.hit()
+        waitForLabel(compare, "Compare with the original", "and back")
+        #else
         XCTAssertEqual(compare.valueText, "Showing the edit")
         compare.hit()
         waitForValue(compare, "Showing the original", "compare shows the original")
         compare.hit()
         waitForValue(compare, "Showing the edit", "and back")
+        #endif
     }
 
     func testMatchingAStyleRetitlesTheEditor() {

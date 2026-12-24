@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- Mac: an alert over the welcome screen ignored clicks on OK while the photo wall was moving. The wall's position is now read off the clock instead of being one long animation.
+- Mac: "Reopen a Previous Edit" kept only the last edit clicked, so two could not be reopened together. Each click now ticks or unticks a row.
+- Mac: a mouse could not move between the photos when reviewing a set of similar shots. Added previous and next buttons, also on the arrow keys, and centred the photo.
+- Mac: VoiceOver can now tell whether Compare is showing the original, and the style and mask hints say "right-click" instead of "swipe" and "touch and hold".
 - Photos picked on iPhone could stay at "Developing 0 of N" forever: the board's model was re-created whenever the app's root view re-evaluated (scene change, entitlement refresh) while the develop loop kept polling the first one. The model is now owned by the view (`@StateObject`). Found by the iPhone UI suite (15 of 62 failing).
 - QA: the diagnostics-trim test accounts for the 400-character entry cap; the feature-print distance test skips on the simulator's placeholder prints.
 

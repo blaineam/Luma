@@ -124,6 +124,8 @@ struct CullReviewView: View {
                                 .padding(8)
                         }
                     }
+                    // Centred: the stack is top-leading for the badges.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView()
             }
@@ -152,6 +154,32 @@ struct CullReviewView: View {
     private func actionBar(for ordered: [CullCandidate]) -> some View {
         let current = ordered.indices.contains(index) ? ordered[index] : nil
         return HStack(spacing: 12) {
+            #if targetEnvironment(macCatalyst)
+            // A mouse cannot swipe between the frames and the page dots do
+            // not take clicks on the Mac, so it gets buttons and arrow keys.
+            Button {
+                withAnimation { index -= 1 }
+            } label: {
+                Image(systemName: "chevron.left")
+            }
+            .buttonStyle(.bordered)
+            .disabled(index <= 0)
+            .keyboardShortcut(.leftArrow, modifiers: [])
+            .accessibilityLabel(Text("Previous Photo"))
+            .accessibilityIdentifier("cullReviewPrevious")
+
+            Button {
+                withAnimation { index += 1 }
+            } label: {
+                Image(systemName: "chevron.right")
+            }
+            .buttonStyle(.bordered)
+            .disabled(index >= ordered.count - 1)
+            .keyboardShortcut(.rightArrow, modifiers: [])
+            .accessibilityLabel(Text("Next Photo"))
+            .accessibilityIdentifier("cullReviewNext")
+            #endif
+
             Button {
                 if let current { model.setKeeper(current.id, inGroup: groupID) }
             } label: {

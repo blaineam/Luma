@@ -28,7 +28,13 @@ struct MasksSection: View {
             }
 
             if session.recipe.layers.count > 1 {
-                Text("Masks apply from the top down — each one works on what the ones above it produced. Touch and hold a mask to reorder, duplicate or rename it.")
+                Group {
+                    #if targetEnvironment(macCatalyst)
+                    Text("Masks apply from the top down — each one works on what the ones above it produced. Right-click a mask to reorder, duplicate or rename it.")
+                    #else
+                    Text("Masks apply from the top down — each one works on what the ones above it produced. Touch and hold a mask to reorder, duplicate or rename it.")
+                    #endif
+                }
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

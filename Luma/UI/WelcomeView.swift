@@ -11,8 +11,7 @@ import Combine
 
 struct WelcomeView: View {
     @ObservedObject var previousEditsModel: PhotoStyleModel
-    @State private var scrollOffset: CGFloat = 0
-    @State private var animationTask: Task<Void, Never>? = nil
+    @State private var wallStart = Date()
     var cardHeight: CGFloat = 300
     var multiplier: CGFloat = 4
     /// Start developing. The wall behind is decoration; this is the screen's
@@ -106,25 +105,28 @@ struct WelcomeView: View {
             ZStack {
                 // Background color
                 Color(UIColor.systemBackground).edgesIgnoringSafeArea(.all).zIndex(0)
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(previousEditsModel.results, id: \.id) { result in
-                            EditCardStatic(selectedPhotoStyle: result, delayMultiplier: CGFloat(previousEditsModel.findIndex(of: result.id) ?? 0) * multiplier)
-                                .accessibilityIdentifier("welcomeWallCard")
-                                .selectionDisabled()
-                                .listRowBackground(Color.clear)
-                        }
+                // The wall is moved frame by frame, not with one long animation: while a 20-second
+                // animation is in flight, Mac Catalyst (seen on macOS 27.2) ignores clicks on the
+                // buttons of an alert shown over it.
+                // The cards are built once here, outside the timeline, so a frame only moves them.
+                let cards = VStack(spacing: 0) {
+                    ForEach(previousEditsModel.results, id: \.id) { result in
+                        EditCardStatic(selectedPhotoStyle: result, delayMultiplier: CGFloat(previousEditsModel.findIndex(of: result.id) ?? 0) * multiplier)
+                            .accessibilityIdentifier("welcomeWallCard")
+                            .selectionDisabled()
+                            .listRowBackground(Color.clear)
                     }
-                    .offset(y: scrollOffset)
-                }.zIndex(1)
-                .disabled(true)
-                .clipped()
-                .onAppear {
-                    startScrollAnimation(geometry: geometry)
                 }
-                .onDisappear {
-                    animationTask?.cancel()
+                TimelineView(.animation(minimumInterval: 1.0 / 60)) { timeline in
+                    ScrollView {
+                        cards.offset(y: Self.wallOffset(at: timeline.date.timeIntervalSince(wallStart),
+                                                        travel: determineCardScrollShift(geometry)))
+                    }
+                    .disabled(true)
+                    .clipped()
                 }
+                .onAppear { wallStart = Date() }
+                .zIndex(1)
                 // Top fade
                 LinearGradient(gradient: Gradient(colors: [.clear, Color(UIColor.systemBackground)]), startPoint: .bottom, endPoint: .top)
                     .frame(height: 50)
@@ -144,18 +146,15 @@ struct WelcomeView: View {
         return -((cardHeight * 6) - geometry.size.height) - geometry.size.height
     }
     
-    func startScrollAnimation(geometry: GeometryProxy) {
-        animationTask?.cancel()
-        animationTask = Task { @MainActor in
-            while !Task.isCancelled {
-                withAnimation(.linear(duration: 20)) {
-                    scrollOffset = determineCardScrollShift(geometry)
-                }
-                try? await Task.sleep(nanoseconds: 20_000_000_000) // 20 seconds
-                scrollOffset = 0
-            }
-        }
+    /// Where the wall sits `elapsed` seconds after it appeared: it travels `travel` points in
+    /// `wallPeriod` seconds at a steady rate, then starts again from the top.
+    static func wallOffset(at elapsed: TimeInterval, travel: CGFloat) -> CGFloat {
+        let period = wallPeriod
+        let phase = max(0, elapsed).truncatingRemainder(dividingBy: period) / period
+        return travel * CGFloat(phase)
     }
+
+    static let wallPeriod: TimeInterval = 20
 }
 
 #Preview {
