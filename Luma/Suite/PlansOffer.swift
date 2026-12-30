@@ -3,7 +3,7 @@
 //  Luma
 //
 //  Shows Luma's plans on its own, rarely, to someone who keeps saving edits and has bought nothing. The rule is
-//  the shared one (MillerSuite, SuiteOffer.swift): five saved edits on three different days, three offers in all,
+//  the shared one (MillerSuite, SuiteOffer.swift): the first saved edit earns the first offer, three offers in all,
 //  weeks apart, and a quiet week around a review request. The only moments it may appear are when the saved
 //  message is closed or the board is empty again, never over a photo being edited.
 //

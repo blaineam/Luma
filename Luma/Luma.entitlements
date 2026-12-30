@@ -21,6 +21,9 @@
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
+		<!-- The app's own group first; then the Miller Suite's shared ones. -->
+		<string>$(AppIdentifierPrefix)com.blainemiller.Luma</string>
+		<string>$(AppIdentifierPrefix)com.blainemiller.suite</string>
 		<string>$(AppIdentifierPrefix)com.blainemiller.suite.entitlement</string>
 	</array>
 </dict>

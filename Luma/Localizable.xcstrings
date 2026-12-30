@@ -1,210 +1,210 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Previous Photo" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vorheriges Foto"
+    "Previous Photo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorheriges Foto"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto anterior"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto anterior"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo précédente"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo précédente"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto precedente"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto precedente"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "前の写真"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前の写真"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이전 사진"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 사진"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto anterior"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto anterior"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上一张照片"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一张照片"
           }
         }
       }
     },
-    "Next Photo" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nächstes Foto"
+    "Next Photo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächstes Foto"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto siguiente"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto siguiente"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo suivante"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo suivante"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto successiva"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto successiva"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次の写真"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次の写真"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음 사진"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 사진"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Próxima foto"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima foto"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下一张照片"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一张照片"
           }
         }
       }
     },
-    "Right-click a style to rename it, delete it or give it a fresh generated name." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicke mit der rechten Maustaste auf einen Stil, um ihn umzubenennen, zu löschen oder neu benennen zu lassen."
+    "Right-click a style to rename it, delete it or give it a fresh generated name.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klicke mit der rechten Maustaste auf einen Stil, um ihn umzubenennen, zu löschen oder neu benennen zu lassen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz clic derecho en un estilo para cambiarle el nombre, eliminarlo o generar un nombre nuevo."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic derecho en un estilo para cambiarle el nombre, eliminarlo o generar un nombre nuevo."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faites un clic droit sur un style pour le renommer, le supprimer ou générer un nouveau nom."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faites un clic droit sur un style pour le renommer, le supprimer ou générer un nouveau nom."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fai clic destro su uno stile per rinominarlo, eliminarlo o generare un nuovo nome."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai clic destro su uno stile per rinominarlo, eliminarlo o generare un nuovo nome."
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スタイルを右クリックすると、名前の変更、削除、名前の再生成ができます。"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スタイルを右クリックすると、名前の変更、削除、名前の再生成ができます。"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "스타일을 오른쪽 클릭하면 이름 변경, 삭제, 새 이름 생성을 할 수 있습니다."
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스타일을 오른쪽 클릭하면 이름 변경, 삭제, 새 이름 생성을 할 수 있습니다."
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clique com o botão direito em um estilo para renomear, excluir ou gerar um novo nome."
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique com o botão direito em um estilo para renomear, excluir ou gerar um novo nome."
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "右键点按样式可重新命名、删除或生成新名称。"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右键点按样式可重新命名、删除或生成新名称。"
           }
         }
       }
     },
-    "Masks apply from the top down — each one works on what the ones above it produced. Right-click a mask to reorder, duplicate or rename it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masken wirken von oben nach unten – jede arbeitet mit dem Ergebnis der darüberliegenden. Klicke mit der rechten Maustaste auf eine Maske, um sie neu anzuordnen, zu duplizieren oder umzubenennen."
+    "Masks apply from the top down — each one works on what the ones above it produced. Right-click a mask to reorder, duplicate or rename it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masken wirken von oben nach unten – jede arbeitet mit dem Ergebnis der darüberliegenden. Klicke mit der rechten Maustaste auf eine Maske, um sie neu anzuordnen, zu duplizieren oder umzubenennen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las máscaras se aplican de arriba abajo: cada una actúa sobre el resultado de las anteriores. Haz clic derecho en una máscara para reordenarla, duplicarla o renombrarla."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las máscaras se aplican de arriba abajo: cada una actúa sobre el resultado de las anteriores. Haz clic derecho en una máscara para reordenarla, duplicarla o renombrarla."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les masques s'appliquent de haut en bas : chacun agit sur le résultat des précédents. Faites un clic droit sur un masque pour le réorganiser, le dupliquer ou le renommer."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les masques s'appliquent de haut en bas : chacun agit sur le résultat des précédents. Faites un clic droit sur un masque pour le réorganiser, le dupliquer ou le renommer."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le maschere si applicano dall'alto verso il basso: ognuna agisce sul risultato di quelle sopra. Fai clic destro su una maschera per riordinarla, duplicarla o rinominarla."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le maschere si applicano dall'alto verso il basso: ognuna agisce sul risultato di quelle sopra. Fai clic destro su una maschera per riordinarla, duplicarla o rinominarla."
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マスクは上から順に適用され、それぞれが上のマスクの結果に作用します。マスクを右クリックすると、並べ替え、複製、名前の変更ができます。"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスクは上から順に適用され、それぞれが上のマスクの結果に作用します。マスクを右クリックすると、並べ替え、複製、名前の変更ができます。"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마스크는 위에서 아래로 적용되며, 각 마스크는 위쪽 마스크의 결과에 작용합니다. 마스크를 오른쪽 클릭해 순서 변경, 복제, 이름 변경을 할 수 있습니다."
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마스크는 위에서 아래로 적용되며, 각 마스크는 위쪽 마스크의 결과에 작용합니다. 마스크를 오른쪽 클릭해 순서 변경, 복제, 이름 변경을 할 수 있습니다."
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As máscaras se aplicam de cima para baixo — cada uma atua sobre o resultado das anteriores. Clique com o botão direito em uma máscara para reordenar, duplicar ou renomear."
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As máscaras se aplicam de cima para baixo — cada uma atua sobre o resultado das anteriores. Clique com o botão direito em uma máscara para reordenar, duplicar ou renomear."
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "蒙版自上而下应用——每个蒙版作用于其上方蒙版的结果。右键点按蒙版可重新排序、复制或重命名。"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "蒙版自上而下应用——每个蒙版作用于其上方蒙版的结果。右键点按蒙版可重新排序、复制或重命名。"
           }
         }
       }
@@ -23613,6 +23613,997 @@
           "stringUnit": {
             "state": "translated",
             "value": "本月你已编辑完 %lld 张免费照片。订阅 Miller Suite 或解锁 Luma 即可继续编辑，也可以等到下个月。打开 Luma，依次选择“设置”和 Miller Suite 查看选项。"
+          }
+        }
+      }
+    },
+    "Edit as many as you like": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bearbeite so viele du willst"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Edita todas las que quieras"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Retouchez-en autant que vous voulez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Modificane quante vuoi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "好きなだけ編集"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "원하는 만큼 편집"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Edite quantas quiser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "想编辑多少都行"
+          }
+        }
+      }
+    },
+    "Free covers 10 photos a month.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratis sind 10 Fotos im Monat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratis cubre 10 fotos al mes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La version gratuite couvre 10 photos par mois."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratis copre 10 foto al mese."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "無料では月10枚まで。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "무료로는 한 달에 사진 10장."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O grátis cobre 10 fotos por mês."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "免费版每月可编辑 10 张。"
+          }
+        }
+      }
+    },
+    "Change only what you choose": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ändere nur, was du auswählst"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cambia solo lo que elijas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ne changez que ce que vous choisissez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cambia solo ciò che scegli"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "選んだところだけを変える"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "고른 곳만 바꾸기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mude só o que você escolher"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "只改你选中的部分"
+          }
+        }
+      }
+    },
+    "Mask the sky, the subject or a range of color.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Maskiere den Himmel, das Motiv oder einen Farbbereich."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Enmascara el cielo, el sujeto o una gama de color."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Masquez le ciel, le sujet ou une plage de couleurs."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Maschera il cielo, il soggetto o una gamma di colori."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "空、被写体、色の範囲をマスク。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "하늘, 피사체, 색상 범위를 마스크."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mascare o céu, o assunto ou uma faixa de cor."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "给天空、主体或某段颜色加蒙版。"
+          }
+        }
+      }
+    },
+    "Fix the small things": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kleine Dinge beheben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Arregla los pequeños detalles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Corrigez les petits détails"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sistema i piccoli dettagli"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "細かいところを直す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "작은 부분까지 손보기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Conserte os detalhes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "修好小瑕疵"
+          }
+        }
+      }
+    },
+    "Take out dust and blemishes.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Entferne Staub und Flecken."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quita polvo e imperfecciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Retirez poussières et imperfections."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rimuovi polvere e imperfezioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ほこりや汚れを消去。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "먼지와 잡티를 제거."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Remova poeira e imperfeições."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "去除灰尘和瑕疵。"
+          }
+        }
+      }
+    },
+    "Straighten the lens": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Das Objektiv korrigieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Corrige el objetivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Redressez l’objectif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Correggi l’obiettivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "レンズのゆがみを補正"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "렌즈 바로잡기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Corrija a lente"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "校正镜头"
+          }
+        }
+      }
+    },
+    "Correct distortion and color fringing.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Korrigiere Verzerrung und Farbsäume."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Corrige la distorsión y los halos de color."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Corrigez la distorsion et les franges de couleur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Correggi distorsione e aloni di colore."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "歪みと色にじみを補正。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "왜곡과 색 번짐을 보정."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Corrija distorção e franjas de cor."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "修正畸变和色边。"
+          }
+        }
+      }
+    },
+    "Keep the best of the shoot": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Behalte das Beste vom Shooting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quédate con lo mejor de la sesión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gardez le meilleur de la séance"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tieni il meglio dello scatto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "撮影のベストを残す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "촬영한 것 중 최고만"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Fique com o melhor da sessão"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "留下最好的一张"
+          }
+        }
+      }
+    },
+    "Luma finds the sharpest frame in every set.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma findet in jeder Serie das schärfste Bild."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma encuentra la foto más nítida de cada serie."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma trouve l’image la plus nette de chaque série."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma trova lo scatto più nitido di ogni serie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lumaが各セットからいちばん鮮明な1枚を見つけます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma가 세트마다 가장 선명한 사진을 찾습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O Luma encontra a foto mais nítida de cada série."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma 会在每组中找出最清晰的一张。"
+          }
+        }
+      }
+    },
+    "Save your own looks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Speichere deine eigenen Looks"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Guarda tus propios estilos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Enregistrez vos propres styles"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salva i tuoi look"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自分だけのルックを保存"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "나만의 룩 저장"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salve seus próprios estilos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "保存自己的风格"
+          }
+        }
+      }
+    },
+    "Presets, and recipes from Shortcuts.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Voreinstellungen und Rezepte aus Kurzbefehlen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ajustes y recetas desde Atajos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Préréglages et recettes depuis Raccourcis."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preset e ricette da Comandi Rapidi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "プリセットと、ショートカットからのレシピ。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "프리셋, 그리고 단축어의 레시피."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Predefinições e receitas do Atalhos."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "预设，以及来自快捷指令的配方。"
+          }
+        }
+      }
+    },
+    "Luma and every utility.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma und jedes Dienstprogramm."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma y todas las utilidades."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma et tous les utilitaires."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma e tutte le utility."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lumaとすべてのユーティリティ。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma와 모든 유틸리티."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma e todos os utilitários."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma 和所有实用工具。"
+          }
+        }
+      }
+    },
+    "Every app and every game.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every app und jedes Spiel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every app y todos los juegos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every app et tous les jeux."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every app e tutti i giochi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every appとすべてのゲーム。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every app과 모든 게임."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every app e todos os jogos."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Every app 和所有游戏。"
+          }
+        }
+      }
+    },
+    "Free for everyone: match a look you love on 10 photos a month.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Für alle gratis: Übertrage einen Look, den du liebst, auf 10 Fotos im Monat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratis para todos: iguala un estilo que te guste en 10 fotos al mes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratuit pour tout le monde : reproduisez un style que vous aimez sur 10 photos par mois."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratis per tutti: riproduci un look che ami su 10 foto al mese."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "どなたも無料：好きなルックに合わせる編集を月10枚まで。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "모두에게 무료: 한 달에 사진 10장을 좋아하는 룩으로 맞추기."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Grátis para todos: reproduza um estilo que você ama em 10 fotos por mês."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "人人免费：每月为 10 张照片匹配你喜欢的风格。"
+          }
+        }
+      }
+    },
+    "Every look,\nevery photo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Jeder Look,\njedes Foto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cada estilo,\ncada foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chaque style,\nchaque photo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ogni look,\nogni foto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "すべてのルックを\nすべての写真に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "모든 룩을\n모든 사진에"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cada estilo,\ncada foto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "每种风格\n每张照片"
+          }
+        }
+      }
+    },
+    "Unlimited edits, with masks, retouching and presets of your own.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Unbegrenzt bearbeiten, mit Masken, Retusche und eigenen Voreinstellungen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ediciones sin límite, con máscaras, retoque y ajustes propios."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Retouches illimitées, avec masques, corrections et vos préréglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Modifiche illimitate, con maschere, ritocco e preset tuoi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "編集は無制限。マスク、レタッチ、自分のプリセットも。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "무제한 편집에 마스크, 리터치, 나만의 프리셋까지."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Edições ilimitadas, com máscaras, retoque e predefinições suas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "不限次数编辑，支持蒙版、修饰和自定预设。"
+          }
+        }
+      }
+    },
+    "Or unlock every app I make": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Oder schalte alle meine Apps frei"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O desbloquea todas mis apps"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ou débloquez toutes mes apps"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Oppure sblocca tutte le mie app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "または、私のアプリをすべて解放"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "또는 제가 만든 모든 앱을 잠금 해제"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ou desbloqueie todos os meus apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "或解锁我制作的所有 App"
+          }
+        }
+      }
+    },
+    "Ultimate": {
+      "shouldTranslate": false
+    },
+    "You bought Luma before it went free, so it is all yours. Thank you.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Du hast Luma gekauft, bevor die App kostenlos wurde – alles gehört dir. Danke."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Compraste Luma antes de que fuera gratis, así que es todo tuyo. Gracias."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vous avez acheté Luma avant qu’elle devienne gratuite, tout est donc à vous. Merci."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Hai acquistato Luma prima che diventasse gratuita, quindi è tutto tuo. Grazie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lumaは無料化の前にご購入いただいたので、すべてお使いいただけます。ありがとうございます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Luma이(가) 무료가 되기 전에 구입하셨으니 모두 사용하실 수 있습니다. 감사합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Você comprou o Luma antes de ele ficar gratuito, então é tudo seu. Obrigado."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你在 Luma 免费之前就已购买，所以全部内容都归你所有。谢谢。"
           }
         }
       }

@@ -2,7 +2,7 @@
 //  LumaPaywall.swift
 //  Luma
 //
-//  Luma's face of the Miller Suite: the themed paywall and the Settings page.
+//  Luma's face of the Miller Suite: the graphic paywall and the Settings page.
 //  The lock chip, lock panel and gate modifiers live in `LumaGate.swift`
 //  (shared with the Photos extension). Prices never appear here; StoreKit
 //  supplies them.
@@ -11,27 +11,9 @@
 import SwiftUI
 import MillerSuite
 
-// MARK: - Theme and content
+// MARK: - Content for the Settings section
 
 enum LumaPaywall {
-    /// Derived from Luma's look: the cool aperture-teal AccentColor (display-P3 0.30, 0.71, 0.78, hue about
-    /// 188 degrees) over the neutral dark "photo ground" the editor uses. Every colour sits outside hue 32-68
-    /// (no yellow, gold or amber).
-    static let theme = SuiteTheme(
-        background: ["#0C1012", "#16252A"],
-        surface: "#1A2A2F",
-        surfaceStroke: "#2C474F",
-        accent: ["#4FC3D6", "#2E94AB"],
-        textPrimary: "#F1F8F9",
-        textSecondary: "#9DB8BE",
-        onAccent: "#04171C",
-        cornerRadius: 16,
-        surfaceStyle: .glass,
-        motion: .full,
-        haptics: true,
-        titleDesign: .rounded,
-        bodyDesign: .standard)
-
     @MainActor
     static var content: SuitePaywallContent {
         SuitePaywallContent(
@@ -101,30 +83,31 @@ struct LumaPaywallHero: View {
 
 // MARK: - Paywall sheet
 
-/// The themed paywall as a sheet. Purchases refresh the entitlement and close it.
+/// The graphic paywall as a sheet. Buying stays in `SuitePaywallModel`; a purchase refreshes the entitlement and closes it.
 @MainActor
 struct LumaPaywallSheet: View {
-    @State private var model = SuitePaywallModel(bundleID: LumaSuiteConfig.bundleID, family: .utility,
-                                                 lifetimeProductID: LumaSuiteConfig.lifetimeProductID,
-                                                 ownSubscriptionIDs: LumaSuiteConfig.ownSubscriptionIDs, ownName: "Luma")
-    @Environment(\.dismiss) private var dismiss
+    @State private var store: PaywallStore
 
     init() {
         #if CAPTURE_STOREKIT
         // Capture rig only (never set in a shipping build): serves product prices from a local StoreKit test file.
         SuiteCaptureStoreKit.start(path: ProcessInfo.processInfo.environment["SUITE_STOREKIT"] ?? "")
         #endif
+        let model = SuitePaywallModel(bundleID: LumaSuiteConfig.bundleID, family: .utility,
+                                      lifetimeProductID: LumaSuiteConfig.lifetimeProductID,
+                                      ownSubscriptionIDs: LumaSuiteConfig.ownSubscriptionIDs, ownName: "Luma")
+        model.onPurchased = { await LumaSuite.shared.refresh() }
+        _store = State(initialValue: PaywallStore(model: model, lifetimeID: LumaSuiteConfig.lifetimeProductID) {
+            await LumaSuite.shared.paywallOwnership()
+        })
     }
 
     var body: some View {
-        SuitePaywallView(model: model, content: LumaPaywall.content, theme: LumaPaywall.theme)
+        SuiteShowcaseView(store: store,
+                          content: .luma(thanks: store.ownership.earlierBuyer
+                              ? String(localized: "You bought Luma before it went free, so it is all yours. Thank you.") : nil),
+                          style: .luma)
             .onAppear { PlansOffer.center.plansOpened() }
-            .task {
-                model.onPurchased = {
-                    await LumaSuite.shared.refresh()
-                    if LumaGate.shared.isPro { dismiss() }
-                }
-            }
     }
 }
 

@@ -21,5 +21,11 @@
 	<string>Application adds the developed images back to your Photos Library</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Application uses the Photos Libary to develop images based on previously developed style images</string>
+	<!-- The Suite's shared identifier; MillerSuite derives the keychain groups and iCloud container from it. -->
+	<key>MillerSuiteIdentifier</key>
+	<string>com.blainemiller.suite</string>
+	<!-- Goes with the iCloud entitlement; never one without the other (CKContainer traps). -->
+	<key>MillerSuiteCloudKit</key>
+	<true/>
 </dict>
 </plist>

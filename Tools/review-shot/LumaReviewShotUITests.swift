@@ -1,0 +1,38 @@
+import XCTest
+
+/// App Review pictures, one per purchase, on the real paywall against a local StoreKit configuration. Not part of the test
+/// target: `run-review-shot.sh` copies it there in the QA guest only.
+final class LumaReviewShotUITests: XCTestCase {
+    @MainActor
+    func testReviewScreenshots() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        let out = try XCTUnwrap(env["REVIEW_SHOT_OUT"], "REVIEW_SHOT_OUT not set")
+        let app = XCUIApplication()
+        app.launchArguments = ["-LumaScreenshotMode", "-LumaScreenshotScene", "paywall", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["SUITE_STOREKIT"] = env["SUITE_STOREKIT"] ?? ""
+        app.launch()
+        func element(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+        func shoot(_ id: String) throws {
+            let tile = element("SuiteOffer." + id)
+            XCTAssertTrue(tile.waitForExistence(timeout: 30), id)
+            tile.tap()
+            sleep(3)
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out + "/" + id + ".png"))
+        }
+        XCTAssertTrue(element("SuiteOffer.com.blainemiller.Luma.pro.yearly").waitForExistence(timeout: 90), "products load from the StoreKit configuration")
+        for id in ["com.blainemiller.Luma.pro.monthly", "com.blainemiller.Luma.lifetime", "com.blainemiller.Luma.pro.yearly"] { try shoot(id) }
+        for tier in ["suite", "ultimate"] {
+            let bundle = element("SuiteBundle." + tier)
+            for _ in 0..<20 where !(bundle.exists && bundle.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(bundle.isHittable, tier)
+            bundle.tap()
+            for period in tier == "suite" ? ["monthly", "yearly"] : ["monthly", "lifetime", "yearly"] {
+                try shoot("com.blainemiller.Luma.suite." + tier + "." + period)
+            }
+            let back = element("SuiteShowcaseBack")
+            XCTAssertTrue(back.waitForExistence(timeout: 10))
+            back.tap()
+        }
+    }
+}
