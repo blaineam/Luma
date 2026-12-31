@@ -210,7 +210,14 @@ class LumaUITestCase: XCTestCase {
     /// The OK of whatever alert is up.
     func dismissAlert(_ button: String = "OK", file: StaticString = #filePath, line: UInt = #line) {
         let ok = alertButton(button)
-        require(ok, "the alert's \(button) button", file: file, line: line).hit()
+        require(ok, "the alert's \(button) button", file: file, line: line)
+        #if targetEnvironment(macCatalyst)
+        // A click on the element itself first hit-tests it, and the Mac alert's button can fail that
+        // ("cannot be mapped using AX data"); a click at its centre does not.
+        ok.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hit()
+        #else
+        ok.hit()
+        #endif
         waitForAbsence(ok, "the alert goes away", file: file, line: line)
     }
 
@@ -240,7 +247,10 @@ class LumaUITestCase: XCTestCase {
         #if targetEnvironment(macCatalyst)
         // In the window (the alert is a sheet there), not the Touch Bar's
         // copy of the same button, which cannot be clicked.
-        return app.windows.buttons.matching(NSPredicate(format: "label == %@ OR title == %@", label, label)).firstMatch
+        // On macOS 27.2 the alert is exposed as a `Sheet` ("alert") holding its buttons; a button matched across
+        // all windows can be a phantom with no frame ("not hittable"), so look in the sheet first.
+        let inSheet = app.sheets.buttons.matching(NSPredicate(format: "label == %@ OR title == %@", label, label)).firstMatch
+        return inSheet
         #else
         let inAlert = app.alerts.buttons[label].firstMatch
         return inAlert.exists ? inAlert : app.buttons.matching(NSPredicate(format: "label == %@", label)).element(boundBy: 0)

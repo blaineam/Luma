@@ -197,6 +197,28 @@ export default {
     //    release.requireGreen once green. Isolation was verified: the real
     //    group.com.blainemiller.Luma container and the sandboxed app's prefs kept
     //    their mtimes across the probe runs.
+    'uimac-red': {
+      type: 'xcodebuild-test', project: 'Luma.xcodeproj', scheme: 'Luma', platform: 'macos',
+      destination: 'platform=macOS,variant=Mac Catalyst',
+      extraArgs: [
+        '-only-testing:LumaUITests/CullingFlowTests/testTheReviewerMovesThePick',
+        '-only-testing:LumaUITests/DevelopFlowTests/testPickedPhotosDevelopAndSave',
+        '-only-testing:LumaUITests/EditorSectionTests/testCompareTogglesTheOriginal',
+        '-only-testing:LumaUITests/EditorSectionTests/testPresetsSaveApplyRenameAndDelete',
+        '-only-testing:LumaUITests/EditorSectionTests/testTheColorMixerAdjustsOneBandAtATime',
+        '-only-testing:LumaUITests/LibraryFlowTests/testDeletingEveryStyleLeavesTheEmptyState',
+        '-only-testing:LumaUITests/LibraryFlowTests/testRegeneratingANameKeepsATitle',
+        '-only-testing:LumaUITests/LibraryFlowTests/testReopeningPreviousEditsPutsThemOnTheBoard',
+        '-only-testing:LumaUITests/LibraryFlowTests/testSettingsReachedFromTheMenu',
+        '-only-testing:LumaUITests/ScreenshotSceneUITests/testAddingALinearGradientAddsAMask',
+        '-only-testing:LumaUITests/ScreenshotSceneUITests/testResettingASliderIsUndoable',
+        '-only-testing:LumaUITests/WelcomeFlowTests/testWithoutPhotosAccessEveryEntryExplainsWhy',
+        '-parallel-testing-enabled', 'NO',
+        'CODE_SIGNING_ALLOWED=YES', 'CODE_SIGN_IDENTITY=-', 'CODE_SIGN_STYLE=Manual',
+        'DEVELOPMENT_TEAM=', 'CODE_SIGN_ENTITLEMENTS=', 'ENABLE_APP_SANDBOX=NO', 'ENABLE_HARDENED_RUNTIME=NO',
+      ],
+      description: 'temp: the red alert tests', 
+    },
     uimac: {
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',

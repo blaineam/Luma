@@ -100,10 +100,10 @@ final class ScreenshotSceneUITests: LumaUITestCase {
         require(staticText("Rock Face"), "the scene's Rock Face mask")
         let gradientsBefore = app.staticTexts.matching(NSPredicate(format: "label == %@", "Linear Gradient")).count
 
-        let add = app.buttons["Add Mask"]
+        let add = element("maskAdd")
         require(add, "the Add Mask menu")
         add.hit()
-        let linear = app.buttons["Linear Gradient"]
+        let linear = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR title == %@", "Linear Gradient", "Linear Gradient")).firstMatch
         require(linear, "Linear Gradient in the Add Mask menu")
         linear.hit()
 
