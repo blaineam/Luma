@@ -8,6 +8,7 @@
 import UIKit
 import SwiftUI
 import Photos
+import MillerSuite
 import os
 
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.blainemiller.Luma", category: "ContentView")
@@ -17,6 +18,7 @@ struct ContentView: View {
     @State private var isConfigurationPresented = false
     /// Miller Suite: re-renders the Cull entry (lock icon) when the entitlement changes.
     @ObservedObject private var suiteGate = LumaGate.shared
+    @State private var showingPlans = false
     @AppStorage("defaultIntesnity") private var defaultIntensity: Double = 70.0
     @AppStorage("updateOriginals") private var updateOriginals: Bool = true
     @State private var isRefsPickerPresented = false
@@ -123,6 +125,12 @@ struct ContentView: View {
             }
             .accessibilityLabel(Text("Luma menu"))
             .accessibilityIdentifier("workflowMenu")
+        }
+
+        ToolbarItem(placement: .topBarLeading) {
+            SuitePlansButton(owned: suiteGate.isPro || ProcessInfo.processInfo.arguments.contains("-LumaScreenshotMode"), still: savingToLibrary) {
+                showingPlans = true
+            }
         }
 
         ToolbarItem(placement: .principal) {
@@ -330,6 +338,7 @@ struct ContentView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .sheet(isPresented: $showingPlans) { LumaPaywallSheet() }
         }
         .onAppear {
             // Screenshot automation: land on the requested scene with bundled

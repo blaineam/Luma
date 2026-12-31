@@ -16,4 +16,16 @@ final class LumaPaywallUITests: XCTestCase {
             XCTAssertTrue(element(id).isHittable, id)
         }
     }
+
+    @MainActor
+    func testMainScreenPlansButtonOpensThePaywall() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-LumaUITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let button = app.buttons["SuitePlansButton"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 60), "the plans button is on the main screen")
+        button.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "SuiteShowcaseHeadline").firstMatch.waitForExistence(timeout: 30))
+    }
 }
