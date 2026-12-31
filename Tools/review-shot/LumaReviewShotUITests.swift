@@ -43,7 +43,8 @@ final class LumaReviewShotUITests: XCTestCase {
         for (name, appearance) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
             XCUIDevice.shared.appearance = appearance
             let app = XCUIApplication()
-            app.launchArguments = ["-LumaUITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            // An ordinary launch of a fresh install: the test-mode arguments unlock everything, which is the quiet gray gem.
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             app.launch()
             XCTAssertTrue(app.buttons["SuitePlansButton"].firstMatch.waitForExistence(timeout: 60))
             sleep(3)
