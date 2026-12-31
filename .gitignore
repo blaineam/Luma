@@ -10,3 +10,9 @@ screenshots/**/framed/
 
 # Miller Suite private registry (never commit)
 Luma/Suite/MillerSuiteRegistry.json
+
+# Test results and personal settings
+TestResults/
+xcuserdata/
+.build/
+.claude/settings.local.json
