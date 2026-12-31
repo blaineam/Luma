@@ -1,0 +1,13 @@
+{
+  "versions": [{"file": "Luma.xcodeproj/project.pbxproj", "match": "MARKETING_VERSION = (\\d+\\.\\d+\\.\\d+);"}],
+  "workflows": ["apple-release.yml"],
+  "stages": "pipeline",
+  "storeText": {"apple": ["appstore-metadata*.md"]},
+  "apple": {
+    "bundleId": "com.blainemiller.Luma",
+    "platforms": ["IOS", "MAC_OS"],
+    "builder": "xcode-cloud",
+    "project": "Luma.xcodeproj",
+    "scheme": "Luma"
+  }
+}
