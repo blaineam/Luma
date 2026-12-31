@@ -72,11 +72,19 @@ class LumaUITestCase: XCTestCase {
     /// Any element with this accessibility identifier — a button on iOS can
     /// be a menu item on the Mac, so the type is left open.
     func element(_ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        elements(identifier).firstMatch
     }
 
+    /// Some macOS releases (seen on 27.2) publish a pop-up menu's items under an identifier made from the title
+    /// (`cull_a_shoot`) instead of the one the app set (`menuCull`), so the menu items answer to both.
+    private static let menuItemAliases: [String: [String]] = [
+        "menuStyles": ["my_styles", "add_styles"], "menuCull": ["cull_a_shoot"],
+        "menuAddPhotos": ["add_photos"], "menuSettings": ["settings"],
+    ]
+
     func elements(_ identifier: String) -> XCUIElementQuery {
-        app.descendants(matching: .any).matching(identifier: identifier)
+        let ids = [identifier] + (Self.menuItemAliases[identifier] ?? [])
+        return app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids))
     }
 
     /// Any element whose label is exactly this.

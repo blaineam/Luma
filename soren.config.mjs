@@ -91,6 +91,7 @@ export default {
     //    shipping app), plus skipUnlessPhotosAuthorized() on the remaining tests that
     //    reach a mapping API with non-empty input. The class is back in the gate.
     unit: {
+      buildGroup: 'unit',   // one compile shared by unit, ui, ipad, coverage (same scheme, platform, signing)
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
       scheme: 'Luma',
@@ -119,6 +120,7 @@ export default {
     //
     //    Unsigned is fine — nothing here asserts on the App Group, Keychain or KVS.
     ui: {
+      buildGroup: 'unit',   // one compile shared by unit, ui, ipad, coverage (same scheme, platform, signing)
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
       scheme: 'Luma',
@@ -156,6 +158,7 @@ export default {
     //    runs suites one after another, so this boots after the iPhone run, not
     //    alongside it. Tagged 'ui' (slow).
     ipad: {
+      buildGroup: 'unit',   // one compile shared by unit, ui, ipad, coverage (same scheme, platform, signing)
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
       scheme: 'Luma',
@@ -224,6 +227,7 @@ export default {
     //    Photos.app, never under XCTest. The per-target numbers are in the
     //    run record; the extension is deliberately NOT excluded.
     coverage: {
+      buildGroup: 'unit',   // one compile shared by unit, ui, ipad, coverage (same scheme, platform, signing)
       type: 'xcodebuild-test',
       project: 'Luma.xcodeproj',
       scheme: 'Luma',
