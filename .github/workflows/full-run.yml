@@ -1,0 +1,82 @@
+# The one full run of Luma, on GitHub's Macs: every unit and screen test, every purchase and restore, an update over the last
+# release's data, and the Mac. No secrets. Prices in Checks.storekit are made up for the test.
+name: full run
+on:
+  push: { branches: [paywall-2.1.3] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: full-run-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  TRUST: -skipPackagePluginValidation -skipMacroValidation
+jobs:
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes available | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9A-Za-z-]+' | tail -1)
+          echo "SIM=$(xcrun simctl create 'Full run' 'iPhone 17 Pro Max' $runtime)" >> "$GITHUB_ENV"
+          grep -q '^SIM=.' "$GITHUB_ENV"
+      - name: Unit tests
+        run: xcodebuild test -project Luma.xcodeproj -scheme Luma -destination "platform=iOS Simulator,id=$SIM" -only-testing:LumaTests $TRUST -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+      - name: Screen tests
+        if: success() || failure()
+        run: xcodebuild test -project Luma.xcodeproj -scheme Luma -destination "platform=iOS Simulator,id=$SIM" -only-testing:LumaUITests $TRUST -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+      - name: Every purchase and restore
+        if: success() || failure()
+        run: |
+          cp Tools/focused-checks/LumaPurchaseChecks.swift LumaTests/
+          for suite in LumaStoreKitPrimeTests LumaPurchaseChecks; do
+            TEST_RUNNER_SUITE_STOREKIT="$PWD/Tools/focused-checks/Checks.storekit" \
+              xcodebuild test -project Luma.xcodeproj -scheme Luma -destination "platform=iOS Simulator,id=$SIM" \
+              -only-testing:LumaTests/$suite $TRUST -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+          done
+  ipad:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes available | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9A-Za-z-]+' | tail -1)
+          echo "SIM=$(xcrun simctl create 'Full run' 'iPad Pro 13-inch (M5)' $runtime)" >> "$GITHUB_ENV"
+          grep -q '^SIM=.' "$GITHUB_ENV"
+      - name: Screen tests
+        run: xcodebuild test -project Luma.xcodeproj -scheme Luma -destination "platform=iOS Simulator,id=$SIM" -only-testing:LumaUITests $TRUST -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+  update:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: release-2.1.2, path: last-release }
+      - name: Simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes available | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9A-Za-z-]+' | tail -1)
+          echo "SIM=$(xcrun simctl create 'Full run' 'iPhone 17 Pro' $runtime)" >> "$GITHUB_ENV"
+          grep -q '^SIM=.' "$GITHUB_ENV"
+      - name: Opens over the last release's data
+        run: |
+          build() { xcodebuild build -project Luma.xcodeproj -scheme Luma -destination "platform=iOS Simulator,id=$SIM" $TRUST CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -derivedDataPath "$1"; }
+          (cd last-release && build "$RUNNER_TEMP/dd-old")
+          build "$RUNNER_TEMP/dd-new"
+          id=com.blainemiller.Luma
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" "$RUNNER_TEMP/dd-old/Build/Products/Debug-iphonesimulator/Luma.app"
+          xcrun simctl launch "$SIM" $id; sleep 30; xcrun simctl terminate "$SIM" $id
+          echo marker > "$(xcrun simctl get_app_container "$SIM" $id data)/Documents/check-marker.txt"
+          xcrun simctl install "$SIM" "$RUNNER_TEMP/dd-new/Build/Products/Debug-iphonesimulator/Luma.app"
+          pid=$(xcrun simctl launch "$SIM" $id | awk '{print $2}'); sleep 45
+          kill -0 "$pid"
+          grep -q marker "$(xcrun simctl get_app_container "$SIM" $id data)/Documents/check-marker.txt"
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unit tests (Mac)
+        run: xcodebuild test -project Luma.xcodeproj -scheme Luma -destination 'platform=macOS,variant=Mac Catalyst' -only-testing:LumaTests $TRUST -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
