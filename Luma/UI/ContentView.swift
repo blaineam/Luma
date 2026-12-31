@@ -127,10 +127,11 @@ struct ContentView: View {
             .accessibilityIdentifier("workflowMenu")
         }
 
-        ToolbarItem(placement: .topBarLeading) {
-            SuitePlansButton(owned: suiteGate.isPro || ProcessInfo.processInfo.arguments.contains("-LumaScreenshotMode"), still: savingToLibrary) {
-                showingPlans = true
-            }
+        // Without the system's glass, which washes the gem out and clips its tile.
+        if #available(iOS 26.0, macOS 26.0, *) {
+            plansItem.sharedBackgroundVisibility(.hidden)
+        } else {
+            plansItem
         }
 
         ToolbarItem(placement: .principal) {
@@ -147,6 +148,14 @@ struct ContentView: View {
 
         ToolbarItem(placement: .topBarTrailing) {
             primaryAction
+        }
+    }
+
+    private var plansItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            SuitePlansButton(owned: suiteGate.isPro || ProcessInfo.processInfo.arguments.contains("-LumaScreenshotMode"), still: savingToLibrary) {
+                showingPlans = true
+            }
         }
     }
 
