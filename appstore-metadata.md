@@ -3,15 +3,17 @@
 <!-- Pulled from App Store Connect. Edit, then: rocket meta Luma -->
 
 ## name
-Luma Editor
+Luma: Photo Editor & Presets
 
 ## subtitle
-Match a look, edit everything
+Copy the look of any photo
 
 ## description
-Luma turns a look you like into adjustments you can actually edit.
+Found a photo whose look you love? Show it to Luma, and it gives your photo the same look as real adjustments that you can change.
 
-Pick a few photos whose look you love. Luma studies one, works out how to get your photo there, and hands you the result as real adjustments — not a filter you can only turn up or down.
+That is the difference from a filter. Every match arrives as sliders you own, with curves, masks, crop and retouching underneath. Your original is never touched, and it all happens on your device.
+
+Edit 10 photos a month free. A subscription or a one-time purchase removes the limit. If you bought Luma before it was free, you keep everything.
 
 HOW IT WORKS
 
@@ -43,8 +45,6 @@ CROP, STRAIGHTEN, PERSPECTIVE
 RETOUCH
 
 Tap a blemish and it goes. Luma finds clean skin or sky nearby to replace it with, and you can drag the source somewhere else if you disagree. Spots are stored as adjustments, not baked into the picture — move one, resize it, or take it away a month later.
-
-With Ari Helper installed, Retouch also offers Remove Something in Ari: take a whole object out there, and come back to Luma with your grade still applied.
 
 MASKS
 
@@ -79,30 +79,22 @@ TAKE IT ELSEWHERE
 
 Export any look as Adobe Camera Raw settings for Lightroom, as a 3D LUT (.cube) for video work, or as JSON.
 
-SHORTCUTS AND SIRI
-
-- Apply any style to a photo from the Shortcuts app, or let Luma auto-match
-- List your styles, read and change settings
-- Your styles appear in Spotlight, so "Edit with Luma" is a search away
-
 RAW
-
-RAW captures develop through the full sensor data, so the sliders work with all the highlight headroom your camera recorded.
 
 Everything happens on device. No accounts, no third-party libraries, no data collected.
 
+Subscriptions renew automatically unless cancelled at least 24 hours before the period ends. Manage them in your account settings.
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://wemiller.com/privacy/
+
 ## keywords
-photo editor,curves,masks,crop,retouch,color grading,style match,raw,cull,LUT
+color,grading,curves,masks,crop,retouch,raw,filter,style,match,film,cull,video,tone,portrait,lut
 
 ## promotional_text
-Match a look you love — then keep every slider. Curves, masks, crop, retouch and culling, all on device.
+Match a look you love, then keep every slider. Free for 10 photos a month, with optional plans for unlimited editing.
 
 ## whats_new
-New: Shortcuts actions Apply Recipe, Save Recipe as Preset and Edit Recipe in Luma, plus a luma://apply-recipe link, let you bring a look into Luma from another app, and Ari can now draft a look for you to finish. Security and stability: recipes, shared photos and the diagnostics log are now size-limited and validated, and a photo handed to Ari is cleared if never collected.
-
-The welcome screen now looks finished for everyone: it no longer shows cards that are still developing, and it waits to read your photo library until you have given Luma access.
-
-German no longer has leftover English: "Split Toning" and "Presets" are now "Teiltonung" and "Vorgaben".
+A new plans screen shows what each plan adds, and earlier purchases are recognised on iPhone and Mac. Fixes for developing photos on iPhone, and for the welcome screen, reopening edits and similar shots on Mac.
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/
@@ -126,3 +118,9 @@ new_territories: yes
 ## price
 <!-- Base-territory (USA) customer price — applied by: rocket price "Luma" --apply -->
 14.99
+
+## review_notes_ios
+This version changes the app from paid to free. People who bought it before keep everything. Optional subscriptions and a one-time purchase are sold on the plans screen, which has Restore Purchases, the Terms of Use and the Privacy Policy. No account is needed.
+
+## review_notes_macos
+This version changes the app from paid to free. People who bought it before keep everything. Optional subscriptions and a one-time purchase are sold on the plans screen, which has Restore Purchases, the Terms of Use and the Privacy Policy. No account is needed.

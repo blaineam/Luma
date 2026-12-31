@@ -5,15 +5,17 @@
      source-hashes: name=62f332d8d195 subtitle=70ef0a254512 description=285050c1b315 keywords=5a46f8f0db80 promotional_text=fac2dd8b49dc whats_new=dc918b66325f -->
 
 ## name
-Luma Editor
+Luma: Foto-Editor & Presets
 
 ## subtitle
-Look kopieren, alles anpassen
+Kopiere den Look jedes Fotos
 
 ## description
-Luma verwandelt einen Look, der dir gefällt, in Regler, die du wirklich bearbeiten kannst.
+Du hast ein Foto gefunden, dessen Look du liebst? Zeig es Luma, und dein Foto bekommt denselben Look, als echte Anpassungen, die du ändern kannst.
 
-Wähle ein paar Fotos, deren Look du liebst. Luma analysiert einen davon und gibt dir echte Anpassungen – keinen Filter, den du nur auf- und zudrehen kannst.
+Das ist der Unterschied zu einem Filter. Jeder Look kommt als Satz Regler, die dir gehören, dazu Kurven, Masken, Zuschnitt und Retusche. Dein Original bleibt unberührt, und alles passiert auf deinem Gerät.
+
+Bearbeite 10 Fotos im Monat kostenlos. Ein Abo oder ein einmaliger Kauf hebt das Limit auf. Wenn du Luma gekauft hast, bevor es kostenlos wurde, behältst du alles.
 
 SO FUNKTIONIERT'S
 
@@ -45,8 +47,6 @@ ZUSCHNEIDEN, AUSRICHTEN, PERSPEKTIVE
 RETUSCHE
 
 Tippe auf einen Makel, und er ist weg. Luma holt sich saubere Haut oder Himmel aus der Nähe – und du ziehst die Quelle woanders hin, wenn dir das nicht passt. Flecken bleiben Anpassungen, statt eingebrannt zu werden: verschieben, skalieren oder einen Monat später entfernen.
-
-Ist Ari Helper installiert, bietet Retusche außerdem „Etwas in Ari entfernen“: Dort nimmst du ein ganzes Objekt heraus und kehrst mit deiner Bearbeitung zu Luma zurück.
 
 MASKEN
 
@@ -81,30 +81,22 @@ WEITERGEBEN
 
 Exportiere jeden Look als Adobe-Camera-Raw-Einstellungen für Lightroom, als 3D-LUT (.cube) oder als JSON.
 
-SHORTCUTS UND SIRI
-
-- Wende jeden Stil aus der Shortcuts App an, oder lass Luma automatisch zuordnen
-- Lass dir deine Stile auflisten, lies und ändere Einstellungen
-- Deine Stile erscheinen in Spotlight, „Edit with Luma“ ist nur eine Suche entfernt
-
 RAW
-
-RAW entwickelt aus den vollen Sensordaten – die Regler nutzen den ganzen Lichterspielraum deiner Kamera.
 
 Alles passiert auf dem Gerät. Keine Accounts, keine Drittanbieter-Bibliotheken, keine erhobenen Daten.
 
+Abos verlängern sich automatisch, wenn sie nicht mindestens 24 Stunden vor Ablauf gekündigt werden. Verwalten kannst du sie in deinen Accounteinstellungen.
+Nutzungsbedingungen: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Datenschutz: https://wemiller.com/privacy/
+
 ## keywords
-Fotoeditor,Bildbearbeitung,Kurven,Masken,Farbkorrektur,retuschieren,RAW,Filter,LUT,zuschneiden
+bildbearbeitung,farbe,grading,kurven,masken,zuschneiden,retusche,raw,filter,stil,film,video,porträt
 
 ## promotional_text
-Übernimm einen Look, der dir gefällt – und behalte jeden Regler. Kurven, Masken, Zuschnitt, Retusche und Bildauswahl, alles direkt auf dem Gerät.
+Übernimm einen Look, den du liebst, und behalte jeden Regler in der Hand. 10 Fotos im Monat kostenlos, unbegrenzt bearbeiten mit optionalem Angebot.
 
 ## whats_new
-Neu: Die Kurzbefehle-Aktionen „Rezept anwenden“, „Rezept als Preset sichern“ und „Rezept in Luma bearbeiten“ sowie ein luma://apply-recipe-Link bringen einen Look aus einer anderen App in Luma, und Ari kann dir jetzt einen Look entwerfen, den du fertigstellst. Sicherheit und Stabilität: Rezepte, geteilte Fotos und das Diagnoseprotokoll werden jetzt in der Größe begrenzt und geprüft, und ein an Ari übergebenes Foto wird gelöscht, wenn es nie abgeholt wird.
-
-Der Begrüßungsbildschirm sieht jetzt für alle fertig aus: Er zeigt keine Karten mehr, die noch entwickelt werden, und liest deine Fotomediathek erst, wenn du Luma den Zugriff erlaubt hast.
-
-Im Deutschen ist kein Englisch mehr übrig: „Split Toning“ und „Presets“ heißen jetzt „Teiltonung“ und „Vorgaben“.
+Neuer Tarif-Bildschirm; frühere Käufe werden auf iPhone und Mac erkannt. Fehlerbehebungen beim Entwickeln auf dem iPhone sowie beim Willkommensbildschirm, erneuten Öffnen und bei ähnlichen Aufnahmen auf dem Mac.
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/

@@ -5,15 +5,17 @@
      source-hashes: name=62f332d8d195 subtitle=70ef0a254512 description=285050c1b315 keywords=5a46f8f0db80 promotional_text=fac2dd8b49dc whats_new=dc918b66325f -->
 
 ## name
-Luma Editor
+Luma : Retouche photo, presets
 
 ## subtitle
-Un style, tout se retouche
+Copiez le style d’une photo
 
 ## description
-Luma transforme un rendu qui vous plaît en réglages que vous pouvez vraiment modifier.
+Vous avez trouvé une photo dont vous aimez le style ? Montrez-la à Luma : votre photo prend le même style, sous forme de vrais réglages que vous pouvez modifier.
 
-Choisissez quelques photos dont vous aimez le rendu. Luma en analyse une, détermine comment y amener votre photo et vous rend le résultat en vrais réglages — pas un filtre qu'on ne peut que doser.
+C’est toute la différence avec un filtre. Chaque résultat arrive en curseurs qui vous appartiennent, avec les courbes, les masques, le recadrage et la retouche en dessous. Votre original n’est jamais modifié, et tout se passe sur votre appareil.
+
+Retouchez 10 photos par mois gratuitement. Un abonnement ou un achat unique supprime la limite. Si vous avez acheté Luma avant qu’il soit gratuit, vous gardez tout.
 
 COMMENT ÇA MARCHE
 
@@ -45,8 +47,6 @@ RECADRER, REDRESSER, PERSPECTIVE
 RETOUCHE
 
 Touchez une imperfection : elle disparaît. Luma trouve une peau ou un ciel propre à proximité, et vous pouvez déplacer la source. Les taches restent des réglages, pas des pixels figés : déplacez-les, redimensionnez-les ou retirez-les un mois plus tard.
-
-Si Ari Helper est installé, Retouche propose aussi Supprimer un élément dans Ari : retirez-y un objet entier, puis revenez dans Luma avec votre réglage intact.
 
 MASQUES
 
@@ -81,30 +81,22 @@ EMPORTEZ-LE AILLEURS
 
 Exportez un rendu en réglages Adobe Camera Raw pour Lightroom, en LUT 3D (.cube) pour la vidéo, ou en JSON.
 
-SHORTCUTS ET SIRI
-
-- Appliquez un style à une photo depuis l'app Shortcuts, ou laissez Luma choisir
-- Listez vos styles, consultez et modifiez des réglages
-- Vos styles apparaissent dans Spotlight : « Edit with Luma » n'est qu'à une recherche
-
 RAW
-
-Les RAW sont développés sur l'intégralité des données du capteur : les curseurs profitent de toute la réserve de hautes lumières enregistrée.
 
 Tout se passe sur l'appareil. Aucun compte, aucune bibliothèque tierce, aucune donnée collectée.
 
+Les abonnements se renouvellent automatiquement sauf résiliation au moins 24 heures avant la fin de la période. Gérez-les dans les réglages de votre compte.
+Conditions d’utilisation: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Confidentialité: https://wemiller.com/privacy/
+
 ## keywords
-éditeur photo,retouche,courbes,masques,recadrage,étalonnage,couleurs,RAW,tri photos,LUT,filtres
+couleur,étalonnage,courbes,masques,recadrer,raw,filtre,éditeur,film,trier,vidéo,tons,portrait,lut
 
 ## promotional_text
-Retrouvez le rendu qui vous plaît, puis ajustez chaque curseur. Courbes, masques, recadrage, retouche et tri, tout sur l'appareil.
+Reproduisez un style que vous aimez et gardez la main sur chaque curseur. Gratuit pour 10 photos par mois, avec des formules facultatives pour retoucher sans limite.
 
 ## whats_new
-Nouveau : les actions Raccourcis Appliquer une recette, Enregistrer la recette comme préréglage et Modifier la recette dans Luma, ainsi qu’un lien luma://apply-recipe, permettent d’importer un look dans Luma depuis une autre app, et Ari peut désormais rédiger un look que vous terminez. Sécurité et stabilité : les recettes, les photos partagées et le journal de diagnostic sont désormais limités en taille et validés, et une photo confiée à Ari est supprimée si elle n’est jamais récupérée.
-
-L'écran d'accueil a désormais un aspect abouti pour tout le monde : il n'affiche plus de cartes encore en cours de développement et ne lit votre photothèque qu'une fois que vous avez donné l'accès à Luma.
-
-L'allemand ne contient plus d'anglais : « Split Toning » et « Presets » deviennent « Teiltonung » et « Vorgaben ».
+Nouvel écran des formules et achats antérieurs reconnus sur iPhone et Mac. Corrections du développement sur iPhone et, sur Mac, de l’accueil, de la réouverture des retouches et des clichés similaires.
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/

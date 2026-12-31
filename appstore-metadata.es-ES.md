@@ -5,15 +5,17 @@
      source-hashes: name=62f332d8d195 subtitle=70ef0a254512 description=285050c1b315 keywords=5a46f8f0db80 promotional_text=fac2dd8b49dc whats_new=dc918b66325f -->
 
 ## name
-Luma Editor
+Luma: Editar fotos y presets
 
 ## subtitle
-Copia un look, edítalo todo
+Copia el look de otra foto
 
 ## description
-Luma convierte el estilo que te gusta en ajustes que puedes editar de verdad.
+¿Has encontrado una foto con un look que te encanta? Enséñasela a Luma y le dará a la tuya ese mismo aspecto, con ajustes reales que puedes cambiar.
 
-Elige unas fotos con el look que te encanta. Luma analiza una, calcula cómo llevar tu foto hasta ahí y te da el resultado como ajustes reales, no como un filtro que solo subes o bajas.
+Esa es la diferencia con un filtro. Cada resultado llega en forma de controles que son tuyos, con curvas, máscaras, recorte y retoque por debajo. Tu original no se toca nunca y todo ocurre en tu dispositivo.
+
+Edita 10 fotos al mes gratis. Una suscripción o una compra única elimina el límite. Si compraste Luma antes de que fuera gratis, lo conservas todo.
 
 CÓMO FUNCIONA
 
@@ -45,8 +47,6 @@ RECORTAR, ENDEREZAR, PERSPECTIVA
 RETOQUE
 
 Toca una imperfección y se va. Luma busca piel o cielo limpios cerca para sustituirla y puedes mover el origen si no te convence. Las manchas se guardan como ajustes, no se funden en la imagen: muévelas, redimensiónalas o quítalas un mes después.
-
-Con Ari Helper instalado, Retoque también ofrece Quitar algo en Ari: elimina allí un objeto entero y vuelve a Luma con tu edición intacta.
 
 MÁSCARAS
 
@@ -81,30 +81,22 @@ LLÉVATELO A OTRA PARTE
 
 Exporta cualquier look como ajustes de Adobe Camera Raw para Lightroom, como LUT 3D (.cube) para vídeo o como JSON.
 
-SHORTCUTS Y SIRI
-
-- Aplica cualquier estilo a una foto desde la app Shortcuts, o deja que Luma elija por ti
-- Consulta tus estilos y revisa o cambia ajustes
-- Tus estilos aparecen en Spotlight, así que «Editar con Luma» está a una búsqueda de distancia
-
 RAW
-
-Las capturas RAW se revelan con todos los datos del sensor, así que los controles usan todo el margen de altas luces de tu cámara.
 
 Todo ocurre en el dispositivo. Sin cuentas, sin bibliotecas de terceros, sin datos recopilados.
 
+Las suscripciones se renuevan solas salvo que se cancelen al menos 24 horas antes del final del periodo. Gestiónalas en los ajustes de tu cuenta.
+Condiciones de uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacidad: https://wemiller.com/privacy/
+
 ## keywords
-editor foto,curvas,máscaras,recortar,retoque,color,revelado,raw,LUT,filtros,editar fotos
+editor,color,filtros,curvas,máscaras,recortar,retoque,raw,estilo,revelado,película,vídeo,retrato,lut
 
 ## promotional_text
-Copia el look que te gusta y ajusta cada control. Curvas, máscaras, recorte, retoque y selección, todo en tu dispositivo.
+Iguala un look que te encante y conserva todos los controles. Gratis para 10 fotos al mes, con planes opcionales para editar sin límite.
 
 ## whats_new
-Novedad: las acciones de Atajos Aplicar receta, Guardar receta como ajuste y Editar receta en Luma, junto con un enlace luma://apply-recipe, permiten traer un estilo a Luma desde otra app, y ahora Ari puede redactar un estilo que tú terminas. Seguridad y estabilidad: las recetas, las fotos compartidas y el registro de diagnóstico ahora tienen límite de tamaño y se validan, y una foto entregada a Ari se elimina si nunca se recoge.
-
-La pantalla de bienvenida ahora se ve completa para todo el mundo: ya no muestra tarjetas que aún se están revelando y no lee tu fototeca hasta que le das acceso a Luma.
-
-En alemán ya no queda nada en inglés: «Split Toning» y «Presets» ahora son «Teiltonung» y «Vorgaben».
+Nueva pantalla de planes y compras anteriores reconocidas en iPhone y Mac. Correcciones al revelar fotos en iPhone y, en Mac, en la bienvenida, al reabrir ediciones y con fotos parecidas.
 
 ## marketing_url
 https://wemiller.com/apps/luma-editor/
