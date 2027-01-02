@@ -49,6 +49,8 @@ function dedicatedSimulator(name, deviceType) {
 
 export default {
   name: 'Luma',
+  // GitHub's Macs run the same suites (.github/pipeline.json); `soren pull` brings the results to the QA page.
+  github: { repo: 'blaineam/Luma', workflow: 'pipeline.yml' },
   root: fileURLToPath(new URL('.', import.meta.url)),
 
   suites: {

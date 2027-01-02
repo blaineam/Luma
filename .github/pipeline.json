@@ -1,0 +1,22 @@
+{
+  "app": "Luma",
+  "prepare": ".github/ci/prepare.sh",
+  "lint": "no check that only reads files yet",
+  "unit": [
+    {"name": "iphone", "suites": ["unit"]},
+    {"name": "mac", "suites": ["mac"]}
+  ],
+  "qa": [
+    {"name": "coverage", "suites": ["coverage"], "timeout": 180}
+  ],
+  "e2e": [
+    {"name": "iphone", "suites": ["ui"], "timeout": 150},
+    {"name": "ipad", "suites": ["ipad"], "timeout": 150}
+  ],
+  "cross-device": "its devices only meet through iCloud, which a test machine can't sign in to",
+  "changes": [
+    {"paths": ["*.md", "LICENSE", "docs/**", "appstore-creative/**", "AppStore/**", "screenshots/**", ".local-ci.conf", ".local-screenshots.conf", "knox.config.mjs", ".github/workflows/semgrep.yml", ".github/dependabot.yml"], "jobs": []},
+    {"paths": ["LumaUITests/**"], "jobs": ["e2e/*", "qa/coverage"]},
+    {"paths": ["LumaTests/**"], "jobs": ["unit/*", "qa/coverage"]}
+  ]
+}
